@@ -30,8 +30,11 @@ Admissibility enforced here: ``mu > 0``, ``alpha != 0`` and ``beta > -1/3``
 (positive small-strain shear and bulk moduli), all finite. These are
 *necessary* small-strain conditions only; stability over the strain range
 actually reached must be checked separately for each identified parameter set
-(spec Section 24.2). The energy is finite for every ``F`` with ``J > 0``;
-``J <= 0`` raises :class:`InadmissibleDeformationError`.
+(spec Section 24.2). ``J <= 0`` raises :class:`InadmissibleDeformationError`.
+The energy is mathematically finite for every ``F`` with ``J > 0``; in double
+precision it is representable when ``|alpha ln lambda_i| <= ~700`` and
+``|alpha beta ln J| <= ~700``. Outside that supported domain a non-finite
+result raises :class:`NonFiniteConstitutiveError` instead of being returned.
 
 Stress
 ------
@@ -63,6 +66,7 @@ __all__ = [
     "FoamMaterialMap",
     "HyperfoamParameters",
     "InadmissibleDeformationError",
+    "NonFiniteConstitutiveError",
     "cauchy_stress",
     "check_admissible_jacobian",
     "first_piola_kirchhoff_stress",
@@ -78,6 +82,24 @@ FloatArray = npt.NDArray[np.float64]
 
 class InadmissibleDeformationError(ValueError):
     """Raised for deformation gradients with ``J = det F <= 0`` (or non-finite)."""
+
+
+class NonFiniteConstitutiveError(ArithmeticError):
+    """Raised when energy, stress or tangent is non-finite for an admissible ``F``.
+
+    Occurs outside the supported domain (overflow/underflow of ``lambda^alpha``
+    or ``J^(-alpha beta)``, roughly ``|alpha ln lambda| > 700``); see the
+    module documentation.
+    """
+
+
+def _require_finite(value: FloatArray, what: str) -> FloatArray:
+    if not np.all(np.isfinite(value)):
+        raise NonFiniteConstitutiveError(
+            f"non-finite hyperfoam {what}: the deformation/parameters are outside the "
+            "supported domain (overflow of lambda^alpha or J^(-alpha beta))"
+        )
+    return value
 
 
 @dataclass(frozen=True)
@@ -237,8 +259,10 @@ def strain_energy_density(F: npt.ArrayLike, params: HyperfoamParameters) -> Floa
     J = check_admissible_jacobian(F)
     lam = principal_stretches(F)
     a = params.alpha
-    dev = np.sum(lam**a, axis=-1) - 3.0
-    return 2.0 * params.mu / a**2 * (dev + volumetric_term(J, a, params.beta))
+    with np.errstate(over="ignore", invalid="ignore"):
+        dev = np.sum(lam**a, axis=-1) - 3.0
+        W = 2.0 * params.mu / a**2 * (dev + volumetric_term(J, a, params.beta))
+    return _require_finite(W, "energy")
 
 
 def second_piola_kirchhoff_stress(
@@ -250,11 +274,13 @@ def second_piola_kirchhoff_stress(
     C = np.einsum("...kI,...kJ->...IJ", F, F)
     c, Q = _sym_eig(C)
     a, b = params.alpha, params.beta
-    vol = J ** (-a * b)
-    S = _matrix_power(c, Q, 0.5 * a - 1.0) - vol[..., None, None] * _matrix_power(
-        c, Q, -1.0
-    )
-    return 2.0 * params.mu / a * S
+    with np.errstate(over="ignore", invalid="ignore"):
+        vol = J ** (-a * b)
+        S = _matrix_power(c, Q, 0.5 * a - 1.0) - vol[..., None, None] * _matrix_power(
+            c, Q, -1.0
+        )
+        S = 2.0 * params.mu / a * S
+    return _require_finite(S, "stress")
 
 
 def first_piola_kirchhoff_stress(
@@ -262,7 +288,9 @@ def first_piola_kirchhoff_stress(
 ) -> FloatArray:
     """``P = dW/dF = F S`` [Pa] (nominal stress, reference-area based)."""
     F = np.asarray(F, dtype=np.float64)
-    return F @ second_piola_kirchhoff_stress(F, params)
+    with np.errstate(over="ignore", invalid="ignore"):
+        P = F @ second_piola_kirchhoff_stress(F, params)
+    return _require_finite(P, "stress")
 
 
 def cauchy_stress(F: npt.ArrayLike, params: HyperfoamParameters) -> FloatArray:

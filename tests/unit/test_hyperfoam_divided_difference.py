@@ -16,7 +16,8 @@ from running_contact_validation.fe.hyperfoam import inplane_stretch_sum_coeffici
 # p = alpha / 2 (alpha = 8, 4, 2, 2.5, 20, -3, 1.37, -2.71, 0.5)
 P_VALUES = [4.0, 2.0, 1.0, 1.25, 10.0, -1.5, 0.685, -1.355, 0.25]
 S_VALUES = [0.3, 1.0, 2.5]
-T_VALUES = [0.0, 1e-300, 1e-16, 1e-12, 1e-8, 1e-5, 1e-3, 0.1, 0.5, 0.9]
+# 0.99 and 0.998: near the strongly anisotropic limit (q-/q+ ~ 5e-3, 1e-3)
+T_VALUES = [0.0, 1e-300, 1e-16, 1e-12, 1e-8, 1e-5, 1e-3, 0.1, 0.5, 0.9, 0.99, 0.998]
 
 
 def _falling(p, k):

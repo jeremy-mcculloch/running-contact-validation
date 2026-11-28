@@ -6,10 +6,18 @@ convention, units and admissibility)::
 
     W = (2 mu/alpha^2) [ sum_i lambda_i^alpha - 3 + (J^(-alpha beta) - 1)/beta ].
 
-The first Piola-Kirchhoff stress ``P = dW/dF`` and the material tangent
-``A = d^2W/dF dF`` are obtained by UFL automatic differentiation of this same
-energy; the FE residual and Jacobian are Gateaux derivatives of the
-width-weighted stored energy ``Pi = sum_r int b(X) W_r(F) dA``.
+Two numerically equivalent evaluations of the in-plane stretch sum at
+repeated stretches are provided, selected by ``method=``:
+
+* ``"divided_difference"`` (**default, production path**): explicit in-plane
+  stress and tangent from cancellation-free divided differences; no series
+  and no threshold. Residual and Jacobian **must** be built with
+  :func:`internal_virtual_work` and :func:`tangent_form` (not
+  ``ufl.derivative`` of :func:`stored_energy`).
+* ``"series"`` (verification/reference path): exact even series below a
+  switch plus UFL automatic differentiation of the energy; the FE residual and
+  Jacobian may also be obtained as Gateaux derivatives of
+  ``Pi = sum_r int b(X) W_r(F) dA``.
 
 Plane-strain evaluation of the 3D energy
 ----------------------------------------
@@ -28,40 +36,66 @@ is exact for all in-plane variations used by the plane-strain residual.
 Repeated in-plane stretches
 ---------------------------
 With ``s = tr(C2)/2`` and ``D = ((C11 - C22)/2)^2 + C12^2`` the in-plane
-eigenvalues are ``s +- sqrt(D)``. Direct differentiation of ``sqrt(D)`` is
-singular at ``D = 0`` (including ``F = I``), although the symmetric sum
-``g = (s + sqrt D)^p + (s - sqrt D)^p`` (``p = alpha/2``) is smooth. For
-``r = D/s^2 < r_switch`` the exact even series
-``g = 2 s^p sum_k binom(p, 2k) r^k`` is used, truncated where the next term
-is below ``1e-16``; otherwise the closed form is used with ``D`` bounded away
-from zero inside the square root so that neither branch can produce NaN.
+eigenvalues are ``q+- = s +- sqrt(D)``. Direct differentiation of
+``sqrt(D)`` is singular at ``D = 0`` (including ``F = I``), although the
+symmetric sum ``g = q+^p + q-^p`` (``p = alpha/2``) is smooth.
 
-Alternative: ``method="divided_difference"`` (no series, no threshold)
----------------------------------------------------------------------
-The stress and tangent are built explicitly from the derivatives of
-``g(s, D)`` (see :class:`_DividedDifference`)::
+``method="divided_difference"`` (default). The stress and tangent are built
+explicitly from the derivatives of ``g(s, D)`` (see :class:`_DividedDifference`)::
 
-    dg/dC2       = (g_s/2) I + g_D Dev
+    dg/dC2        = (g_s/2) I + g_D Dev
     d(dg/dC2)[dC] = (g_ss/4) tr(dC) I + (g_sD/2)[(Dev:dC) I + tr(dC) Dev]
                     + K (N:dC) N + g_D dev(dC),     N = Dev/sqrt(D),
 
 with ``S_in-plane = (4 mu/alpha^2) dg/dC2``, ``P = F S``, and
 ``dP[dF] = dF S + F dS[dC]``, ``dC = dF^T F + F^T dF``. The divided
 differences ``g_D = f'[q+, q-]`` and ``g_sD = f''[q+, q-]`` are evaluated
-without cancellation from Kahan's ``ln(u)/(u-1)`` and ``(w-1)/ln(w)``;
-``K = g_DD D = (g_ss - 2 g_D)/4``. Only exact-equality guards are used. The
-smooth out-of-plane/volumetric part keeps automatic differentiation. Use
-:func:`internal_virtual_work` and :func:`tangent_form` (not
-``ufl.derivative`` of the energy) with this method. ``series`` remains the
-default.
+without cancellation from Kahan's ``ln(u)/(u-1)`` and ``(w-1)/ln(w)``
+(UFL has no ``log1p``/``expm1``); ``K = g_DD D = (g_ss - 2 g_D)/4``. Only
+exact-equality guards are used. The smooth out-of-plane/volumetric part keeps
+automatic differentiation.
 
-``beta -> 0``
--------------
+``method="series"`` (reference). For ``r = D/s^2 < STRETCH_SERIES_THRESHOLD``
+the exact even series ``g = 2 s^p sum_k binom(p, 2k) r^k`` is used, truncated
+where the next term is below ``1e-16``; otherwise the closed form, with ``D``
+bounded away from zero inside the square root so neither branch can produce
+NaN. ``STRETCH_SERIES_THRESHOLD`` is used only by this method.
+
+Floating-point assumption. The Kahan identities require ordinary IEEE-754
+double arithmetic: no ``-ffast-math``, no reassociation and no
+flush-to-zero. The pinned FFCx/DOLFINx JIT defaults satisfy this (checked by
+a benchmark that inspects the JIT options), and a regression benchmark
+compares the UFL coefficients against the independent NumPy
+``log1p``/``expm1`` evaluation.
+
+Supported domain and conditioning
+---------------------------------
+* Parameters: those accepted by :class:`HyperfoamParameters`; tested for
+  ``|alpha|`` up to 20 including fractional and negative non-integer values.
+* Deformation: ``J > 0`` and every in-plane eigenvalue ``q`` of ``C2`` with
+  ``|p ln q| <= 700`` and ``|alpha beta ln J| <= 700`` (no overflow of
+  ``q^p`` or ``J^(-alpha beta)`` in double precision). Benchmarks cover
+  in-plane principal stretches in ``[0.1, 3]``, i.e. eigenvalue ratios
+  ``q-/q+ >= 1.1e-3`` (``t = sqrt(D)/s <= 0.998``), which bounds the
+  expected foam compression/extension range.
+* Conditioning: as ``t -> 1`` the smaller eigenvalue ``q- = s - sqrt(D)``
+  inherits a relative rounding error ``~ eps/(1 - t)`` from its inputs; a
+  power ``q-^m`` amplifies it by ``|m|``. This is intrinsic to the
+  deformation (both methods; unrelated to the missing ``log1p``/``expm1``).
+* Outside this domain coefficients may overflow. UFL cannot raise inside a
+  form, so call :func:`check_finite_response` (with
+  :func:`check_admissible_deformation`) on each iterate: non-finite energy,
+  stress or tangent at any quadrature point raises
+  :class:`~running_contact_validation.fe.hyperfoam.NonFiniteConstitutiveError`.
+
+``beta -> 0`` (volumetric term; separate from the stretch handling)
+------------------------------------------------------------------
 For ``|beta| < BETA_SERIES_THRESHOLD`` the volumetric term is evaluated as
 ``-alpha ln J * expm1(x)/x`` with ``x = -alpha beta ln J`` and the Taylor
 series of ``expm1(x)/x`` (exact ``-alpha ln J`` at ``beta = 0``), otherwise
 as ``(J^(-alpha beta) - 1)/beta``. Both are smooth in ``F`` and agree to
-round-off at the switch.
+round-off at the switch. This branch is shared by both methods and is
+independent of the choice of repeated-stretch method.
 
 Inverted states
 ---------------
@@ -90,14 +124,17 @@ from running_contact_validation.fe.hyperfoam import (
     FoamMaterialMap,
     HyperfoamParameters,
     InadmissibleDeformationError,
+    NonFiniteConstitutiveError,
 )
 from running_contact_validation.fe.variable_width import WidthField
 
 __all__ = [
     "BETA_SERIES_THRESHOLD",
+    "DEFAULT_METHOD",
     "METHODS",
     "STRETCH_SERIES_THRESHOLD",
     "check_admissible_deformation",
+    "check_finite_response",
     "first_piola_kirchhoff_stress",
     "internal_virtual_work",
     "material_tangent",
@@ -108,9 +145,11 @@ __all__ = [
     "tangent_form",
 ]
 
-#: Switch ``r = D/s^2`` between the even series and the closed form.
+#: ``method="series"`` only: switch ``r = D/s^2`` between the even series and
+#: the closed form.
 STRETCH_SERIES_THRESHOLD = 1e-3
-#: Switch ``|beta|`` between the series and closed-form volumetric term.
+#: Volumetric ``beta -> 0`` handling (both methods): switch ``|beta|`` between
+#: the series and closed-form volumetric term.
 BETA_SERIES_THRESHOLD = 1e-4
 _SERIES_TERMS_BETA = 9  # x^0..x^8; |x| <= 1e-4*|alpha ln J|, remainder ~ x^9/10!
 
@@ -176,7 +215,9 @@ def _check_shape(F: ufl.core.expr.Expr) -> None:
         )
 
 
-METHODS = ("series", "divided_difference")
+METHODS = ("divided_difference", "series")
+#: Production default (PR #20 review); ``"series"`` is the verification path.
+DEFAULT_METHOD = "divided_difference"
 
 
 def _check_method(method: str) -> None:
@@ -197,12 +238,12 @@ def _rest_energy(
 
 
 def strain_energy_density(
-    F: ufl.core.expr.Expr, params: HyperfoamParameters, method: str = "series"
+    F: ufl.core.expr.Expr, params: HyperfoamParameters, method: str = DEFAULT_METHOD
 ) -> ufl.core.expr.Expr:
     """``W(F)`` [J/m^3] for an embedded plane-strain ``F`` (``C13 = C23 = 0``).
 
     ``method="series"`` uses the series/closed-form switch (differentiable by
-    UFL); ``method="divided_difference"`` evaluates the closed form
+    UFL); ``method="divided_difference"`` (default) evaluates the closed form
     ``q+^p + q-^p`` directly and must **not** be differentiated by UFL (use
     :func:`first_piola_kirchhoff_stress` / :func:`material_tangent` instead).
     """
@@ -218,14 +259,14 @@ def strain_energy_density(
 
 
 def first_piola_kirchhoff_stress(
-    F: ufl.core.expr.Expr, params: HyperfoamParameters, method: str = "series"
+    F: ufl.core.expr.Expr, params: HyperfoamParameters, method: str = DEFAULT_METHOD
 ) -> ufl.core.expr.Expr:
     """``P = dW/dF`` [Pa] (3x3; ``P33`` is the plane-strain transverse stress)."""
     _check_shape(F)
     _check_method(method)
     Fv = ufl.variable(F)
     if method == "series":
-        return ufl.diff(strain_energy_density(Fv, params), Fv)
+        return ufl.diff(strain_energy_density(Fv, params, "series"), Fv)
     P_rest = ufl.diff(_rest_energy(Fv, params), Fv)
     dd = _DividedDifference(F.T * F, 0.5 * params.alpha)
     return F * _embed(2.0 * _energy_scale(params) * dd.dg_dC()) + P_rest
@@ -235,7 +276,7 @@ def stress_increment(
     F: ufl.core.expr.Expr,
     dF: ufl.core.expr.Expr,
     params: HyperfoamParameters,
-    method: str = "series",
+    method: str = DEFAULT_METHOD,
 ) -> ufl.core.expr.Expr:
     """Directional derivative ``dP[dF] = A : dF`` of the stress (3x3) [Pa]."""
     _check_shape(F)
@@ -259,7 +300,7 @@ def stress_increment(
 
 
 def material_tangent(
-    F: ufl.core.expr.Expr, params: HyperfoamParameters, method: str = "series"
+    F: ufl.core.expr.Expr, params: HyperfoamParameters, method: str = DEFAULT_METHOD
 ) -> ufl.core.expr.Expr:
     """``A_iJkL = d^2W/dF_iJ dF_kL`` [Pa].
 
@@ -273,7 +314,7 @@ def material_tangent(
     _check_method(method)
     if method == "series":
         Fv = ufl.variable(F)
-        P = ufl.diff(strain_energy_density(Fv, params), Fv)
+        P = ufl.diff(strain_energy_density(Fv, params, "series"), Fv)
         return ufl.diff(P, Fv)
 
     def unit(k: int, l: int) -> ufl.core.expr.Expr:
@@ -434,7 +475,7 @@ def stored_energy(
     materials: FoamMaterialMap,
     width: WidthField,
     cell_tags: mesh.MeshTags | None = None,
-    method: str = "series",
+    method: str = DEFAULT_METHOD,
 ) -> ufl.Form:
     """Width-weighted elastic stored energy ``Pi = sum_r int b(X) W_r(F(u)) dA`` [J].
 
@@ -449,7 +490,7 @@ def stored_energy(
         R = ufl.derivative(Pi, u, v);   K = ufl.derivative(R, u, du)
 
     This holds for ``method="series"`` only. For ``"divided_difference"``
-    the energy is the closed form and must not be differentiated by UFL
+    (the default) the energy is the closed form and must not be differentiated by UFL
     (``sqrt(D)`` is not differentiable at repeated stretches); use
     :func:`internal_virtual_work` and :func:`tangent_form` instead.
     """
@@ -468,7 +509,7 @@ def internal_virtual_work(
     materials: FoamMaterialMap,
     width: WidthField,
     cell_tags: mesh.MeshTags | None = None,
-    method: str = "series",
+    method: str = DEFAULT_METHOD,
 ) -> ufl.Form:
     """``sum_r int b(X) P_r(F(u)) : dF(v) dA`` with ``dF = Grad v`` embedded (in-plane).
 
@@ -492,7 +533,7 @@ def tangent_form(
     materials: FoamMaterialMap,
     width: WidthField,
     cell_tags: mesh.MeshTags | None = None,
-    method: str = "series",
+    method: str = DEFAULT_METHOD,
 ) -> ufl.Form:
     """Consistent Jacobian ``sum_r int b(X) (A_r : dF(du)) : dF(v) dA`` of
     :func:`internal_virtual_work`.
@@ -545,3 +586,63 @@ def check_admissible_deformation(u: fem.Function, degree: int) -> float:
             f"point (degree {degree}); inverted elements are outside the hyperfoam domain"
         )
     return jmin
+
+
+def check_finite_response(
+    u: fem.Function,
+    materials: FoamMaterialMap,
+    width: WidthField,
+    cell_tags: mesh.MeshTags | None = None,
+    method: str = DEFAULT_METHOD,
+    tangent: bool = True,
+) -> None:
+    """Raise :class:`NonFiniteConstitutiveError` if W, P (or the tangent) is non-finite.
+
+    Evaluates the constitutive response of every foam region at the
+    quadrature points of ``width`` (the integration rule). Use together with
+    :func:`check_admissible_deformation`, which must pass first (``J > 0``).
+    Non-finite values arise only outside the supported domain (overflow of
+    ``q^p`` or ``J^(-alpha beta)``); this makes such states fail clearly
+    instead of silently entering an assembled residual. Collective.
+    """
+    _check_method(method)
+    if not isinstance(materials, FoamMaterialMap):
+        materials = FoamMaterialMap(materials)
+    region_measures = _region_measures(materials, width, cell_tags)  # validates
+    domain = width.domain
+    tdim = domain.topology.dim
+    n_owned = domain.topology.index_map(tdim).size_local
+    if cell_tags is None:
+        regions = [(None, region_measures[0][0], np.arange(n_owned, dtype=np.int32))]
+    else:
+        regions = []
+        for tag in sorted({int(m.subdomain_id()) for _, m in region_measures}):
+            cells = cell_tags.find(tag)
+            regions.append(
+                (tag, materials[tag], cells[cells < n_owned].astype(np.int32))
+            )
+    cell_type = basix.CellType[domain.topology.cell_name()]
+    points, _ = basix.make_quadrature(cell_type, width.degree)
+    F = ps.deformation_gradient(u)
+    failures: list[str] = []
+    for tag, params, cells in regions:
+        quantities = {
+            "energy": strain_energy_density(F, params, method),
+            "stress": first_piola_kirchhoff_stress(F, params, method),
+        }
+        if tangent:
+            quantities["tangent"] = material_tangent(F, params, method)
+        for what, expr in quantities.items():
+            values = fem.Expression(expr, points).eval(domain, cells)
+            n_bad = int(np.count_nonzero(~np.isfinite(values)))
+            if n_bad:
+                where = "" if tag is None else f" in foam region {tag}"
+                failures.append(f"{n_bad} non-finite {what} value(s){where}")
+    failures = [f for rank in domain.comm.allgather(failures) for f in rank]
+    if failures:
+        raise NonFiniteConstitutiveError(
+            "non-finite hyperfoam response at quadrature points: "
+            + "; ".join(sorted(set(failures)))
+            + ". The deformation/parameters are outside the supported domain "
+            "(overflow of q^p or J^(-alpha beta))."
+        )

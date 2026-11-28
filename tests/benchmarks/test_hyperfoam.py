@@ -369,7 +369,8 @@ def test_residual_energy_and_stress_forms_agree_and_match_fd(cell_type, method, 
     jmin = hf.check_admissible_deformation(u, QDEG)
     assert 0.2 < jmin < 1.0
     v, du = ufl.TestFunction(V), ufl.TrialFunction(V)
-    Pi = hf.stored_energy(u, materials, width)
+    # AD reference: only the series energy may be differentiated by UFL
+    Pi = hf.stored_energy(u, materials, width, method="series")
     R_form = fem.form(ufl.derivative(Pi, u, v))
     R_alt_form = fem.form(
         hf.internal_virtual_work(u, v, materials, width, method=method)
@@ -492,6 +493,7 @@ def test_newton_uniaxial_plane_strain_lateral_free(cell_type, name, lam, method)
         assert reason > 0, f"SNES diverged (reason {reason}) at step {k}"
         its.append(problem.solver.getIterationNumber())
         hf.check_admissible_deformation(u, QDEG)
+        hf.check_finite_response(u, materials, width, method=method, tangent=False)
     runtime = time.perf_counter() - t0
 
     lam2 = lam ** (-b / (1 + b))

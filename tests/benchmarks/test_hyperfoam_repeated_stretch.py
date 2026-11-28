@@ -236,3 +236,130 @@ def test_ufl_coefficients_match_numpy(p_exp):
                         k == "g_sD"
                     )
                     assert abs(g - r) <= tol + 1e-300, (k, s, t, theta, g, r)
+
+
+# ------------------------------------------------- strongly anisotropic limit
+
+# in-plane principal stretches (lambda+, lambda-) spanning the documented
+# supported range [0.1, 3]; q-/q+ = (lambda-/lambda+)^2 down to 1.1e-3
+ANISO = [(1.0, 0.1), (3.0, 0.1), (1.2, 0.15), (2.0, 0.3), (3.0, 1.0), (0.3, 0.1)]
+
+
+@pytest.mark.parametrize("name", list(PARAMS))
+@pytest.mark.parametrize("lams", ANISO)
+@pytest.mark.parametrize("theta", [0.0, 0.6])
+def test_strongly_anisotropic_limit(ev, name, lams, theta):
+    """Smallest expected q-: finite W, P, A for both methods, agreeing with the
+    independent NumPy stress and its 4th-order central difference."""
+    p = PARAMS[name]
+    lp, lm = lams
+    Q = rot2(theta)
+    F = embed(
+        rot2(0.3) @ Q @ np.diag([lp, lm]) @ Q.T
+    )  # rotated principal axes + rotation
+    t = (lp**2 - lm**2) / (lp**2 + lm**2)
+    cond = 1.0 / (1.0 - t)  # conditioning of q- (see module docs)
+    P_ref = nph.first_piola_kirchhoff_stress(F, p)
+    A_ref = block(fd4_stress(F, p, h=1e-5 * lm))
+    sP = max(np.abs(P_ref).max(), p.mu)
+    sA = max(np.abs(A_ref).max(), p.mu)
+    tangents = {}
+    for method in hf.METHODS:
+        e = ev[name, method]
+        W, P, A = float(e("W", F)), e("P", F), block(e("A", F))
+        assert np.isfinite(W) and np.all(np.isfinite(P)) and np.all(np.isfinite(A))
+        W_ref = nph.strain_energy_density(F, p)
+        assert W == pytest.approx(W_ref, rel=1e-13 * cond, abs=1e-13 * cond * p.mu)
+        np.testing.assert_allclose(P, P_ref, atol=1e-13 * cond * sP)
+        np.testing.assert_allclose(A, A_ref, atol=1e-7 * sA)
+        tangents[method] = A
+    np.testing.assert_allclose(
+        tangents["divided_difference"], tangents["series"], atol=1e-13 * cond * sA
+    )
+
+
+# ----------------------------------------------- default and safeguards
+
+
+def test_default_method_is_divided_difference():
+    assert hf.DEFAULT_METHOD == "divided_difference"
+    import inspect
+
+    for fn in (
+        hf.strain_energy_density,
+        hf.first_piola_kirchhoff_stress,
+        hf.material_tangent,
+        hf.stress_increment,
+        hf.stored_energy,
+        hf.internal_virtual_work,
+        hf.tangent_form,
+        hf.check_finite_response,
+    ):
+        assert (
+            inspect.signature(fn).parameters["method"].default == "divided_difference"
+        )
+    with pytest.raises(ValueError, match="unknown hyperfoam method"):
+        hf.first_piola_kirchhoff_stress(ufl.Identity(3), PARAMS["foam_a"], "eig")
+
+
+def test_jit_compile_flags_preserve_ieee_semantics():
+    """The Kahan identities need IEEE arithmetic: no fast-math/reassociation."""
+    import sysconfig
+
+    from dolfinx import jit
+
+    forbidden = (
+        "-ffast-math",
+        "-Ofast",
+        "-ffinite-math-only",
+        "-funsafe-math-optimizations",
+        "-fassociative-math",
+        "-freciprocal-math",
+    )
+    opts = jit.get_options()
+    args = " ".join(opts.get("cffi_extra_compile_args", []) or [])
+    sys_flags = " ".join(
+        str(sysconfig.get_config_var(k) or "") for k in ("CFLAGS", "OPT", "CCSHARED")
+    )
+    print(
+        f"[FE-02 JIT] cffi_extra_compile_args={args!r}; sysconfig flags={sys_flags!r}"
+    )
+    for flag in forbidden:
+        assert flag not in args and flag not in sys_flags, flag
+
+
+def _single_material_mesh():
+    from running_contact_validation.fe.hyperfoam import FoamMaterialMap
+    from running_contact_validation.fe.variable_width import WidthField
+    from running_contact_validation.fe.width import ConstantWidth
+
+    domain = mesh.create_rectangle(
+        MPI.COMM_WORLD, [np.array([0.0, 0.0]), np.array([0.28, 0.03])], [4, 2]
+    )
+    width = WidthField(domain, ConstantWidth(0.09, X_range=(0.0, 0.28)), 4)
+    V = fem.functionspace(domain, ("Lagrange", 1, (2,)))
+    return domain, width, V, FoamMaterialMap
+
+
+@pytest.mark.parametrize("method", hf.METHODS)
+def test_check_finite_response(method):
+    domain, width, V, FoamMaterialMap = _single_material_mesh()
+    u = fem.Function(V)
+    u.interpolate(lambda x: np.vstack([49.0 * x[0], 0 * x[1]]))  # lambda = 50
+    ok = FoamMaterialMap({0: PARAMS["foam_a"]})
+    hf.check_admissible_deformation(u, 4)
+    hf.check_finite_response(u, ok, width, method=method)  # 8 ln 50 = 31: fine
+    extreme = FoamMaterialMap({0: HyperfoamParameters(mu=1e6, alpha=200.0, beta=0.1)})
+    with pytest.raises(nph.NonFiniteConstitutiveError, match="supported domain"):
+        hf.check_finite_response(u, extreme, width, method=method)
+    # tagged regions: only the extreme region is reported
+    tdim = domain.topology.dim
+    n = domain.topology.index_map(tdim).size_local
+    cells = np.arange(n, dtype=np.int32)
+    mid = mesh.compute_midpoints(domain, tdim, cells)
+    tags = mesh.meshtags(
+        domain, tdim, cells, np.where(mid[:, 0] < 0.14, 1, 2).astype(np.int32)
+    )
+    mixed = FoamMaterialMap({1: PARAMS["foam_a"], 2: extreme[0]})
+    with pytest.raises(nph.NonFiniteConstitutiveError, match="foam region 2"):
+        hf.check_finite_response(u, mixed, width, tags, method=method, tangent=False)

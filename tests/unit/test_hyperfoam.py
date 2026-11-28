@@ -14,6 +14,7 @@ from running_contact_validation.fe.hyperfoam import (
     FoamMaterialMap,
     HyperfoamParameters,
     InadmissibleDeformationError,
+    NonFiniteConstitutiveError,
     cauchy_stress,
     check_admissible_jacobian,
     first_piola_kirchhoff_stress,
@@ -362,3 +363,17 @@ def test_energy_nonnegative_on_sampled_states():
             if np.linalg.det(F) <= 0.05:
                 continue
             assert strain_energy_density(F, p) >= -1e-9 * p.mu
+
+
+def test_outside_supported_domain_fails_clearly():
+    """Overflow of lambda^alpha (|alpha ln lambda| > ~700) raises instead of
+    returning inf/nan."""
+    p = HyperfoamParameters(mu=1e6, alpha=200.0, beta=0.1)
+    F = ps(np.diag([49.0, 0.0]))  # lambda = 50: 200 ln 50 = 782
+    for fn in (strain_energy_density, first_piola_kirchhoff_stress, cauchy_stress):
+        with pytest.raises(NonFiniteConstitutiveError, match="supported domain"):
+            fn(F, p)
+    # same parameters inside the supported domain stay finite
+    F_ok = ps(np.diag([0.5, 0.0]))
+    assert np.isfinite(strain_energy_density(F_ok, p))
+    assert np.all(np.isfinite(first_piola_kirchhoff_stress(F_ok, p)))
