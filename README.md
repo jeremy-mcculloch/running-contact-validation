@@ -94,4 +94,17 @@ These are the versions printed by `scripts/report_fe_versions.py`, which the "Re
 - Outside the supported domain, results fail clearly instead of being returned: NumPy raises `NonFiniteConstitutiveError`. In FE code, call `check_finite_response(u, materials, width, cell_tags)` after `check_admissible_deformation` on each iterate.
 - Call `check_admissible_deformation(u, degree)` before assembling: `J <= 0` raises `InadmissibleDeformationError`.
 
-No viscous stress yet (FE-03). Coefficients in tests are synthetic and illustrative.
+The viscous contribution is a separate component (FE-03, below). Coefficients in tests are synthetic and illustrative.
+
+## FE constitutive model: state-free strain-rate viscosity (FE-03)
+
+`fe/viscosity.py` (NumPy reference) and `fe/viscosity_ufl.py` (UFL) implement the approved Section 25.2 Green–Lagrange strain-rate (Kelvin–Voigt type) viscosity, one `eta >= 0` [Pa·s] per foam region (`ViscosityParameters`, `FoamViscosityMap`):
+
+    F_dot = Grad_X(u_dot),  E_dot = (F_dot^T F + F^T F_dot)/2,  S_visc = 2 eta E_dot,  P_visc = F S_visc,  D_visc = S_visc : E_dot >= 0
+
+- Inputs: displacement `u` [m] and displacement velocity `u_dot` [m/s] on the undeformed reference mesh (total Lagrangian; `u_dot` may be a UFL expression supplied by a time integrator). No constitutive history variables.
+- Outputs: viscous internal virtual work `viscous_virtual_work` (`sum_r int b P_visc : Grad v dA`), dissipation rate `dissipation_rate` [W], and the consistent Jacobian contributions `deformation_tangent_form` (`dR/du` at fixed `u_dot`) and `rate_tangent_form` (`dR/du_dot`). `tangent_form(..., rate_factor=c)` returns `K_u + c K_v`, where `c = d u_dot/d u` comes from the time integrator (not selected here; FE-08).
+- `fe/foam_ufl.py` adds the elastic and viscous parts in the same first Piola–Kirchhoff measure (`P = dW/dF + F S_visc`) and requires identical region ids in both maps. With `eta = 0` the FE-02 residual and tangent are recovered.
+- The width `b(X)` appears once in each integrand; `eta` and `rate_factor` enter as runtime `fem.Constant`s.
+- Limitations: no stress relaxation or fading memory (the viscous stress vanishes as soon as the strain is held), an impulsive response to step strains, energy loss per cycle proportional to frequency at fixed amplitude, and a fixed coupling of volumetric and shear dissipation through a single scalar `eta`.
+
