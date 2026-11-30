@@ -149,7 +149,7 @@ The viscous contribution is a separate component (FE-03, below). Coefficients in
 - Diagnostics (`contact_diagnostics`): ground-on-shoe force, normal and tangential components, `M_z` about a stated world point using current contact-point positions (counterclockwise positive), centre of pressure on the plane, closed-contact area and length, force carried by separated points (regularization tail), tensile integral (must be 0), nodal maximum penetration, minimum gap and pressure range, mean penetration, boundary-stretch range, and penalty energy (none for `softplus`).
 - Study: `docker compose run --rm fe python3 scripts/fe05_contact_study.py` prints the regularization, penalty, smoothing-length, mesh and quadrature tables.
 - **Open (approval required):** the production smoothing function, `eps`, the `k_n` selection rule, the contact quadrature rule and the acceptable penetration tolerance (Section 25.6 item 2). All values in tests are synthetic.
-- Limitations: stationary rigid plane only (moving belt is FE-06); no friction; no contact damping; the nodal penetration maximum is exact only for degree-1 displacement; with a fixed `eps` the quadratic law's penetration falls only like `k_n^{-1/2}` once `p/k_n < eps/2`.
+- Limitations: stationary rigid plane only (moving-belt kinematics: FE-06 below); no friction; no contact damping; the nodal penetration maximum is exact only for degree-1 displacement; with a fixed `eps` the quadratic law's penetration falls only like `k_n^{-1/2}` once `p/k_n < eps/2`.
 
 ### Production: exact unilateral normal contact (Section 26)
 
@@ -166,3 +166,38 @@ The researcher approved exact enforcement in the PR #23 review (spec Section 26)
 - Verification reference: `contact/active_set_ufl.py` is an independent primal-dual active-set solver, after the complementarity solver of `running-shoe-kinematics`. It is serial only.
 - Study: `docker compose run --rm fe python3 scripts/fe05_exact_contact_study.py`. Tests: `tests/benchmarks/test_exact_contact.py`.
 - Open gates: behaviour in implicit dynamics (FE-08), non-differentiability at active-set changes for periodic shooting, friction, and inclined ground.
+
+## FE ground contact: moving-belt contact kinematics (FE-06)
+
+`contact/ground_motion.py` (NumPy) and `contact/ground_motion_ufl.py` (FEniCSx) describe a flat rigid ground that may translate in the laboratory frame (treadmill belt). They supply the ground-relative contact-point velocity that a future tangential friction module needs. **No friction law is selected or implemented** (spec Section 25.6 item 1 is still open).
+
+Frames and conventions (SI units):
+
+- **Laboratory frame `L`**: the inertial world frame of spec Section 3 (`x` forward, `y` up, counterclockwise positive). For treadmill trials it is fixed to the treadmill housing and force plate. All inputs and outputs are lab-frame components unless stated otherwise.
+- **Ground (belt) frame `G`**: translates with the ground surface material at constant lab velocity `v_g`. Overground running is `v_g = 0`, so `G = L`.
+- **Boosted frame `W`**: any frame moving at constant velocity `w`, coincident with `L` at `t = 0`: `x_W = x - w t`, `v_W = v - w`, `v_g,W = v_g - w` (`GroundMotion.boosted`, `to_frame`). `w = v_g` gives the belt frame.
+- **Ground surface**: normal `n` points from the ground into the admissible half-space, tangent `t = (n_y, -n_x)` (forward `+x` on level ground), and the reference point moves with the surface: `p(t) = p_0 + v_g t`.
+- **Treadmill sign** (`GroundMotion.treadmill(V_belt)`): the runner faces `+t` and the upper belt surface moves backward, so `v_g = -V_belt t` with `V_belt >= 0` [m/s]. `V_belt = 0` is the stationary-ground limit (`GroundMotion.stationary`).
+
+Contact-point kinematics, for a shoe point at lab position `x = X + u` with lab velocity `v = u_dot` (total Lagrangian, lab-fixed reference mesh):
+
+    g_n     = (x - p(t)) . n      normal gap [m] (> 0 separated)
+    v_rel   = v - v_g             ground-relative velocity [m/s] (Galilean invariant)
+    g_n_dot = v_rel . n           normal gap rate [m/s] (> 0 opening)
+    v_slip  = v_rel . t           tangential slip rate [m/s]
+    s       = (x - p(t)) . t      belt-material tangential coordinate [m]; ds/dt = v_slip
+
+- **Normal vs tangential separation**: the FE-05 normal-contact solvers (`ExactNormalContact`, penalty forms) receive only the geometric snapshot `GroundMotion.plane_at(t)` and never see `v_g`. Because `t . n = 0`, translating the belt along its own plane leaves the gap and the frictionless normal response unchanged.
+- **Interface for friction**: `contact_kinematics(ground, x, v, t)` returns a `ContactKinematics` with the gap, gap rate, slip rate, `v_rel` and belt coordinate. `BoundaryNodes(V, facets).kinematics(ground, u, u_dot, t)` evaluates it at the owned contact-boundary nodes, in the node order of `ExactNormalContact.reactions()`. `GroundMotionField` provides the same quantities as UFL expressions, with a runtime time constant (`set_time` does not recompile forms).
+- **Forces, power, work**: contact forces are ground-on-shoe and frame invariant. Power depends on the frame:
+  - `P_lab = F . v`, `P_rel = F . v_rel = F_n g_n_dot + F_t v_slip`, `P_ground = F . v_g`, and `P_lab = P_rel + P_ground`.
+  - The functions are `contact_power` (point/nodal forces), `nodal_contact_power` (MPI-collective) and `contact_power_forms` (nominal tractions, `int b_c t . v dS_0`).
+  - On a tangential belt `P_ground = F_t (v_g . t)`, so frictionless contact does no work on the belt.
+  - Lab-frame and belt-frame work differ by the treadmill drive work `int P_ground dt`. A future friction law dissipates `-F_t v_slip`; showing that it is nonnegative is that law's job.
+- Tests: `tests/unit/test_ground_motion.py` (NumPy) and `tests/benchmarks/test_moving_belt.py` (FEniCSx). They cover the stationary limit, belt translation of exact and penalty normal contact (bitwise identical solutions), rigid translation of the whole configuration, boosted-frame invariance and finite-difference checks of `v_rel`, UFL vs nodal kinematics, and the power split.
+- Limitations:
+  - Rigid, flat, non-rotating ground at **constant** velocity. A varying belt speed makes the belt frame non-inertial and is not represented.
+  - Exact contact still needs level ground (FE-05).
+  - No friction or treadmill periodicity (Section 7).
+  - Lab-frame shoe velocities must be supplied by the caller; the foot-frame reference motion is FE-09.
+  - Velocity fields in the tests are prescribed analytically, because no time integrator has been selected (FE-08).
