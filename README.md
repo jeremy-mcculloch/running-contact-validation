@@ -108,3 +108,20 @@ The viscous contribution is a separate component (FE-03, below). Coefficients in
 - The width `b(X)` appears once in each integrand; `eta` and `rate_factor` enter as runtime `fem.Constant`s.
 - Limitations: no stress relaxation or fading memory (the viscous stress vanishes as soon as the strain is held), an impulsive response to step strains, energy loss per cycle proportional to frequency at fixed amplitude, and a fixed coupling of volumetric and shear dissipation through a single scalar `eta`.
 
+
+## FE multi-material foam: perfectly bonded regions (FE-04)
+
+`fe/foam_regions.py` (pure Python) and `fe/foam_regions_ufl.py` (FEniCSx) represent the shoe's distinct foams as cell-tagged subdomains of one reference mesh (spec D22, Section 18.3) with the approved perfect bond of Section 24.1.
+
+- Region data: `FoamRegion(density, elastic, viscous, name, source)` holds the reference density `rho_0` [kg/m^3], the hyperfoam `(mu, alpha, beta)` and `eta` [Pa·s] of one foam; `FoamRegionMap` keys them by non-negative integer region id (cell tag) and exposes `materials`, `viscosities` and `densities` with identical keys. Values are never shared implicitly between regions. `name`/`source` record the specimen/batch provenance and do not enter any computation.
+- Cell → region mapping: `tag_cells(domain, classify)` evaluates `classify` at the reference cell midpoints, so owned and ghost copies get the same tag. Interfaces must lie on element boundaries. Every cell must carry a tag with parameters; untagged cells or tags without parameters raise an error.
+- Bond enforcement: all regions share **one continuous Lagrange displacement/velocity space** on a conforming mesh (`check_conforming_space` rejects DG). Inter-region facets share degrees of freedom, so `[[u]] = [[u_dot]] = 0` holds identically. There is no tie, penalty or mortar parameter, and the weak form `R = sum_r int_r b P_r : Grad v dA` has no interface term. Traction continuity holds weakly. Nonconforming meshes and tie/mortar constraints are **not implemented**; their algorithm needs approval (Section 24.1).
+- Mechanics: `internal_virtual_work`, `tangent_form`, `stored_energy`, `dissipation_rate` and `region_dissipation_rates` pass the per-region FE-02/FE-03 parameters through unchanged.
+- Mass: `region_masses`, `total_mass` and the consistent `mass_form` integrate `rho_r b(X)` once per region at the width-field quadrature points.
+- Carbon plate: the foam mesh must not contain plate-occupied cells. Plate mass belongs to the whole-plate beam (FE-07), so it is never counted twice. A plate cell tagged without foam parameters raises an error instead of being counted as foam.
+- Interface diagnostics on `Gamma_ab`:
+  - `interface_facets`, `interface_measure`;
+  - `interface_jump_norm` (opening/slip);
+  - `interface_traction_forces` (facet-integrated `b P_r N_r` from each side plus the pointwise imbalance);
+  - `region_interface_force` (variationally consistent nodal force transmitted to one region).
+- Limitations: conforming meshes only; bond only between foams (plate–foam coupling is FE-07). Facet tractions are post-processed from the discrete stress, so they balance only in the mesh limit. The nodal interface forces balance to solver tolerance.
