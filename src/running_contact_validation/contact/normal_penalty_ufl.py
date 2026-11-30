@@ -4,6 +4,11 @@ FEniCSx counterpart of :mod:`running_contact_validation.contact.normal_penalty`
 (FE-05; ``docs/scientific_specification.md`` Sections 18.2 and 25.3). See
 that module for the sign conventions and the candidate regularizations.
 
+Status: since spec Section 26 (approved 2026-11-30), production normal
+contact uses exact enforcement
+(:mod:`running_contact_validation.contact.exact_normal_ufl`). This penalty
+formulation is retained as the verification baseline and fallback.
+
 Weak form (total Lagrangian, reference boundary ``Gamma_c^0``)
 -------------------------------------------------------------
 For the reference coordinate ``X`` (undeformed mesh), displacement ``u`` and

@@ -1,6 +1,6 @@
 # Scientific Specification: Running Contact Validation
 
-**Status:** Draft 1.4 — FEniCSx/DOLFINx, Green–Lagrange-rate state-free viscosity, and regularized penalty normal contact approved for the initial implementation. Detailed friction, beam coupling, time integration, and full-system periodic solving remain provisional.
+**Status:** Draft 1.5 — FEniCSx/DOLFINx, Green–Lagrange-rate state-free viscosity, and exact unilateral normal contact (Section 26; the regularized penalty of Section 25.3 is retained as verification baseline) approved for the initial implementation. Detailed friction, beam coupling, time integration, and full-system periodic solving remain provisional.
 **Purpose:** Predict ground reaction forces (GRFs) from measured internal human kinematics and an independently parameterized shoe–ground model, then validate against withheld force-plate measurements.
 
 ## 1. Scientific objective and independence
@@ -815,3 +815,21 @@ Each task must include a documented equation, independent reference calculation,
 8. **Geometry and experiment:** foot-to-shoe registration, outsole boundary geometry and effective width, shoe mass and beam inertia, and separate overground/treadmill protocols.
 
 **Implementation authorization:** FE-00 through FE-06 may begin under these decisions. FE-07 and FE-08 may proceed as isolated benchmarks with provisional algorithms and explicit review gates. Full multibody–FE coupling and experimental GRF prediction remain gated on the outstanding decisions.
+
+## 26. Decision update — exact unilateral normal contact (v1.5, 2026-11-30)
+
+**Decision authority:** Approved by the researcher in the review of PR #23 (FE-05), following the cost/accuracy comparison posted there. This section supersedes Section 25.3 *as the production normal-contact enforcement*. Section 25.3 remains in force for the penalty implementation, which is retained as a verification baseline and fallback.
+
+| Topic | Approved choice | Scope / caveat |
+| --- | --- | --- |
+| Normal ground contact (production) | Exact nodal unilateral (Signorini) contact: `g_k >= 0`, `lambda_k >= 0`, `lambda_k g_k = 0` at every displacement node of the candidate contact boundary, solved as a bound-constrained variational inequality with PETSc `SNESVINEWTONRSLS` | Level rigid plane; frictionless; `lambda_k` is the consistent nodal ground reaction (assembled foam residual without a contact term). For degree-1 displacement there is zero penetration along the whole contact boundary. |
+| Penalty formulation (Section 25.3) | Retained as verification baseline and fallback | Must converge to the exact solution as `k_n -> infinity`. Its smoothing, penalty and tolerance choices (Section 25.6 item 2) are no longer needed for production. |
+| Contact width `b_c(X)` | Explicit input, used to convert nodal reactions to pressures | It does not affect the exact displacement solution. It is still never silently equated to midsole width. |
+
+Evidence (PR #23): exact solutions match the analytic homogeneous compression, balance applied force and moment to round-off, agree with an independent primal-dual active-set solver to 1e-9, and are the `k_n -> infinity` limit of the penalty solutions (O(1/k_n)). On the synthetic benchmarks, exact enforcement costs +0–30 % in full contact and is 1.5–2x cheaper than penalty (`kappa = 100`) in partial contact.
+
+Remaining gates (unchanged or newly explicit):
+1. **Dynamics (FE-08):** demonstrate that exact contact behaves acceptably in implicit time integration (impact, contact chatter, energy accounting). Until then the penalty law remains available for dynamic studies.
+2. **Periodic shooting:** the solution is continuous but not differentiable at active-set changes; assess the effect on least-squares periodic shooting before final adoption there.
+3. **Friction (Section 25.6 item 1):** still open; an exact Coulomb law would need a stick/slip/open semismooth Newton.
+4. **Geometry:** inclined or curved ground needs rotated-dof or multiplier constraints (not implemented).

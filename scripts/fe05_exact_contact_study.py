@@ -4,7 +4,8 @@ Run inside the FE container from the repository root::
 
     docker compose run --rm fe python3 scripts/fe05_exact_contact_study.py
 
-Compares the exploratory penalty-free primal-dual active-set solver
+Compares the production exact contact (PETSc SNESVINEWTONRSLS,
+``contact/exact_normal_ufl.py``) and the reference primal-dual active-set solver
 (``contact/active_set_ufl.py``) with the penalty formulation of this PR on the
 same synthetic hyperfoam block problems. Penalty runs use the candidate rule
 ``k_n = kappa E_ref / h`` and ``eps = 0.1 p_ref / k_n``. Wall times exclude
@@ -32,6 +33,7 @@ from contact_problems import (
 )
 
 from running_contact_validation.contact.active_set_ufl import ActiveSetContactSolver
+from running_contact_validation.contact.exact_normal_ufl import ExactNormalContact
 from running_contact_validation.contact.normal_penalty import NormalPenaltyParameters
 from running_contact_validation.fe.variable_width import assemble_total
 
@@ -112,6 +114,29 @@ def run_exact(case, n):
     }
 
 
+def run_vi(case, n):
+    pb = build(case, n, NormalPenaltyParameters(1e10, "ramp"))  # penalty unused
+    contact = ExactNormalContact(
+        pb.R_int - pb.R_ext, pb.K_int, pb.u, pb.boundary.facets, pb.bcs
+    )
+    its = 0
+    t0 = time.perf_counter()
+    for s in case["steps"]:
+        pb.load_scale.value = s
+        its += contact.solve()
+    t = time.perf_counter() - t0
+    d = contact.diagnostics()
+    W = pb.applied_force()
+    return {
+        "its": its,
+        "time": t,
+        "uy": mean_top_uy(pb),
+        "pen": d.max_penetration,
+        "balance": abs(d.force[1] / W - 1),
+        "moment": abs(d.moment_z + pb.applied_moment()) / (W * L),
+    }
+
+
 def run_penalty(case, n, kappa, reg):
     h = L / n[0]
     k = kappa * E_REF / h
@@ -155,9 +180,15 @@ def main() -> None:
         for n in MESHES:
             ex = run_exact(case, n)
             print(
-                f"| {n[0]}x{n[1]} | exact active set | {ex['its']} | {ex['changes']} | "
+                f"| {n[0]}x{n[1]} | exact active set (reference) | {ex['its']} | {ex['changes']} | "
                 f"{ex['time']:.3f} | {g(ex['pen'])} | 0 | {g(ex['balance'], 2)} | "
                 f"{g(ex['moment'], 2)} |"
+            )
+            vi = run_vi(case, n)
+            print(
+                f"| | exact SNES VI (production) | {vi['its']} | – | {vi['time']:.3f} | "
+                f"{g(vi['pen'])} | {g(abs(vi['uy'] / ex['uy'] - 1))} | {g(vi['balance'], 2)} | "
+                f"{g(vi['moment'], 2)} |"
             )
             for kappa, reg in [(100.0, "quadratic"), (100.0, "ramp"), (1000.0, "ramp")]:
                 pe = run_penalty(case, n, kappa, reg)

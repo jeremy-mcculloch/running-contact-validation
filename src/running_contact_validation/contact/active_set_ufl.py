@@ -1,9 +1,10 @@
-"""EXPLORATORY: exact nodal unilateral contact by a primal-dual active set (requires FEniCSx).
+"""Verification reference: exact nodal unilateral contact by a primal-dual active set (requires FEniCSx).
 
-Penalty-free alternative to :mod:`running_contact_validation.contact.normal_penalty_ufl`,
-written for the FE-05 review comparison. **Not an approved production method**
-(Section 25.3 approves the regularized penalty; complementarity enforcement is
-listed only as an alternative in Section 14.4).
+Independent implementation of the exact (Signorini) normal contact adopted in
+spec Section 26. The production solver is
+:mod:`running_contact_validation.contact.exact_normal_ufl` (PETSc
+``SNESVINEWTONRSLS``); this module is a separate algorithm used to verify it.
+It is serial only.
 
 The approach follows the primal-dual active-set (PDAS) complementarity solver
 of the ``running-shoe-kinematics`` repository (``contact/active_set.py``):

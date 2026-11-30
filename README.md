@@ -151,6 +151,18 @@ The viscous contribution is a separate component (FE-03, below). Coefficients in
 - **Open (approval required):** the production smoothing function, `eps`, the `k_n` selection rule, the contact quadrature rule and the acceptable penetration tolerance (Section 25.6 item 2). All values in tests are synthetic.
 - Limitations: stationary rigid plane only (moving belt is FE-06); no friction; no contact damping; the nodal penetration maximum is exact only for degree-1 displacement; with a fixed `eps` the quadratic law's penetration falls only like `k_n^{-1/2}` once `p/k_n < eps/2`.
 
-### Exploratory: exact nodal contact by a primal-dual active set (FE-05 review)
+### Production: exact unilateral normal contact (Section 26)
 
-`contact/active_set_ufl.py` is a penalty-free comparison method, written in response to PR review. **It is not an approved production method.** It enforces `g_k >= 0`, `lambda_k >= 0` and `lambda_k g_k = 0` exactly at every displacement node of the contact boundary. Here `lambda_k` is the consistent nodal ground reaction in N. It uses a primal-dual active set inside Newton's method, following the complementarity solver of `running-shoe-kinematics` (which applies it to a condensed linear-elastic compliance). Without a penalty stiffness, smoothing length, contact width or contact quadrature, penetration is exactly 0 for P1. Restrictions: level plane only, serial only, frictionless. PETSc's bound-constrained Newton `SNESVINEWTONRSLS` (bounds `u_y >= -Y`) gives the same solution and is the parallel route. Study: `docker compose run --rm fe python3 scripts/fe05_exact_contact_study.py`. Tests: `tests/benchmarks/test_exact_contact.py`.
+The researcher approved exact enforcement in the PR #23 review (spec Section 26). `contact/exact_normal_ufl.py` (`ExactNormalContact`) is now the production normal-contact method; the penalty implementation above is kept as the verification baseline and fallback.
+
+    g_k = Y_k + u_y,k - y_p >= 0,   lambda_k = (R_int - R_ext)_{k,y} >= 0,   lambda_k g_k = 0
+
+- Applied at every displacement node of the candidate contact boundary. Contact is frictionless and the plane is level (normal `(0, 1)`).
+- Solved as a bound-constrained variational inequality (`u_y,k >= y_p - Y_k`) with PETSc `SNESVINEWTONRSLS` (semismooth Newton, full LU by default). Runs in parallel.
+- No penalty stiffness, smoothing length or contact quadrature. For degree-1 displacement there is zero penetration along every facet.
+- Usage: `ExactNormalContact(R, J, u, contact_facets, bcs)`, then `solve()` and `diagnostics(reference_point)`. `R` and `J` are the foam residual and Jacobian **without** a contact term.
+  - `diagnostics` returns the force, `M_z` about a world point (current positions), COP, active nodes, span of closed contact, minimum gap, minimum reaction, maximum reaction on separated nodes, and a complementarity residual.
+  - `nodal_pressure(b_c)` converts nodal reactions to nominal pressure with an explicit contact width (lumped boundary mass).
+- Verification reference: `contact/active_set_ufl.py` is an independent primal-dual active-set solver, after the complementarity solver of `running-shoe-kinematics`. It is serial only.
+- Study: `docker compose run --rm fe python3 scripts/fe05_exact_contact_study.py`. Tests: `tests/benchmarks/test_exact_contact.py`.
+- Open gates: behaviour in implicit dynamics (FE-08), non-differentiability at active-set changes for periodic shooting, friction, and inclined ground.
