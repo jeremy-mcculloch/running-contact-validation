@@ -125,3 +125,44 @@ The viscous contribution is a separate component (FE-03, below). Coefficients in
   - `interface_traction_forces` (facet-integrated `b P_r N_r` from each side plus the pointwise imbalance);
   - `region_interface_force` (variationally consistent nodal force transmitted to one region).
 - Limitations: conforming meshes only; bond only between foams (plate–foam coupling is FE-07). Facet tractions are post-processed from the discrete stress, so they balance only in the mesh limit. The nodal interface forces balance to solver tolerance.
+
+## FE ground contact: regularized penalty normal contact (FE-05)
+
+`contact/normal_penalty.py` (NumPy reference) and `contact/normal_penalty_ufl.py` (FEniCSx) implement the approved Section 25.3 regularized unilateral penalty **normal** contact between the shoe's exterior boundary and a stationary rigid plane. No tangential friction is included.
+
+    g_n = (X + u - x_p) . n,   d = -g_n,   delta = max(0, -g_n),   p_n = k_n s(d) >= 0,   t_ground-on-shoe = p_n n
+
+- Plane: `RigidPlane(point, normal)`; `normal` points from the ground into the admissible half-space (`(0, 1)` for level ground). The outward shoe normal at a closed contact is `-n`. `g_n > 0` is separation.
+- Units: `k_n` [Pa/m] penalty stiffness, `eps` [m] smoothing length, `p_n` [Pa], `b_c` [m], forces [N], moments [N·m].
+- `p_n` is a **nominal** traction: per unit *reference* boundary area `b_c(X) dS_0`. The contact residual `R_c = -int b_c p_n (n . v) dS_0` is the exact first variation of the penalty potential `Pi_c = int b_c k_n phi(d) dS_0` (`phi' = s`), so the tangent `int b_c k_n s'(d) (n . du)(n . v) dS_0` is symmetric positive semi-definite. The diagnostics report the boundary stretch `lambda_s = |F T_0|`; the Cauchy pressure is `p_n / lambda_s`.
+- Contact width: `ContactBoundary(domain, facet_tags, tag, contact_width, quadrature_degree)` needs an explicit `WidthProfile` `b_c(X)` and rejects the midsole `WidthField`. Equal contact and midsole widths have to be passed explicitly. The boundary quadrature degree is also an explicit input.
+- `k_n` is a numerical enforcement parameter, kept apart from the foam parameters. `penalty_stiffness_from_scale(kappa, E_ref, h) = kappa E_ref / h` only documents a candidate scaling.
+- Candidate `s(d)` (all `>= 0`, nondecreasing, `0 <= s' <= 1`):
+
+  | name | formula | smoothness | in separation | `s - max(d,0)` |
+  |---|---|---|---|---|
+  | `ramp` | `max(d, 0)` | C0 | exactly 0 | 0 |
+  | `quadratic` | `0`; `d^2/(2 eps)` for `0<d<eps`; `d - eps/2` | C1 | exactly 0 | `[-eps/2, 0]` |
+  | `softplus` | `eps ln(1 + e^{d/eps})` | C∞ | `~ eps e^{-g/eps}` | `[0, eps ln 2]` |
+  | `hyperbolic` | `(d + sqrt(d^2+eps^2))/2` | C∞ | `~ eps^2/(4 g)`, potential diverges | `[0, eps/2]` |
+
+- Diagnostics (`contact_diagnostics`): ground-on-shoe force, normal and tangential components, `M_z` about a stated world point using current contact-point positions (counterclockwise positive), centre of pressure on the plane, closed-contact area and length, force carried by separated points (regularization tail), tensile integral (must be 0), nodal maximum penetration, minimum gap and pressure range, mean penetration, boundary-stretch range, and penalty energy (none for `softplus`).
+- Study: `docker compose run --rm fe python3 scripts/fe05_contact_study.py` prints the regularization, penalty, smoothing-length, mesh and quadrature tables.
+- **Open (approval required):** the production smoothing function, `eps`, the `k_n` selection rule, the contact quadrature rule and the acceptable penetration tolerance (Section 25.6 item 2). All values in tests are synthetic.
+- Limitations: stationary rigid plane only (moving belt is FE-06); no friction; no contact damping; the nodal penetration maximum is exact only for degree-1 displacement; with a fixed `eps` the quadratic law's penetration falls only like `k_n^{-1/2}` once `p/k_n < eps/2`.
+
+### Production: exact unilateral normal contact (Section 26)
+
+The researcher approved exact enforcement in the PR #23 review (spec Section 26). `contact/exact_normal_ufl.py` (`ExactNormalContact`) is now the production normal-contact method; the penalty implementation above is kept as the verification baseline and fallback.
+
+    g_k = Y_k + u_y,k - y_p >= 0,   lambda_k = (R_int - R_ext)_{k,y} >= 0,   lambda_k g_k = 0
+
+- Applied at every displacement node of the candidate contact boundary. Contact is frictionless and the plane is level (normal `(0, 1)`).
+- Solved as a bound-constrained variational inequality (`u_y,k >= y_p - Y_k`) with PETSc `SNESVINEWTONRSLS` (semismooth Newton, full LU by default). Runs in parallel.
+- No penalty stiffness, smoothing length or contact quadrature. For degree-1 displacement there is zero penetration along every facet.
+- Usage: `ExactNormalContact(R, J, u, contact_facets, bcs)`, then `solve()` and `diagnostics(reference_point)`. `R` and `J` are the foam residual and Jacobian **without** a contact term.
+  - `diagnostics` returns the force, `M_z` about a world point (current positions), COP, active nodes, span of closed contact, minimum gap, minimum reaction, maximum reaction on separated nodes, and a complementarity residual.
+  - `nodal_pressure(b_c)` converts nodal reactions to nominal pressure with an explicit contact width (lumped boundary mass).
+- Verification reference: `contact/active_set_ufl.py` is an independent primal-dual active-set solver, after the complementarity solver of `running-shoe-kinematics`. It is serial only.
+- Study: `docker compose run --rm fe python3 scripts/fe05_exact_contact_study.py`. Tests: `tests/benchmarks/test_exact_contact.py`.
+- Open gates: behaviour in implicit dynamics (FE-08), non-differentiability at active-set changes for periodic shooting, friction, and inclined ground.
