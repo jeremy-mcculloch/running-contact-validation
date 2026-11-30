@@ -132,6 +132,28 @@ def _time(t) -> float:
     return t
 
 
+def _keep_unit(
+    raw: tuple[float, float], normalized: tuple[float, float]
+) -> tuple[float, float]:
+    """Keep ``raw`` bit-for-bit if it is already a unit vector to round-off.
+
+    Dividing an already normalized vector by its ``hypot`` again is not
+    idempotent in floating point (the last bit can change, platform
+    dependent). Keeping such a normal unchanged makes
+    ``GroundMotion.stationary(plane).plane_at(t) == plane`` exact.
+    """
+    if abs(math.hypot(*raw) - 1.0) <= 4.0 * np.finfo(np.float64).eps:
+        return raw
+    return normalized
+
+
+def _plane(point: tuple[float, float], normal: tuple[float, float]) -> RigidPlane:
+    """RigidPlane with exactly the given (already unit) normal."""
+    plane = RigidPlane(point, normal)  # validates
+    object.__setattr__(plane, "normal", _keep_unit(normal, plane.normal))
+    return plane
+
+
 @dataclass(frozen=True)
 class GroundMotion:
     """Flat rigid ground translating with constant lab velocity ``velocity``.
@@ -153,9 +175,10 @@ class GroundMotion:
 
     def __post_init__(self) -> None:
         # RigidPlane validates point/normal and normalizes the normal.
-        plane = RigidPlane(_vec2(self.point, "point"), _vec2(self.normal, "normal"))
+        raw = _vec2(self.normal, "normal")
+        plane = RigidPlane(_vec2(self.point, "point"), raw)
         object.__setattr__(self, "point", plane.point)
-        object.__setattr__(self, "normal", plane.normal)
+        object.__setattr__(self, "normal", _keep_unit(raw, plane.normal))
         object.__setattr__(self, "velocity", _vec2(self.velocity, "velocity"))
 
     # ------------------------------------------------------------ factories
@@ -225,7 +248,7 @@ class GroundMotion:
         The normal-contact solvers of FE-05 use only this geometric snapshot;
         the surface velocity enters only the relative-velocity kinematics.
         """
-        return RigidPlane(self.surface_point(t), self.normal)
+        return _plane(self.surface_point(t), self.normal)
 
     def gap(self, x: npt.ArrayLike, t: float) -> FloatArray:
         """Normal gap ``g_n = (x - p(t)) . n`` [m] for lab positions ``x`` (..., 2)."""
