@@ -126,6 +126,7 @@ from running_contact_validation.fe.hyperfoam import (
     InadmissibleDeformationError,
     NonFiniteConstitutiveError,
 )
+from running_contact_validation.fe.regions import region_measures
 from running_contact_validation.fe.variable_width import WidthField
 
 __all__ = [
@@ -439,35 +440,7 @@ def _region_measures(
 ) -> list[tuple[HyperfoamParameters, ufl.Measure]]:
     if not isinstance(materials, FoamMaterialMap):
         materials = FoamMaterialMap(materials)
-    if cell_tags is None:
-        if len(materials) != 1:
-            raise ValueError(
-                "cell_tags are required when more than one foam region is given"
-            )
-        (params,) = materials.values()
-        return [(params, width.dx)]
-    domain = width.domain
-    tdim = domain.topology.dim
-    if cell_tags.dim != tdim:
-        raise ValueError("cell_tags must tag cells of the width-field mesh")
-    imap = domain.topology.index_map(tdim)
-    n_owned = imap.size_local
-    owned = cell_tags.indices < n_owned
-    local_tags = set(np.unique(cell_tags.values[owned]).tolist())
-    n_tagged = int(np.count_nonzero(owned))
-    all_tags = set().union(*domain.comm.allgather(local_tags))
-    total_tagged = domain.comm.allreduce(n_tagged, op=MPI.SUM)
-    total_cells = imap.size_global
-    missing = sorted(all_tags - set(materials))
-    if missing:
-        raise ValueError(f"no hyperfoam parameters for tagged foam region(s) {missing}")
-    if total_tagged != total_cells:
-        raise ValueError(
-            f"{total_cells - total_tagged} cell(s) carry no foam-region tag; every cell "
-            "must belong to a foam region"
-        )
-    dx = width.dx(subdomain_data=cell_tags)
-    return [(materials[tag], dx(tag)) for tag in sorted(all_tags)]
+    return region_measures(materials, width, cell_tags, "hyperfoam")
 
 
 def stored_energy(
