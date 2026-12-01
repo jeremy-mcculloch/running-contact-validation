@@ -1,6 +1,6 @@
 # Scientific Specification: Running Contact Validation
 
-**Status:** Draft 1.5 — FEniCSx/DOLFINx, Green–Lagrange-rate state-free viscosity, and exact unilateral normal contact (Section 26; the regularized penalty of Section 25.3 is retained as verification baseline) approved for the initial implementation. Detailed friction, beam coupling, time integration, and full-system periodic solving remain provisional.
+**Status:** Draft 1.6 — FEniCSx/DOLFINx, Green–Lagrange-rate state-free viscosity, exact unilateral normal contact (Section 26; the regularized penalty of Section 25.3 is retained as verification baseline), and moving-belt laboratory/belt frame kinematics (Section 27) approved for the initial implementation. Detailed friction, beam coupling, time integration, treadmill periodicity, and full-system periodic solving remain provisional.
 **Purpose:** Predict ground reaction forces (GRFs) from measured internal human kinematics and an independently parameterized shoe–ground model, then validate against withheld force-plate measurements.
 
 ## 1. Scientific objective and independence
@@ -833,3 +833,31 @@ Remaining gates (unchanged or newly explicit):
 2. **Periodic shooting:** the solution is continuous but not differentiable at active-set changes; assess the effect on least-squares periodic shooting before final adoption there.
 3. **Friction (Section 25.6 item 1):** still open; an exact Coulomb law would need a stick/slip/open semismooth Newton.
 4. **Geometry:** inclined or curved ground needs rotated-dof or multiplier constraints (not implemented).
+
+## 27. Decision update — moving-belt contact kinematics and frames (v1.6, 2026-12-01)
+
+**Decision authority:** Approved by the researcher in the review of PR #24 (FE-06, issue #15), which proposed these conventions. This section partially resolves D10 (Section 11) and R8 (Section 18.6) for the **frame and contact-kinematics definitions only**; the treadmill periodicity equations, mean-subject-speed definition and experimental protocol remain open. All earlier approvals, including Section 26, are unchanged.
+
+| Topic | Approved choice | Scope / caveat |
+| --- | --- | --- |
+| Laboratory frame `L` | The inertial world frame of Section 3 (`x` forward, `y` upward, counterclockwise positive). For treadmill trials it is fixed to the treadmill housing and force plate. | All positions, velocities and force components are reported in `L` unless another frame is stated. |
+| Ground (belt) frame `G` | Translates with the ground-surface material at constant lab velocity `v_g`; overground running is `v_g = 0` (`G = L`). | Constant `v_g` only, so `G` is inertial. A time-varying belt speed is not represented. |
+| Ground surface | Flat, rigid, non-rotating; unit normal `n` from the ground into the admissible half-space, tangent `t = (n_y, -n_x)` (forward on level ground), surface point `p(t) = p_0 + v_g t`. | Exact normal contact (Section 26) still requires level ground. |
+| Treadmill sign convention | The runner faces `+t` (forward `+x`); the upper belt surface moves backward: `v_g = -V_belt t`, belt speed `V_belt >= 0` [m/s]. `V_belt = 0` is the stationary-ground limit. | |
+| Contact-point kinematics | For a shoe point at lab position `x` with lab velocity `v`: `g_n = (x - p(t)).n`, `v_rel = v - v_g`, `g_n_dot = v_rel.n`, `v_slip = v_rel.t`, belt-material coordinate `s = (x - p(t)).t` with `ds/dt = v_slip`. | `v_rel` is Galilean invariant. Treadmill slip is belt-relative (Sections 15.4, 25.3, 25.6 item 1). |
+| Normal / tangential separation | Normal contact uses only the stationary geometric snapshot of the surface at time `t`. Because `t.n = 0`, a tangential belt translation leaves the gap and the frictionless normal response unchanged. `v_rel` enters only tangential (friction) and energy kinematics. | No friction law is selected (Section 25.6 item 1 remains open). |
+| Forces, power and work | Contact forces are ground-on-shoe and frame invariant. Power is reported in a stated frame: `P_lab = F.v`, `P_rel = F.v_rel = F_n g_n_dot + F_t v_slip`, `P_ground = F.v_g`, with `P_lab = P_rel + P_ground`. `P_ground` is the treadmill drive power. Lab-frame and belt-frame work differ by `int P_ground dt`. | Frictionless contact exchanges no work with a tangential belt. A future friction law must show that its dissipation `-F_t v_slip` is nonnegative. |
+
+Evidence (PR #24):
+- With zero belt speed, the stationary-ground plane and relative velocity are recovered exactly.
+- With belt speeds up to 6 m/s and belt displacements up to 12 m, the exact and penalty normal responses are bitwise identical to the stationary solution (serial runs).
+- Rigidly translating the whole configuration leaves displacements and reactions unchanged to 1e-10 relative, and shifts the centre of pressure by the translation.
+- Relative velocities are invariant under Galilean boosts and match finite differences of belt-frame positions.
+- UFL boundary and nodal kinematics agree.
+- The power split holds to round-off.
+
+Remaining gates (unchanged or newly explicit):
+1. **Friction (Section 25.6 item 1):** law, coefficients and stick/slip treatment still open. The law must use `v_slip` defined above.
+2. **Treadmill periodicity (Section 7, D10):** separate relative-periodicity equations for overground and steady treadmill running, the definition of mean subject speed relative to the belt, and treatment of belt-speed fluctuation.
+3. **Foot-frame kinematics (FE-09):** the shoe interface must supply lab-frame contact-point positions and velocities when the shoe reference configuration moves with the foot.
+4. **Moving ground with a normal velocity component** (e.g. a vibrating plate) is not supported by the normal-contact solvers and is not needed for treadmills.

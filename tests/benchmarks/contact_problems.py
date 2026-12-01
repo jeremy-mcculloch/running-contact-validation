@@ -52,10 +52,12 @@ TOP_TAG, CONTACT_TAG = 2, 1
 _prefix = itertools.count()
 
 
-def make_domain(n: tuple[int, int], cell_type=mesh.CellType.triangle) -> mesh.Mesh:
+def make_domain(
+    n: tuple[int, int], cell_type=mesh.CellType.triangle, x_offset: float = 0.0
+) -> mesh.Mesh:
     return mesh.create_rectangle(
         MPI.COMM_WORLD,
-        [np.array([0.0, 0.0]), np.array([L, H])],
+        [np.array([x_offset, 0.0]), np.array([x_offset + L, H])],
         list(n),
         cell_type=cell_type,
     )
@@ -105,10 +107,14 @@ class BlockProblem:
     bilateral: bool = (
         False  # True: replace contact by u_y = 0 on the bottom (k -> inf limit)
     )
+    plane: RigidPlane = PLANE  # ground snapshot used by the penalty forms
+    # FE-06: rigid horizontal shift of the reference block [m]; `load` is then
+    # evaluated at block-relative coordinates, the width profiles are used as given.
+    x_offset: float = 0.0
     log: list = field(default_factory=list)
 
     def __post_init__(self) -> None:
-        self.domain = make_domain(self.n, self.cell_type)
+        self.domain = make_domain(self.n, self.cell_type, self.x_offset)
         self.tags = facet_tags(self.domain)
         self.width = WidthField(self.domain, self.midsole_width, QDEG)
         self.boundary = cu.ContactBoundary(
@@ -123,7 +129,9 @@ class BlockProblem:
         self.load_scale = fem.Constant(self.domain, default_scalar_type(0.0))
         if self.load is not None:
             self.q.interpolate(
-                lambda x: np.asarray(self.load(x), dtype=float) + 0.0 * x[0]
+                lambda x: (
+                    np.asarray(self.load(self._local(x)), dtype=float) + 0.0 * x[0]
+                )
             )
         self.ds_top = ufl.Measure(
             "ds",
@@ -137,8 +145,12 @@ class BlockProblem:
         self.R_ext = ufl.dot(self.traction, v) * self.b_top * self.ds_top
         self.R_int = hf.internal_virtual_work(self.u, v, materials, self.width)
         self.K_int = hf.tangent_form(self.u, du, v, materials, self.width)
-        self.R_c = cu.contact_virtual_work(self.u, v, PLANE, self.params, self.boundary)
-        self.K_c = cu.tangent_form(self.u, du, v, PLANE, self.params, self.boundary)
+        self.R_c = cu.contact_virtual_work(
+            self.u, v, self.plane, self.params, self.boundary
+        )
+        self.K_c = cu.tangent_form(
+            self.u, du, v, self.plane, self.params, self.boundary
+        )
         R = self.R_int - self.R_ext
         K = self.K_int
         if not self.bilateral:
@@ -164,18 +176,25 @@ class BlockProblem:
             },
         )
 
+    def _local(self, x: np.ndarray) -> np.ndarray:
+        """Block-relative coordinates (undo ``x_offset``)."""
+        y = np.array(x, dtype=float, copy=True)
+        y[0] -= self.x_offset
+        return y
+
     def _supports(self):
         V, fdim = self.V, self.domain.topology.dim - 1
         bcs = []
+        x0 = self.x_offset
         if self.support == "roller":
             facets = mesh.locate_entities_boundary(
-                self.domain, fdim, lambda x: np.isclose(x[0], 0.0)
+                self.domain, fdim, lambda x: np.isclose(x[0], x0)
             )
             dofs = fem.locate_dofs_topological(V.sub(0), fdim, facets)
         elif self.support == "pin":
             V0, _ = V.sub(0).collapse()
             dofs = fem.locate_dofs_geometrical(
-                (V.sub(0), V0), lambda x: np.isclose(x[0], 0.0) & np.isclose(x[1], 0.0)
+                (V.sub(0), V0), lambda x: np.isclose(x[0], x0) & np.isclose(x[1], 0.0)
             )[0]
         else:
             raise ValueError(self.support)
@@ -249,7 +268,7 @@ class BlockProblem:
 
     def diagnostics(self, reference_point=(0.0, 0.0)) -> cu.ContactDiagnostics:
         return cu.contact_diagnostics(
-            self.u, PLANE, self.params, self.boundary, reference_point
+            self.u, self.plane, self.params, self.boundary, reference_point
         )
 
     def support_reaction_x(self) -> float:
@@ -264,7 +283,9 @@ class BlockProblem:
     def top_corner_uy(self) -> float:
         """u_y at the top-right corner node (X, Y) = (L, H) [m] (serial helper)."""
         coords = self.V.tabulate_dof_coordinates()
-        idx = np.flatnonzero(np.isclose(coords[:, 0], L) & np.isclose(coords[:, 1], H))
+        idx = np.flatnonzero(
+            np.isclose(coords[:, 0], self.x_offset + L) & np.isclose(coords[:, 1], H)
+        )
         local = self.u.x.array.reshape(-1, 2)[idx, 1]
         vals = self.domain.comm.allgather(local.tolist())
         return float(next(v for vs in vals for v in vs))
