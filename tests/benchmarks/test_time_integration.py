@@ -71,7 +71,8 @@ def test_adapter_tangent_matches_finite_differences(viscous):
     w = rng.standard_normal(sys.n)
     h = 1e-7
     fd = cu * (
-        sys.internal_force(u + h * 1e-3 * w, v, 0) - sys.internal_force(u - h * 1e-3 * w, v, 0)
+        sys.internal_force(u + h * 1e-3 * w, v, 0)
+        - sys.internal_force(u - h * 1e-3 * w, v, 0)
     ) / (2 * h * 1e-3) + cv * (
         sys.internal_force(u, v + h * w, 0) - sys.internal_force(u, v - h * w, 0)
     ) / (2 * h)
@@ -98,7 +99,9 @@ def test_free_vibration_frequency_converges_as_analysed(elastic, scheme):
     for N in (20, 40):
         tr = integrate(sys, scheme, np.zeros(sys.n), 1e-3 * phi, T / N, 4 * N)
         err = dp.modal_frequency(tr, sys, phi, w) / w - 1.0
-        pred = 1.0 / (1.0 + spectral_properties(scheme, w * T / N)["period_error"]) - 1.0
+        pred = (
+            1.0 / (1.0 + spectral_properties(scheme, w * T / N)["period_error"]) - 1.0
+        )
         assert err == pytest.approx(pred, rel=1e-2)
         errs.append(err)
     assert math.log2(errs[0] / errs[1]) == pytest.approx(2.0, abs=0.1)
@@ -130,7 +133,12 @@ def test_free_flight_angular_momentum(free_flight):
     X = sys.reference_positions
 
     def drift(tr):
-        L = np.array([angular_momentum(sys.mass, X, u, v) for u, v in zip(tr.u, tr.v, strict=True)])
+        L = np.array(
+            [
+                angular_momentum(sys.mass, X, u, v)
+                for u, v in zip(tr.u, tr.v, strict=True)
+            ]
+        )
         return np.max(np.abs(L - L[0])) / abs(L[0])
 
     # Implicit midpoint conserves L exactly (objective internal forces).

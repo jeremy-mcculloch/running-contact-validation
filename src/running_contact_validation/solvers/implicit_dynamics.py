@@ -60,16 +60,19 @@ the run** (``StepFailure``); nothing is clipped or regularized.
 Energy bookkeeping (diagnostic)
 -------------------------------
 ``E = 1/2 v^T M v + V(u)`` with ``V`` the stored (elastic + penalty)
-potential supplied by the system. Per step the trapezoidal rule integrates
-the physical viscous dissipation ``int D dt`` and the external work
-``int f_ext . v dt``; the exact-contact work is ``lambda_{n+1} . (u_{n+1} -
-u_n)``. The **algorithmic (numerical) dissipation** is the remainder::
+potential supplied by the system. Per step, the physical viscous dissipation
+is integrated at the mean state, ``dt D((u_n + u_{n+1})/2, (v_n + v_{n+1})/2)``,
+the external work by the trapezoidal rule ``(f_n + f_{n+1})/2 . (u_{n+1} -
+u_n)``, and the exact-contact work is ``lambda_{n+1} . (u_{n+1} - u_n)``. The
+**algorithmic (numerical) dissipation** is the remainder::
 
     D_alg,n = W_ext,n + W_contact,n - int_n D dt - (E_{n+1} - E_n),
 
 which is positive for numerical damping and negative for numerical energy
-gain. Its quadrature error is O(dt^3) per step, so ``D_alg`` is a
-second-order-accurate estimate.
+gain. The quadrature error is O(dt^3) per step, so ``D_alg`` is a
+second-order-accurate estimate. For a linear system with the trapezoidal
+rule the mean-state quadrature is the exact discrete energy identity
+(``D_alg = 0`` to round-off).
 
 Momentum: ``P_i = e_i^T M v`` and ``L = r(u)^T M v`` with
 ``r = (-y, x)`` per node at the current position (valid for a mass matrix of
@@ -488,9 +491,8 @@ def integrate(
     ts, us, vs, as_ = [t0], [u.copy()], [v.copy()], [a.copy()]
     kin, pot = energy_terms(u, v)
     K_hist, V_hist = [kin], [pot]
-    D_prev = float(system.dissipation_rate(u, v))
     fe_prev = system.external_force(t0)
-    D_hist, Wv, We, Wc = [D_prev], [0.0], [0.0], [0.0]
+    D_hist, Wv, We, Wc = [float(system.dissipation_rate(u, v))], [0.0], [0.0], [0.0]
     lam_hist = [lam.copy()]
     iters: list[int] = []
     changes: list[int] = []
@@ -617,9 +619,12 @@ def integrate(
             wc += float(lam1 @ (u1[bounds.dofs] - u[bounds.dofs]))
         D1 = float(system.dissipation_rate(u1, v1))
         fe1 = system.external_force(t1)
-        wv += 0.5 * dt * (D_prev + D1)
+        # Mean-state (midpoint-in-time) quadrature of the viscous power: second
+        # order for every scheme, and the exact discrete identity for linear
+        # trapezoidal Newmark and for the viscous part of the midpoint rule.
+        wv += dt * float(system.dissipation_rate(0.5 * (u + u1), 0.5 * (v + v1)))
         we += 0.5 * float((fe_prev + fe1) @ (u1 - u))
-        D_prev, fe_prev = D1, fe1
+        fe_prev = fe1
         u, v, a, t = u1, v1, a1, t1
         lam, active = lam1, act1
         iters.append(it)

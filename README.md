@@ -237,3 +237,72 @@ Contact-point kinematics, for a shoe point at lab position `x = X + u` with lab 
   - The mortar prototype is linear, needs a straight plate and P1 faces, and with an Euler–Bernoulli beam it fails the uniform-strain patch test at O(h^2) next to the plate ends.
   - No dynamics.
   - All parameters are synthetic.
+
+## FE dynamics: candidate implicit time integrators (FE-08, benchmark only)
+
+**Status: benchmark and recommendation only. No production integrator is selected.** The method, its algorithmic-damping parameters and the nonlinear/contact tolerances remain open (spec Section 25.6 item 4) pending researcher approval.
+
+- Integrators: `solvers/implicit_dynamics.py` (NumPy/SciPy, no FEniCSx).
+  - Semi-discrete system `M a + f(u, v, t) = f_ext(t) + lambda`, where `f` holds the hyperfoam, state-free viscosity and optional penalty-contact forces, and `lambda >= 0` is an optional exact nodal unilateral reaction (`u_d >= u_lb,d`, Section 26).
+  - Generalized-alpha family (Chung–Hulbert) with weights `x_{n+1-a} = (1 - a) x_{n+1} + a x_n`. `Scheme` constructors:
+    - trapezoidal Newmark;
+    - first-order damped Newmark (`gamma > 1/2`);
+    - HHT-alpha (`alpha` in `[0, 1/3]`);
+    - generalized-alpha (`rho_inf` in `[0, 1]`);
+    - implicit midpoint (= generalized-alpha with `rho_inf = 1`).
+  - Consistent Newton with tangent `(1 - am)/(beta dt^2) M + (1 - af)(K + gamma/(beta dt) C)`, optional backtracking line search, and scale-aware tolerances (`NewtonOptions`).
+  - Exact bounds are solved by a primal-dual active-set (semismooth Newton) update inside the Newton loop.
+  - Non-converged steps raise `StepFailure`, or return a truncated trajectory with `failed=True`. Nothing is clipped.
+  - Diagnostics:
+    - kinetic and stored energy;
+    - mean-state quadrature of the constitutive dissipation `int D dt`;
+    - external and exact-contact work;
+    - algorithmic dissipation `D_alg = W_ext + W_c - int D dt - (E - E_0)` (positive means numerical damping);
+    - linear and angular momentum;
+    - Newton iterations and active-set switches.
+  - `amplification_matrix` and `spectral_properties` give the closed-form linear analysis: spectral radius, algorithmic damping ratio and period error.
+- FEniCSx adapter: `solvers/foam_system_ufl.py` (`FoamSystem`).
+  - Wraps the approved FE-02 to FE-04 UFL forms (consistent mass `int rho b N N dA`, `rate_factor = c_v/c_u`) and the FE-05 penalty forms in the integrator protocol.
+  - Serial only, because it assembles SciPy matrices.
+- Tests:
+  - `tests/unit/test_implicit_dynamics.py` runs without FEniCSx, using the test-only `tests/unit/dynamics_systems.py` (linear systems and an objective spring/dashpot network). It checks:
+    - exact agreement with the amplification matrix;
+    - convergence order and numerical damping against the analysis;
+    - momentum and energy laws and the viscous energy audit;
+    - penalty and exact contact, failure flagging and repeatability.
+  - `tests/benchmarks/test_time_integration.py` (FEniCSx, serial) uses the synthetic two-region block in `tests/benchmarks/dynamics_problems.py`: 0.10 x 0.03 m, linear width 0.08 to 0.10 m, P1 16x6, 238 dofs.
+- Study: `docker compose run --rm fe python3 scripts/fe08_time_integration_study.py [spectral|vibration|free|viscous|impact]` prints all tables in about 6 min.
+
+Findings on the synthetic benchmarks (details and tables in the FE-08 pull request):
+
+- **Free vibration.** The lowest-mode frequency error of every scheme matches the linear amplification analysis to 3 digits and converges at second order. For example, trapezoidal Newmark gives `-8.10e-3` at 20 steps per period and `-5.13e-4` at 80. First-order damped Newmark (`gamma = 0.6`) has the same phase error, but its amplitude decay is first order.
+- **Energy without viscosity or contact.** On a large-amplitude free flight (1 rad rigid rotation plus a 1.5 mm modal deformation), trapezoidal Newmark and midpoint both have O(dt^2) energy errors (`3.0e-4` and `1.5e-4` at 80 steps/T1).
+  - HHT and generalized-alpha `rho_inf = 0.5` dissipate numerically, with `D_alg/E_0` from `+1.3e-2` (20 steps/T1) to `+4.8e-4` (80 steps/T1).
+  - Damped Newmark dissipates 4–12 %, comparable to the physical viscous loss of the viscous case (18 %). It would masquerade as material dissipation, so it is not recommended.
+- **Momentum.** Linear momentum is conserved to round-off (`< 1e-13`) by every scheme.
+  - Angular momentum is conserved exactly only by the implicit midpoint rule (`< 1e-13`).
+  - The other schemes drift at O(dt^2): trapezoidal `7.5e-5`, generalized-alpha 0.8 `5.7e-6` at 80 steps/T1.
+- **Viscous energy audit.** With `eta = 40 Pa s`, the energy loss equals `int int b D dA dt` to O(dt^2). For midpoint, `|D_alg|/(E_0 - E)` falls from `2.5e-3` at 20 steps/T1 to `1.8e-4` at 80, and for generalized-alpha 0.8 from `1.6e-3` to `1.6e-4`. Damped Newmark adds 10–31 % numerical loss on top of the physical loss. For a linear system with trapezoidal Newmark or midpoint, the mean-state dissipation quadrature closes the audit to round-off.
+- **Contact impact** (1 m/s onto the rigid plane, no gravity):
+  - **Penalty contact** is energy-stable only when the penalty frequency `omega_c = sqrt(k_n b_c h / m_node)` is resolved (`omega_c dt <~ 0.5`). At `kappa = 100–1000` and `dt >= 1e-5 s`, every non-dissipative scheme gains energy (`E_end/E_0` up to 5) and chatters.
+  - **Exact contact with trapezoidal Newmark or HHT** is unacceptable: energy gains up to `E_end/E_0 = 10` (trapezoidal) and `3.1` (HHT), many contact episodes, and an unphysical rebound `> 1`.
+  - **Exact contact with midpoint or generalized-alpha** (`rho_inf = 0.8, 0.5`) never gains energy. With midpoint the audit closes exactly (`D_alg/E_0 = 0.000`), so the whole extra loss is the constraint work `W_c`. The rebound converges with dt in the viscous case (`0.5145–0.5153` for dt = 1e-5 to 5e-6 s), and the penalty solutions approach it as `kappa` grows: 0.551, 0.527, 0.519.
+  - In the purely elastic case the exact-contact rebound and energy loss keep drifting as dt decreases (rebound 0.85 to 0.84), because repeated nodal micro-impacts at the consistent-mass contact nodes dissipate energy. The semi-discrete Signorini problem with mass on the contact nodes has no impact law.
+  - The exact-contact **peak nodal force grows like 1/dt** (334 to 1374 N for dt = 4e-5 to 5e-6 s, viscous midpoint). Only the impulse converges.
+- **Cost and robustness.** Newton takes 2–5 iterations per step, with no failed step in any run. It costs about 1–2 ms per step at 238 dofs (serial SciPy).
+
+Recommendation for researcher review (**not approved**):
+
+- Production candidate: **generalized-alpha with `rho_inf` about 0.8**, monolithic Newton with the exact contact of Section 26.
+- Verification reference: **implicit midpoint** (exact angular momentum, no numerical damping).
+- Do not use trapezoidal Newmark or HHT with exact contact, or damped Newmark at all.
+- Open choices: the contact-node impact treatment, the time-step rule, the nonlinear tolerances and the GRF force-reporting convention. They are listed in the FE-08 pull request.
+
+Limitations:
+
+- Serial SciPy prototype; a PETSc/SNES production port is needed.
+- Single synthetic block, P1 only.
+- No gravity, beam or foot coupling.
+- No adaptive time stepping.
+- The impact study is short (1.5 ms).
+- All parameters are synthetic.

@@ -135,27 +135,34 @@ def test_sdof_numerical_damping_matches_analysis(scheme):
         assert abs(decay - 1.0) < 1e-12  # linear: exactly conservative
 
 
-def test_linear_trapezoidal_damped_energy_audit_converges():
-    """With viscosity, energy loss matches the dissipation integral; mismatch O(dt^2)."""
+def test_linear_damped_energy_audit():
+    """Viscous energy loss equals the dissipation integral.
+
+    Linear trapezoidal Newmark and midpoint: exact discrete identity
+    ``E_{n+1} - E_n = -dt v_mid^T C v_mid`` (mean-state quadrature), so
+    ``D_alg = 0`` to round-off. Generalized-alpha and HHT: the alpha-level
+    evaluation of the viscous force perturbs the physical loss at O(dt^2)
+    (either sign here, where the modes are well resolved and numerical
+    damping is O(Omega^3)), so ``|D_alg|`` converges at second order.
+    """
     M = np.diag([1.0, 2.0])
     K = np.array([[300.0, -100.0], [-100.0, 100.0]])
     C = 0.02 * K + 0.1 * M
     sys2 = LinearSystem(M, K, C)
-    rel = []
-    for dt in (4e-3, 2e-3, 1e-3):
-        tr = integrate(
-            sys2,
-            Scheme.average_acceleration(),
-            [0.01, -0.02],
-            [0.0, 0.3],
-            dt,
-            int(0.5 / dt),
-        )
+    args = ([0.01, -0.02], [0.0, 0.3])
+    for scheme in (Scheme.average_acceleration(), Scheme.midpoint()):
+        tr = integrate(sys2, scheme, *args, 4e-3, 125)
         loss = tr.energy[0] - tr.energy[-1]
-        assert tr.viscous_work[-1] > 0.0
-        rel.append(abs(tr.algorithmic_dissipation[-1]) / loss)
-    assert rel[-1] < 1e-4
-    assert np.log2(rel[0] / rel[1]) > 1.8 and np.log2(rel[1] / rel[2]) > 1.8
+        assert tr.viscous_work[-1] > 0.5 * tr.energy[0]
+        assert abs(tr.algorithmic_dissipation[-1]) < 1e-12 * loss
+    for scheme in (Scheme.generalized_alpha(0.5), Scheme.hht(0.1)):
+        rel = []
+        for dt in (4e-3, 2e-3, 1e-3):
+            tr = integrate(sys2, scheme, *args, dt, round(0.5 / dt))
+            loss = tr.energy[0] - tr.energy[-1]
+            rel.append(abs(tr.algorithmic_dissipation[-1]) / loss)
+        assert rel[0] < 1e-3
+        assert rel[0] / rel[1] > 3.4 and rel[1] / rel[2] > 3.4
 
 
 # --------------------------------------------------------------------------
