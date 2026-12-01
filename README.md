@@ -204,7 +204,11 @@ Contact-point kinematics, for a shoe point at lab position `x = X + u` with lab 
 
 ## FE carbon plate: whole-plate beam and bonded beam–foam coupling (FE-07, benchmark only)
 
-**Status: comparison benchmark awaiting the researcher's decision.** Beam theory, finite-rotation formulation and bond discretization are open decisions (spec Sections 16.3, 17.3, 25.6 item 3). Nothing here is the production choice. The recommendation is in the FE-07 pull request.
+**Status: decision approved (spec Section 28, PR #25 review).**
+
+- The production choice is the **corotational Euler–Bernoulli** beam (finite rotation required) with the **exact rigid-section slot tie (C2)**.
+- Reissner/Timoshenko is a verification alternative only; it would need the unapproved `GA_s`.
+- The modules below are the verified benchmark prototypes (serial NumPy/SciPy). Porting them to the PETSc/DOLFINx assembly is a separate gate.
 
 - Whole-plate sections: `fe/plate_section.py` (`PlateSection`).
   - `EA(S)` [N], `EI(S)` [N m^2] and `mu(S)` [kg/m] are functions of the reference arc length `S` and are **never multiplied by the foam width `b(X)`**. No beam or coupling function accepts a width.
