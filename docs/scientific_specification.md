@@ -905,3 +905,32 @@ Remaining gates (unchanged or newly explicit):
 4. **Foam discretization:** P1 foam gave 1–2 % errors at practical meshes, against 0.1–0.4 % for P2. The element order is selected separately (FE-10).
 5. **Adhesive compliance and debonding** remain outside the initial model (D22).
 
+
+## 29. Decision update — implicit time integration for the shoe FE dynamics (v1.8, 2026-12-01)
+
+**Decision authority:** Approved by the researcher in the review of PR #36 (FE-08, issue #17), following the benchmark comparison posted there. The approval covers the recommended `rho_inf = 0.8`, option (a) for the contact-node impact treatment with nonzero viscosity assumed, and all other recommendations of that pull request. This section resolves Section 25.6 item 4 (dynamic integration) for the initial model, together with the FE-08 gate of Section 25.4 and gate 1 of Section 26. All earlier approvals, including Sections 26–28, are unchanged.
+
+| Topic | Approved choice | Scope / caveat |
+| --- | --- | --- |
+| Production integrator | **Generalized-alpha (Chung–Hulbert 1993) with high-frequency spectral radius `rho_inf = 0.8`**: `alpha_m = (2 rho_inf - 1)/(rho_inf + 1) = 1/3`, `alpha_f = rho_inf/(rho_inf + 1) = 4/9`, `gamma = 1/2 - alpha_m + alpha_f = 11/18`, `beta = (1 - alpha_m + alpha_f)^2/4 = 25/81`, weights `x_{n+1-a} = (1 - a) x_{n+1} + a x_n`. | Second order and unconditionally stable for linear problems, with negligible damping of resolved modes (algorithmic damping ratio `6.8e-7` at `omega dt = 0.1`). The algorithmic dissipation `D_alg = W_ext + W_c - int D dt - Delta E` is reported separately from the constitutive viscous dissipation in every dynamic run. |
+| Nonlinear solution | Monolithic Newton on `u_{n+1}` with the consistent tangent `(1 - alpha_m)/(beta dt^2) M + (1 - alpha_f)(K + gamma/(beta dt) C)`. Exact nodal unilateral contact (Section 26) is imposed on `u_{n+1}` inside the Newton iteration, and its reaction enters the alpha-level balance. | Unconverged steps are flagged and stop the run; they are never accepted, clipped or regularized. |
+| Verification reference | **Implicit midpoint rule** (generalized-alpha with `rho_inf = 1`). | Used for verification only. It conserves angular momentum exactly, has no numerical damping, and closes the energy audit with exact contact. It is not the production scheme because it has no high-frequency dissipation and becomes energy-unstable with an unresolved stiff penalty. |
+| Rejected schemes | Trapezoidal Newmark and HHT-alpha **with exact contact** (energy gains of up to 10x and 3.1x at impact; unphysical rebound). First-order damped Newmark (`gamma > 1/2`) **in any setting** (numerical dissipation comparable to the physical viscous loss). | Trapezoidal Newmark remains acceptable for no-contact verification only. |
+| Contact-node impact treatment | **Option (a):** keep the consistent mass on the contact nodes and assume **nonzero foam viscosity (`eta > 0`)**. With `eta > 0` the impact response converged in dt on the benchmarks. | Without viscosity, exact contact with consistent mass is dt-dependent: repeated nodal micro-impacts are perfectly inelastic. Purely elastic (`eta = 0`) dynamic contact runs are therefore not admissible production results. dt-convergence must still be demonstrated for each representative loading case. Mass redistribution and contact-stabilized Newmark are not adopted. |
+| Penalty contact in dynamics (fallback, Section 25.3) | Only with a resolved penalty frequency, `omega_c dt <~ 0.5`, where `omega_c = sqrt(k_n b_c h / m_node)`, and with the `k_n` sensitivity reported. | Unresolved stiff penalties gained up to 5x energy with non-dissipative schemes. |
+| Ground-force reporting | The per-step consistent nodal reaction is impulsive: its peak grows like `1/dt`, and only the impulse converges. Ground forces and moments are reported as **impulse-consistent step averages** (`Delta P / dt` per step, or impulses), and any additional filter is documented. | Applies to the FE-09 output contract. The raw nodal reactions remain available as diagnostics. |
+| Time step and tolerances | `dt` must resolve the contact transient, and dt-convergence of impulse, rebound and energy accounting is demonstrated per case. `dt <= 1e-5 s` was converged on the FE-08 viscous benchmarks. Newton tolerance: `||R||_inf <= 1e-10 F_ref + atol`, with `F_ref = max(||M a_n||, ||M v_n||/dt, ||f(u_n, v_n)||, ||f_ext||)`, plus the increment test `||du||_inf <= utol + 1e-10 max(1 m, ||u||_inf)`. `atol` must stay above the force round-off floor. | Adaptive time stepping is not implemented. |
+
+Evidence (PR #36; `scripts/fe08_time_integration_study.py`, `tests/unit/test_implicit_dynamics.py`, `tests/benchmarks/test_time_integration.py`). The benchmark is a synthetic two-region hyperfoam block with variable width, P1, 238 dofs.
+
+- **Free vibration:** the lowest-mode frequency error matches the closed-form amplification analysis to about 3 digits and converges at second order.
+- **Momentum:** linear momentum is conserved to round-off by every scheme. Generalized-alpha 0.8 has an O(dt^2) angular-momentum drift, `5.7e-6` at 80 steps per period.
+- **Viscous energy audit:** with generalized-alpha 0.8, the energy loss equals the constitutive dissipation integral to `|D_alg|/(E_0 - E) = 1.6e-4` at 80 steps per period, with second-order convergence.
+- **Exact-contact impact (`eta = 40 Pa s`):** no energy gain (`W_c <= 0`), and the rebound converged in dt (`0.5145–0.5147` for `dt = 1e-5` to `5e-6 s`). The penalty solutions approach it as `k_n` grows.
+- **Cost:** Newton takes 2–5 iterations per step, with no failed step.
+
+Remaining gates (unchanged or newly explicit):
+1. **Production port:** port the integrator to PETSc/DOLFINx assembly (SNES, with the Section 26 exact-contact solver inside the step) for parallel runs, and verify it against the FE-08 benchmarks, which are kept as regression tests. The FE-08 prototypes are serial NumPy/SciPy.
+2. **Coupled dynamics:** beam consistent mass and interface power with the FE-07 plate (Section 28 gate 2), prescribed foot-interface motion (FE-09) and gravity.
+3. **Periodic shooting:** the effect of the time-discrete, non-smooth contact on least-squares periodic shooting (Section 26 gate 2).
+4. **Mesh refinement** of the dynamic response for representative loading cases (FE-10).
