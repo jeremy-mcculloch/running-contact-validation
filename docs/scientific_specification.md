@@ -1,6 +1,6 @@
 # Scientific Specification: Running Contact Validation
 
-**Status:** Draft 1.6 — FEniCSx/DOLFINx, Green–Lagrange-rate state-free viscosity, exact unilateral normal contact (Section 26; the regularized penalty of Section 25.3 is retained as verification baseline), and moving-belt laboratory/belt frame kinematics (Section 27) approved for the initial implementation. Detailed friction, beam coupling, time integration, treadmill periodicity, and full-system periodic solving remain provisional.
+**Status:** Draft 1.7 — FEniCSx/DOLFINx, Green–Lagrange-rate state-free viscosity, exact unilateral normal contact (Section 26; the regularized penalty of Section 25.3 is retained as verification baseline), moving-belt laboratory/belt frame kinematics (Section 27), and a corotational Euler–Bernoulli whole-plate beam with an exact rigid-section slot bond (Section 28) approved for the initial implementation. Detailed friction, time integration, treadmill periodicity, and full-system periodic solving remain provisional.
 **Purpose:** Predict ground reaction forces (GRFs) from measured internal human kinematics and an independently parameterized shoe–ground model, then validate against withheld force-plate measurements.
 
 ## 1. Scientific objective and independence
@@ -861,3 +861,47 @@ Remaining gates (unchanged or newly explicit):
 2. **Treadmill periodicity (Section 7, D10):** separate relative-periodicity equations for overground and steady treadmill running, the definition of mean subject speed relative to the belt, and treatment of belt-speed fluctuation.
 3. **Foot-frame kinematics (FE-09):** the shoe interface must supply lab-frame contact-point positions and velocities when the shoe reference configuration moves with the foot.
 4. **Moving ground with a normal velocity component** (e.g. a vibrating plate) is not supported by the normal-contact solvers and is not needed for treadmills.
+
+## 28. Decision update — carbon-plate beam theory and perfect plate–foam bond (v1.7, 2026-12-01)
+
+**Decision authority:** Approved by the researcher in the review of PR #25 (FE-07, issue #16), following the benchmark comparison and the realistic-parameter rerun requested there. This section resolves, for the initial model, the beam-theory, finite-rotation and bond-discretization items left open in Sections 16.3, 17.3 and 25.6 item 3. It does not change the approved whole-plate convention (Sections 16.3, 17.3) or the perfect bond (D22). All earlier approvals, including Sections 26 and 27, are unchanged.
+
+| Topic | Approved choice | Scope / caveat |
+| --- | --- | --- |
+| Beam theory | **Corotational (element-independent) Euler–Bernoulli beam** on the plate mid-line: the current chord frame removes rigid motion exactly; local axial stretch `u_l = (l^2 - L^2)/(l + L)` and local end rotations `theta_il = theta_i - (beta - beta_0)` carry the linear element energy `U = 1/2 k_a u_l^2 + 1/2 theta_l^T K_b theta_l`, with `k_a = (1/L^2) int EA dS` and Hermite bending stiffness `K_b = int EI N''^T N'' dS`. Nodal DOFs `(u_x, u_y, theta)`, theta counterclockwise positive. | Uses only the approved whole-plate `EA(S)`, `EI(S)`, `mu(S)`, never multiplied by `b(X)`. No shear deformation. Reference plate curvature is represented by element orientations (stress-free kinks). |
+| Finite rotation | **Required.** Beam and bond must be exactly invariant under superposed finite rigid motion. Small-rotation (linear) beams and linearized ties are **not** permitted in the production model. | The foam is finite-strain total-Lagrangian and the shoe reference rotates with the foot. |
+| Shear-deformable alternative | The geometrically exact Simo–Reissner (Timoshenko) beam is retained as a **verification alternative only**. | It would require the shear rigidity `GA_s`, which is not added to the approved parameter set. Revisit only if independent data show a plate transverse shear modulus `G13 <~ 0.25 GPa`, or a much thicker plate (shear parameter `phi = 12 EI/(GA_s lambda^2) >~ 0.1` on the foam-foundation length `lambda = (4 EI/k)^(1/4)`). |
+| Plate–foam bond | **Exact (nonlinear) rigid-section multipoint tie to slot faces (C2):** the plate volume is excluded from the foam mesh as a slot of thickness `h`. Every foam node on the slot faces, including the slot end faces at the plate terminations, follows the rigid cross-section of its master beam node: `x_s = x_i + R(theta_i) d_s`, with `d_s = X_s - X_i` the reference offset. | Matching meshes are required: a beam node at every slot-face node station. Interface tractions: `f_plate->solid = -G_s^T lambda`, `f_solid->plate = -G_b^T lambda`. |
+| Constraint enforcement | Lagrange multipliers in a monolithic Newton on `[u_s, q, lambda]`, with consistent constraint Hessian. | The multipliers are the interface forces. Static condensation of the slave DOFs is an acceptable equivalent implementation if it is verified against the multiplier form. |
+| Mass / volume | Plate mass is carried only by `int mu dS`. The foam mesh excludes the plate volume, so there is no double counting. | — |
+| Rejected candidates | Centreline translation-only tie (C1): does not converge to the bonded-plate solution and double-counts foam in the plate volume. Mortar tie (C3): retained as a documented fallback if non-matching meshes become necessary. | — |
+
+Evidence (PR #25; `scripts/fe07_plate_study.py`, `tests/unit/test_plate_beam.py`, `tests/unit/test_beam_solid_coupling.py`, `tests/benchmarks/test_plate_coupling.py`):
+
+- **Analytic beam benchmarks:**
+  - axial and cantilever-bending solutions are recovered (EB exact at nodes);
+  - an end moment rolls the beam into the exact circle;
+  - Mattiasson elastica values are matched to 2e-4.
+- **Rigid modes and patch tests:**
+  - exactly three rigid modes for beams and bonded assemblies;
+  - finite rigid rotation is stress-free;
+  - the exact tie is satisfied by finite rigid motion to 1e-15;
+  - uniform-strain patch tests pass to round-off.
+- **Interface balance:** equal and opposite interface force and moment, in the deformed configuration for the nonlinear case. Interface power is zero for every admissible velocity, and there is no slip or opening.
+- **Accuracy against a bonded continuum-plate reference:** C2 converges to within the reference resolution, about 0.1–0.4 % (P2 foam).
+- **Realistic approximate values supplied by the researcher** (foam `E = 250 kPa`, `nu = 0.1`; plate `EI = 0.1 N m^2`, `h = 1 mm`; shoe length 0.30 m):
+  - Timoshenko changes deflection and plate moment by < 0.1 % for `G13 >= 1 GPa`, and by 0.4 % at 0.25 GPa;
+  - corotational EB and Reissner agree to 4e-5 in the nonlinear hyperfoam case.
+- **Objectivity of the exact formulations:** both are objective under a 1 rad rigid rotation to round-off.
+  - Small-rotation beams err by 34–50 % in the realistic case, and by up to 130 % at 1 rad in the synthetic case.
+  - A linearized tie errs by up to 3 %.
+
+The realistic rerun used assumed values that were **not** supplied and are **not** approved: plate width 0.09 m, midsole thickness 30 mm, plate 12 mm above the ground, `E2 = 8 GPa`, and `G13` swept from 0.25 to 10 GPa.
+
+Remaining gates (unchanged or newly explicit):
+1. **Production implementation:** port the corotational beam residual, its tangent and the exact tie into the PETSc/DOLFINx assembly, and verify it against the FE-07 benchmarks, which are kept as regression tests. The FE-07 prototypes are serial NumPy/SciPy.
+2. **Dynamics (FE-08):** beam consistent mass and interface power accounting in implicit time integration.
+3. **Plate properties:** independently characterized whole-plate `EA(S)`, `EI(S)`, `mu(S)` and mid-line geometry, including curvature and termination positions.
+4. **Foam discretization:** P1 foam gave 1–2 % errors at practical meshes, against 0.1–0.4 % for P2. The element order is selected separately (FE-10).
+5. **Adhesive compliance and debonding** remain outside the initial model (D22).
+
