@@ -125,7 +125,7 @@ def test_axial_variable_EA_converges(form):
     sec = PlateSection(
         EA=PiecewiseLinearProfile([0, L], [1.5e7, 0.5e7]), EI=EI, mu=MU, GA_s=GA
     )
-    exact = P * L / (1.0e7) * math.log(3.0) / 1.0  # int P/EA, EA = a - k S
+    # int_0^L P / EA(S) dS with EA = 1.5e7 - (1e7 / L) S
     exact = P * L / (1.5e7 - 0.5e7) * math.log(1.5e7 / 0.5e7)
     errs = []
     for n in (5, 9, 17, 33):

@@ -201,3 +201,33 @@ Contact-point kinematics, for a shoe point at lab position `x = X + u` with lab 
   - No friction or treadmill periodicity (Section 7).
   - Lab-frame shoe velocities must be supplied by the caller; the foot-frame reference motion is FE-09.
   - Velocity fields in the tests are prescribed analytically, because no time integrator has been selected (FE-08).
+
+## FE carbon plate: whole-plate beam and bonded beam–foam coupling (FE-07, benchmark only)
+
+**Status: comparison benchmark awaiting the researcher's decision.** Beam theory, finite-rotation formulation and bond discretization are open decisions (spec Sections 16.3, 17.3, 25.6 item 3). Nothing here is the production choice. The recommendation is in the FE-07 pull request.
+
+- Whole-plate sections: `fe/plate_section.py` (`PlateSection`).
+  - `EA(S)` [N], `EI(S)` [N m^2] and `mu(S)` [kg/m] are functions of the reference arc length `S` and are **never multiplied by the foam width `b(X)`**. No beam or coupling function accepts a width.
+  - Two optional properties are outside the approved parameter set: the shear rigidity `GA_s = kappa G A` [N] (needed only by Timoshenko/Reissner beams) and the rotary inertia `j(S)` [kg m].
+- Beam candidates: `fe/beam.py` (`PlateBeam`, NumPy). Nodal DOFs are `(u_x, u_y, theta)`. The reference mid-line is a polyline, so curvature is represented by element orientations.
+  - `linear_euler_bernoulli`: Hermite bending, small rotation.
+  - `corotational_euler_bernoulli`: element-independent corotational, exact rigid-body invariance.
+  - `reissner`: geometrically exact Simo–Reissner (Timoshenko) beam, linear elements, one-point integration.
+  - `linear_timoshenko`: linearization of `reissner`.
+  - Each formulation provides energy, internal force, consistent tangent, section resultants, a consistent mass matrix and a distributed load vector.
+- Coupling candidates: `fe/beam_solid_coupling.py`. Each is a constraint `g(u_s, q) = 0` enforced with Lagrange multipliers. Interface forces are `f_plate->solid = -G_s^T lambda` and `f_solid->plate = -G_b^T lambda`, so interface power vanishes for every admissible velocity.
+  - `RigidSectionTie` (pointwise MPC; exact or linearized): slave nodes follow the rigid plate cross-section, `x_s = x_i + R(theta_i) d_s`.
+    - **C2 slot tie**: the plate volume is removed from the foam mesh, and the foam slot faces are tied at offsets `±h/2`.
+    - **C1 centreline tie**: translation only on the mid-line. The foam overlaps the plate.
+  - `MortarTie` (**C3**, linear only): weak rigid-section tie on straight slot faces, using piecewise-linear multipliers on the beam mesh. Beam and foam meshes need not match.
+  - `solve_linear_coupled`: saddle-point solve with SciPy.
+- Tests:
+  - `tests/unit/test_plate_beam.py` and `tests/unit/test_beam_solid_coupling.py` run without FEniCSx. The foam stand-in is the test-only CST solid `tests/unit/cst_solid.py`.
+  - `tests/benchmarks/test_plate_coupling.py` (FEniCSx, serial) uses the problems in `tests/benchmarks/plate_problems.py`. The independent reference meshes the plate as a bonded orthotropic continuum layer.
+- Study: `docker compose run --rm fe python3 scripts/fe07_plate_study.py` (about 1 min) prints the comparison tables.
+- Limitations:
+  - The coupling prototypes are serial NumPy/SciPy, not PETSc.
+  - The pointwise tie needs matching meshes.
+  - The mortar prototype is linear, needs a straight plate and P1 faces, and with an Euler–Bernoulli beam it fails the uniform-strain patch test at O(h^2) next to the plate ends.
+  - No dynamics.
+  - All parameters are synthetic.
