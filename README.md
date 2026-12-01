@@ -240,7 +240,7 @@ Contact-point kinematics, for a shoe point at lab position `x = X + u` with lab 
 
 ## FE dynamics: candidate implicit time integrators (FE-08, benchmark only)
 
-**Status: benchmark and recommendation only. No production integrator is selected.** The method, its algorithmic-damping parameters and the nonlinear/contact tolerances remain open (spec Section 25.6 item 4) pending researcher approval.
+**Status: decision approved (spec Section 29, PR #36 review).** The production integrator is **generalized-alpha with `rho_inf = 0.8`**, with exact contact and contact-node treatment option (a), which keeps the consistent mass and requires nonzero foam viscosity. The implicit midpoint rule is the verification reference. The modules below are the verified serial benchmark prototypes; porting them to PETSc/DOLFINx is a separate gate.
 
 - Integrators: `solvers/implicit_dynamics.py` (NumPy/SciPy, no FEniCSx).
   - Semi-discrete system `M a + f(u, v, t) = f_ext(t) + lambda`, where `f` holds the hyperfoam, state-free viscosity and optional penalty-contact forces, and `lambda >= 0` is an optional exact nodal unilateral reaction (`u_d >= u_lb,d`, Section 26).
@@ -291,12 +291,12 @@ Findings on the synthetic benchmarks (details and tables in the FE-08 pull reque
   - The exact-contact **peak nodal force grows like 1/dt** (334 to 1374 N for dt = 4e-5 to 5e-6 s, viscous midpoint). Only the impulse converges.
 - **Cost and robustness.** Newton takes 2–5 iterations per step, with no failed step in any run. It costs about 1–2 ms per step at 238 dofs (serial SciPy).
 
-Recommendation for researcher review (**not approved**):
+Recommendation, **approved in the PR #36 review** (spec Section 29):
 
 - Production candidate: **generalized-alpha with `rho_inf` about 0.8**, monolithic Newton with the exact contact of Section 26.
 - Verification reference: **implicit midpoint** (exact angular momentum, no numerical damping).
 - Do not use trapezoidal Newmark or HHT with exact contact, or damped Newmark at all.
-- Open choices: the contact-node impact treatment, the time-step rule, the nonlinear tolerances and the GRF force-reporting convention. They are listed in the FE-08 pull request.
+- Contact-node impact: option (a), consistent mass with `eta > 0` required. Ground forces are reported as impulse-consistent step averages. The time-step rule and Newton tolerances are those of spec Section 29.
 
 Limitations:
 

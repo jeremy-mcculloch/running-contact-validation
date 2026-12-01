@@ -1,11 +1,12 @@
 """Candidate implicit time integrators for semi-discrete FE dynamics (FE-08, benchmark only).
 
-**Status: benchmark candidates, NOT an approved production integrator.** The
-choice of method (Newmark, HHT-alpha, generalized-alpha or another scheme),
-its algorithmic-damping parameters and the nonlinear/contact tolerances
-remain open (``docs/scientific_specification.md`` Sections 25.4 FE-08 and
-25.6 item 4). This module implements the candidates so they can be compared
-on verification benchmarks; nothing here selects one of them.
+**Status:** the researcher approved the production choice in
+``docs/scientific_specification.md`` Section 29 (PR #36 review):
+generalized-alpha with ``rho_inf = 0.8`` (``Scheme.generalized_alpha(0.8)``),
+exact nodal contact, consistent mass with nonzero foam viscosity, and the
+implicit midpoint rule as the verification reference. This module remains
+the serial NumPy/SciPy benchmark prototype of the whole candidate family; the
+PETSc/DOLFINx production port is a separate gate (Section 29).
 
 Semi-discrete equations
 -----------------------
