@@ -38,7 +38,7 @@ All values are SYNTHETIC. Units: m, Pa, N, N m, J.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 import scipy.sparse as sp
@@ -60,21 +60,138 @@ from running_contact_validation.fe.plate_section import (
 from running_contact_validation.fe.variable_width import WidthField
 from running_contact_validation.fe.width import LinearWidth
 
-LB, HB = 0.12, 0.03  # m
-Y0, HP = 0.012, 0.002  # m, slot bottom, plate thickness
-YC = Y0 + 0.5 * HP
 QDEG = 4
-FOAM = HyperfoamParameters(mu=0.6e6, alpha=8.0, beta=0.1)  # synthetic
-E1, E2, G13, RHO_P = 60e9, 8e9, 4e9, 1500.0  # synthetic plate laminate
 KAPPA = 5.0 / 6.0
-WIDTH = LinearWidth(0.0, 0.08, LB, 0.10)  # synthetic b(X) [m]
 FOAM_TAG, PLATE_TAG = 0, 1
-SPANS = {"cantilever": (0.0, LB), "foundation": (0.01, 0.11)}
-P_TIP = -40.0  # N, cantilever total load
-P_TOP = -2.0e4  # Pa, foundation pressure
 
 
-def section_for_span(xa, xb, width=WIDTH, h=HP, g13=G13, e1=E1) -> PlateSection:
+@dataclass(frozen=True)
+class Scenario:
+    """Geometry, materials, loads and base mesh density of a plate benchmark.
+
+    Positions are in metres along the reference ``x`` (heel -> toe) and ``y``
+    (up). The foundation case scales with the block length: plate
+    termination, support pads, pressure window and probe are fractions of
+    ``L``. ``nx`` / ``ny_below`` / ``ny_above`` are the cell counts for mesh
+    factor ``n = 1``.
+    """
+
+    name: str
+    L: float  # block (shoe) length
+    H: float  # midsole thickness
+    y0: float  # plate bottom face height
+    h: float  # plate thickness
+    foam: HyperfoamParameters
+    e1: float  # plate axial modulus (reference layer)
+    e2: float  # plate through-thickness modulus (reference layer)
+    g13: float  # plate transverse shear modulus (reference layer)
+    rho_p: float
+    width: object  # b(X) profile
+    nx: int
+    ny_below: int
+    ny_above: int
+    P_tip: float = -40.0  # N, cantilever total shear load
+    P_top: float = -2.0e4  # Pa, foundation pressure
+    source: str = "synthetic"
+
+    @property
+    def yc(self) -> float:
+        return self.y0 + 0.5 * self.h
+
+    def span(self, case: str) -> tuple[float, float]:
+        if case == "cantilever":
+            return (0.0, self.L)
+        return (self.L / 12.0, 11.0 * self.L / 12.0)
+
+    def stations(self, case: str) -> np.ndarray:
+        """Comparison stations (avoid the clamp, load edges and terminations)."""
+        f = {
+            "cantilever": [0.125, 0.25, 0.375, 0.5, 0.625, 0.75],
+            "foundation": [5 / 24, 1 / 3, 5 / 12, 0.5, 7 / 12, 17 / 24],
+        }[case]
+        return self.L * np.array(f)
+
+    @property
+    def pads(self) -> tuple[float, float]:  # heel pad x <= a, forefoot pad x >= b
+        return (0.25 * self.L, 0.75 * self.L)
+
+    @property
+    def pressure_window(self) -> tuple[float, float]:
+        return (self.L / 3.0, 2.0 * self.L / 3.0)
+
+    def with_(self, **kw) -> Scenario:
+        return replace(self, **kw)
+
+
+SYNTHETIC = Scenario(
+    name="synthetic",
+    L=0.12,
+    H=0.03,
+    y0=0.012,
+    h=0.002,
+    foam=HyperfoamParameters(mu=0.6e6, alpha=8.0, beta=0.1),
+    e1=60e9,
+    e2=8e9,
+    g13=4e9,
+    rho_p=1500.0,
+    width=LinearWidth(0.0, 0.08, 0.12, 0.10),
+    nx=24,
+    ny_below=4,
+    ny_above=6,
+)
+
+
+def realistic_scenario(g13: float = 4e9, h: float = 1e-3, EI: float = 0.1) -> Scenario:
+    """Researcher-supplied approximate values (PR #25 review, 2026-12-01).
+
+    Given: foam Young's modulus 250 kPa, foam Poisson ratio 0.1, whole-plate
+    bending stiffness ``EI = 0.1 N m^2``, plate thickness 1 mm, shoe length
+    0.30 m. Converted to the one-term hyperfoam small-strain parameters
+    ``mu = E / (2 (1 + nu))``, ``beta = nu / (1 - 2 nu)``.
+
+    ASSUMED here (not supplied, flagged in the PR): constant width
+    ``b = 0.09 m`` (so the reference layer has ``E1 = 12 EI / (b h^3)``),
+    midsole thickness 30 mm, plate bottom face 12 mm above the ground,
+    through-thickness modulus ``E2 = 8 GPa`` (capped at ``E1``), density
+    1500 kg/m^3, and the transverse shear modulus ``G13`` (swept).
+    """
+    E_f, nu_f, b = 250e3, 0.1, 0.09
+    e1 = 12.0 * EI / (b * h**3)
+    return Scenario(
+        name="realistic",
+        L=0.30,
+        H=0.03,
+        y0=0.012,
+        h=h,
+        foam=HyperfoamParameters(
+            mu=E_f / (2 * (1 + nu_f)), alpha=8.0, beta=nu_f / (1 - 2 * nu_f)
+        ),
+        e1=e1,
+        e2=min(8e9, e1),
+        g13=g13,
+        rho_p=1500.0,
+        width=LinearWidth(0.0, b, 0.30, b),
+        nx=60,
+        ny_below=4,
+        ny_above=6,
+        P_tip=-0.2,  # N: ~6 mm tip deflection (linear runs; magnitude irrelevant)
+        P_top=-2.0e3,  # Pa: ~3 mm mid-span deflection
+        source="researcher-supplied approximate values + stated assumptions",
+    )
+
+
+# backwards-compatible aliases of the synthetic scenario
+LB, HB, Y0, HP = SYNTHETIC.L, SYNTHETIC.H, SYNTHETIC.y0, SYNTHETIC.h
+YC = SYNTHETIC.yc
+FOAM = SYNTHETIC.foam
+E1, E2, G13, RHO_P = SYNTHETIC.e1, SYNTHETIC.e2, SYNTHETIC.g13, SYNTHETIC.rho_p
+WIDTH = SYNTHETIC.width
+SPANS = {c: SYNTHETIC.span(c) for c in ("cantilever", "foundation")}
+STATIONS = {c: SYNTHETIC.stations(c) for c in ("cantilever", "foundation")}
+P_TIP, P_TOP = SYNTHETIC.P_tip, SYNTHETIC.P_top
+
+
+def section_for_span(xa, xb, sc: Scenario = SYNTHETIC) -> PlateSection:
     """Whole-plate properties of the reference layer over ``[xa, xb]``.
 
     In this verification construct the plate width equals ``b(X)``, so
@@ -83,13 +200,14 @@ def section_for_span(xa, xb, width=WIDTH, h=HP, g13=G13, e1=E1) -> PlateSection:
     beam itself never sees the foam width.
     """
     S = np.array([0.0, xb - xa])
-    bw = width(np.array([xa, xb]))
+    bw = sc.width(np.array([xa, xb]))
+    h = sc.h
     return PlateSection(
-        EA=PiecewiseLinearProfile(S, e1 * bw * h),
-        EI=PiecewiseLinearProfile(S, e1 * bw * h**3 / 12),
-        mu=PiecewiseLinearProfile(S, RHO_P * bw * h),
-        GA_s=PiecewiseLinearProfile(S, KAPPA * g13 * bw * h),
-        source="synthetic reference layer",
+        EA=PiecewiseLinearProfile(S, sc.e1 * bw * h),
+        EI=PiecewiseLinearProfile(S, sc.e1 * bw * h**3 / 12),
+        mu=PiecewiseLinearProfile(S, sc.rho_p * bw * h),
+        GA_s=PiecewiseLinearProfile(S, KAPPA * sc.g13 * bw * h),
+        source=f"{sc.name} reference layer",
     )
 
 
@@ -98,22 +216,24 @@ def section_for_span(xa, xb, width=WIDTH, h=HP, g13=G13, e1=E1) -> PlateSection:
 # ----------------------------------------------------------------------
 
 
-def grid_lines(n, plate_rows=1, centreline=False, h=HP):
-    """x and y grid lines; ``n`` scales the resolution (n = 1: 24 x (4+1+6))."""
-    xs = np.linspace(0.0, LB, 24 * n + 1)
-    below = np.linspace(0.0, Y0, 4 * n + 1)
+def grid_lines(n, plate_rows=1, centreline=False, sc: Scenario = SYNTHETIC):
+    """x and y grid lines; ``n`` scales the scenario's base resolution."""
+    y0, h = sc.y0, sc.h
+    xs = np.linspace(0.0, sc.L, sc.nx * n + 1)
+    below = np.linspace(0.0, y0, sc.ny_below * n + 1)
     if centreline:
-        plate = np.array([Y0, Y0 + 0.5 * h, Y0 + h])
+        plate = np.array([y0, y0 + 0.5 * h, y0 + h])
     else:
-        plate = np.linspace(Y0, Y0 + h, plate_rows + 1)
-    above = np.linspace(Y0 + h, HB, 6 * n + 1)
+        plate = np.linspace(y0, y0 + h, plate_rows + 1)
+    above = np.linspace(y0 + h, sc.H, sc.ny_above * n + 1)
     ys = np.concatenate([below, plate[1:], above[1:]])
     return xs, ys
 
 
-def build_mesh(xs, ys, span, mode, h=HP):
+def build_mesh(xs, ys, span, mode, sc: Scenario = SYNTHETIC):
     """Structured triangle mesh. ``mode``: 'slot' (remove plate cells),
     'filled' (tag plate cells PLATE), 'foam' (plate volume is foam)."""
+    y0, h = sc.y0, sc.h
     nx, ny = len(xs), len(ys)
     pts = np.array([[x, y] for y in ys for x in xs])
     cells, tags = [], []
@@ -122,7 +242,7 @@ def build_mesh(xs, ys, span, mode, h=HP):
     for j in range(ny - 1):
         for i in range(nx - 1):
             xm, ym = 0.5 * (xs[i] + xs[i + 1]), 0.5 * (ys[j] + ys[j + 1])
-            in_plate = (xa - tol < xm < xb + tol) and (Y0 < ym < Y0 + h)
+            in_plate = (xa - tol < xm < xb + tol) and (y0 < ym < y0 + h)
             if in_plate and mode == "slot":
                 continue
             a, b = j * nx + i, j * nx + i + 1
@@ -145,8 +265,8 @@ def build_mesh(xs, ys, span, mode, h=HP):
     inside = (
         (mids[:, 0] > xa - tol)
         & (mids[:, 0] < xb + tol)
-        & (mids[:, 1] > Y0)
-        & (mids[:, 1] < Y0 + h)
+        & (mids[:, 1] > y0)
+        & (mids[:, 1] < y0 + h)
     )
     vals = np.where(inside & (mode == "filled"), PLATE_TAG, FOAM_TAG).astype(np.int32)
     ct = mesh.meshtags(domain, tdim, np.arange(nc, dtype=np.int32), vals)
@@ -162,13 +282,13 @@ def eps(u):
     return ufl.sym(ufl.grad(u))
 
 
-def foam_stress(u, params=FOAM):
+def foam_stress(u, params=SYNTHETIC.foam):
     lam, mu = 2.0 * params.mu * params.beta, params.mu
     e = eps(u)
     return lam * ufl.tr(e) * ufl.Identity(2) + 2.0 * mu * e
 
 
-def plate_stress(u, e1=E1, e2=E2, g13=G13):
+def plate_stress(u, e1, e2, g13):
     e = eps(u)
     return ufl.as_matrix(
         [[e1 * e[0, 0], 2 * g13 * e[0, 1]], [2 * g13 * e[1, 0], e2 * e[1, 1]]]
@@ -207,39 +327,41 @@ class PlateProblem:
         beam_form: str = "linear_euler_bernoulli",
         plate_rows: int = 1,
         beam_every: int = 1,
-        h: float = HP,
-        g13: float = G13,
-        e1: float = E1,
-        width=WIDTH,
+        scenario: Scenario = SYNTHETIC,
     ) -> None:
         if method not in ("reference", "C1", "C2", "C3"):
             raise ValueError(method)
+        sc = scenario
+        self.sc = sc
         self.case, self.method, self.degree = case, method, degree
-        self.h, self.g13, self.e1 = h, g13, e1
-        self.span = SPANS[case]
+        self.h, self.g13, self.e1 = sc.h, sc.g13, sc.e1
+        self.span = sc.span(case)
+        self.stations = sc.stations(case)
         mode = {"reference": "filled", "C1": "foam", "C2": "slot", "C3": "slot"}[method]
         xs, ys = grid_lines(
-            n, plate_rows if method == "reference" else 1, method == "C1", h
+            n, plate_rows if method == "reference" else 1, method == "C1", sc
         )
-        self.domain, self.cell_tags = build_mesh(xs, ys, self.span, mode, h)
+        self.domain, self.cell_tags = build_mesh(xs, ys, self.span, mode, sc)
         self.V = fem.functionspace(self.domain, ("Lagrange", degree, (2,)))
         self.coords = self.V.tabulate_dof_coordinates()[:, :2]
-        self.width = WidthField(self.domain, width, QDEG)
-        self.width_profile = width
+        self.width = WidthField(self.domain, sc.width, QDEG)
+        self.width_profile = sc.width
         self.beam_form = beam_form
         self.beam_every = beam_every
         self._assemble()
 
     # -- assembly -----------------------------------------------------------
     def _assemble(self):
+        sc = self.sc
+        LB, HB, Y0 = sc.L, sc.H, sc.y0
         u, v = ufl.TrialFunction(self.V), ufl.TestFunction(self.V)
         b = self.width.function
         dx = self.width.dx(subdomain_data=self.cell_tags)
-        a = b * ufl.inner(foam_stress(u), eps(v)) * dx(FOAM_TAG)
+        a = b * ufl.inner(foam_stress(u, sc.foam), eps(v)) * dx(FOAM_TAG)
         if self.method == "reference":
             a_p = (
                 b
-                * ufl.inner(plate_stress(u, self.e1, E2, self.g13), eps(v))
+                * ufl.inner(plate_stress(u, sc.e1, sc.e2, sc.g13), eps(v))
                 * dx(PLATE_TAG)
             )
             a = a + a_p
@@ -269,7 +391,7 @@ class PlateProblem:
             )
             # uniform traction of total P_TIP on the foam part of the face
             bL = float(self.width_profile(np.array([LB]))[0])
-            t = P_TIP / ((HB - self.h) * bL)
+            t = sc.P_tip / ((HB - self.h) * bL)
             L = (
                 b_boundary(self.domain, self.width_profile)
                 * ufl.inner(ufl.as_vector([0.0, t]), v)
@@ -282,12 +404,15 @@ class PlateProblem:
                 np.flatnonzero(np.isclose(X[:, 0], LB) & np.isclose(X[:, 1], HB))[0]
             )
         else:
+            pw, pads = sc.pressure_window, sc.pads
             fdim = 1
             facets = mesh.locate_entities_boundary(
                 self.domain,
                 fdim,
                 lambda x: (
-                    np.isclose(x[1], HB) & (x[0] > 0.04 - 1e-12) & (x[0] < 0.08 + 1e-12)
+                    np.isclose(x[1], HB)
+                    & (x[0] > pw[0] - 1e-12)
+                    & (x[0] < pw[1] + 1e-12)
                 ),
             )
             ft = mesh.meshtags(
@@ -301,17 +426,19 @@ class PlateProblem:
             )
             L = (
                 b_boundary(self.domain, self.width_profile)
-                * ufl.inner(ufl.as_vector([0.0, P_TOP]), v)
+                * ufl.inner(ufl.as_vector([0.0, sc.P_top]), v)
                 * ds(1)
             )
             self.f = fem.assemble_vector(fem.form(L)).array.copy()
             bottom = np.flatnonzero(
                 np.isclose(X[:, 1], 0.0)
-                & ((X[:, 0] <= 0.03 + 1e-12) | (X[:, 0] >= 0.09 - 1e-12))
+                & ((X[:, 0] <= pads[0] + 1e-12) | (X[:, 0] >= pads[1] - 1e-12))
             )
             self.fixed_nodes = bottom
             self.probe_node = int(
-                np.flatnonzero(np.isclose(X[:, 0], 0.06) & np.isclose(X[:, 1], HB))[0]
+                np.flatnonzero(np.isclose(X[:, 0], 0.5 * LB) & np.isclose(X[:, 1], HB))[
+                    0
+                ]
             )
 
     # -- coupling ----------------------------------------------------------
@@ -328,6 +455,7 @@ class PlateProblem:
         xa, xb = self.span
         X = self.coords
         ns = 2 * len(X)
+        Y0, YC = self.sc.y0, self.sc.yc
         if self.method == "C1":
             nodes = self._face_nodes(YC, xa, xb)
             stations = X[nodes, 0]
@@ -380,9 +508,7 @@ class PlateProblem:
         return beam, MortarTie(beam, faces, ns)
 
     def _section(self):
-        return section_for_span(
-            *self.span, width=self.width_profile, h=self.h, g13=self.g13, e1=self.e1
-        )
+        return section_for_span(*self.span, self.sc)
 
     # -- solve -------------------------------------------------------------
     def solve(self) -> Result:
@@ -409,7 +535,7 @@ class PlateProblem:
                 float(u[2 * self.probe_node + 1]),
                 n_dofs=len(free),
             )
-            res.N, res.M = self.reference_resultants(u, STATIONS[self.case])
+            res.N, res.M = self.reference_resultants(u, self.stations)
             return res
         beam, tie = self._build_coupling()
         Gs, _ = tie.jacobians()
@@ -440,12 +566,13 @@ class PlateProblem:
         }
         r = beam.section_resultants(sol.q)
         xm = 0.5 * (beam.X[1:, 0] + beam.X[:-1, 0])
-        res.N = np.interp(STATIONS[self.case], xm, r["N"])
-        res.M = np.interp(STATIONS[self.case], xm, r["M"])
+        res.N = np.interp(self.stations, xm, r["N"])
+        res.M = np.interp(self.stations, xm, r["M"])
         return res
 
     def reference_resultants(self, u_vec, stations):
         """Plate-layer ``N = int b sigma_xx dy`` and ``M = -int b sigma_xx (y - YC) dy``."""
+        Y0, YC = self.sc.y0, self.sc.yc
         u = fem.Function(self.V)
         u.x.array[:] = u_vec
         W = fem.functionspace(self.domain, ("DG", self.degree - 1))
@@ -476,13 +603,6 @@ def b_boundary(domain, profile):
     return profile(x[0])
 
 
-# comparison stations (avoid the clamp, load edges and terminations)
-STATIONS = {
-    "cantilever": np.array([0.015, 0.03, 0.045, 0.06, 0.075, 0.09]),
-    "foundation": np.array([0.025, 0.04, 0.05, 0.06, 0.07, 0.085]),
-}
-
-
 # ----------------------------------------------------------------------
 # nonlinear (hyperfoam + finite-rotation beam + exact tie) bonded cantilever
 # ----------------------------------------------------------------------
@@ -511,8 +631,9 @@ def nonlinear_cantilever(
     n=1,
     degree=1,
     steps=8,
-    center=(0.0, 0.5 * HB),
+    center=None,
     rtol=1e-10,
+    sc: Scenario = SYNTHETIC,
 ):
     """Hyperfoam block with a bonded full-length plate (slot, C2 tie), clamped at
     ``x = 0`` by a *prescribed rigid rotation* ``angle`` about ``center`` and
@@ -525,12 +646,16 @@ def nonlinear_cantilever(
     """
     import scipy.sparse.linalg as spla
 
+    LB, HB, Y0, HP, YC = sc.L, sc.H, sc.y0, sc.h, sc.yc
+    WIDTH, FOAM = sc.width, sc.foam
+    if center is None:
+        center = (0.0, 0.5 * HB)
     from running_contact_validation.fe import foam_regions_ufl as fr
     from running_contact_validation.fe.foam_regions import FoamRegion, FoamRegionMap
     from running_contact_validation.fe.viscosity import ViscosityParameters
 
-    xs, ys = grid_lines(n)
-    domain, _ = build_mesh(xs, ys, (0.0, LB), "slot")
+    xs, ys = grid_lines(n, sc=sc)
+    domain, _ = build_mesh(xs, ys, (0.0, LB), "slot", sc)
     V = fem.functionspace(domain, ("Lagrange", degree, (2,)))
     X = V.tabulate_dof_coordinates()[:, :2]
     ns = 2 * len(X)
@@ -566,7 +691,7 @@ def nonlinear_cantilever(
     stations = np.unique(np.round(X[np.r_[bot, top], 0], 14))
     beam = PlateBeam(
         np.c_[stations, np.full(len(stations), YC)],
-        section_for_span(0.0, LB),
+        section_for_span(0.0, LB, sc),
         beam_form,
     )
     slaves = np.r_[bot, top]

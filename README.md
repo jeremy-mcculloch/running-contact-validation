@@ -224,7 +224,9 @@ Contact-point kinematics, for a shoe point at lab position `x = X + u` with lab 
 - Tests:
   - `tests/unit/test_plate_beam.py` and `tests/unit/test_beam_solid_coupling.py` run without FEniCSx. The foam stand-in is the test-only CST solid `tests/unit/cst_solid.py`.
   - `tests/benchmarks/test_plate_coupling.py` (FEniCSx, serial) uses the problems in `tests/benchmarks/plate_problems.py`. The independent reference meshes the plate as a bonded orthotropic continuum layer.
-- Study: `docker compose run --rm fe python3 scripts/fe07_plate_study.py` (about 1 min) prints the comparison tables.
+- Study: `docker compose run --rm fe python3 scripts/fe07_plate_study.py [synthetic|realistic|all]` prints the comparison tables. It takes about 2 min for `synthetic` and 5 min for `realistic`.
+  - `realistic` uses the researcher-supplied approximate values from the PR #25 review: foam `E = 250 kPa`, `nu = 0.1`; plate `EI = 0.1 N m^2`, `h = 1 mm`; shoe length 0.30 m.
+  - Values it assumes because they were not supplied (see `realistic_scenario`): constant width 0.09 m, midsole thickness 30 mm, plate 12 mm above the ground, and `G13`, which is swept.
 - Limitations:
   - The coupling prototypes are serial NumPy/SciPy, not PETSc.
   - The pointwise tie needs matching meshes.

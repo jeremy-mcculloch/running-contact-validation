@@ -40,6 +40,7 @@ from plate_problems import (
     foam_stress,
     grid_lines,
     nonlinear_cantilever,
+    realistic_scenario,
     to_csr,
 )
 
@@ -296,3 +297,42 @@ def test_reference_stations_are_inside_the_plate():
     for case, st in STATIONS.items():
         xa, xb = {"cantilever": (0.0, LB), "foundation": (0.01, 0.11)}[case]
         assert np.all((st > xa) & (st < xb))
+
+
+# ----------------------------------------------------------------------
+# realistic scenario (researcher-supplied approximate values, PR #25 review)
+# ----------------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def realistic_reference():
+    sc = realistic_scenario(g13=1e9)
+    return sc, PlateProblem(
+        "foundation", "reference", n=4, degree=2, plate_rows=4, scenario=sc
+    ).solve()
+
+
+def test_realistic_euler_bernoulli_close_to_timoshenko(realistic_reference):
+    """Foam E = 250 kPa, EI = 0.1 N m^2, h = 1 mm, L = 0.3 m, G13 = 1 GPa (assumed):
+    EB and Timoshenko (C2, P2) differ by < 0.2 % and both match the continuum
+    plate within 1 %."""
+    sc, ref = realistic_reference
+    rr = {
+        f: PlateProblem(
+            "foundation", "C2", n=2, degree=2, beam_form=f, scenario=sc
+        ).solve()
+        for f in (EB, TI)
+    }
+    assert abs(rr[TI].probe / rr[EB].probe - 1) < 2e-3
+    assert np.abs(rr[TI].M - rr[EB].M).max() < 2e-3 * np.abs(rr[TI].M).max()
+    for r in rr.values():
+        assert max(rel_errors(r, ref)) < 1e-2
+
+
+def test_realistic_nonlinear_corotational_eb_matches_reissner():
+    sc = realistic_scenario(g13=1e9)
+    a = nonlinear_cantilever("reissner", True, 0.0, P=-0.5, sc=sc)
+    b = nonlinear_cantilever("corotational_euler_bernoulli", True, 0.0, P=-0.5, sc=sc)
+    tip_a = a.u_s.reshape(-1, 2)[:, 1].min()
+    tip_b = b.u_s.reshape(-1, 2)[:, 1].min()
+    assert abs(tip_b / tip_a - 1) < 1e-3
