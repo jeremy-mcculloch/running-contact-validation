@@ -171,7 +171,7 @@ The researcher approved exact enforcement in the PR #23 review (spec Section 26)
 
 `contact/ground_motion.py` (NumPy) and `contact/ground_motion_ufl.py` (FEniCSx) describe a flat rigid ground that may translate in the laboratory frame (treadmill belt). They supply the ground-relative contact-point velocity that a future tangential friction module needs. **No friction law is selected or implemented** (spec Section 25.6 item 1 is still open).
 
-Frames and conventions (SI units):
+Frames and conventions (SI units), approved by the researcher in the PR #24 review and recorded in spec Section 27:
 
 - **Laboratory frame `L`**: the inertial world frame of spec Section 3 (`x` forward, `y` up, counterclockwise positive). For treadmill trials it is fixed to the treadmill housing and force plate. All inputs and outputs are lab-frame components unless stated otherwise.
 - **Ground (belt) frame `G`**: translates with the ground surface material at constant lab velocity `v_g`. Overground running is `v_g = 0`, so `G = L`.

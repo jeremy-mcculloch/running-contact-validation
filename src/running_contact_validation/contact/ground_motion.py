@@ -5,8 +5,10 @@ translate in the laboratory frame (treadmill belt). It supplies the
 ground-relative contact-point velocity required by a future tangential
 friction module and keeps it separate from the normal gap used by the FE-05
 normal-contact solvers (``docs/scientific_specification.md`` Sections 6,
-15.4, 18.2, 25.3, 25.4 FE-06). **No friction law is selected or implemented
-here** (Section 25.6 item 1 remains open).
+15.4, 18.2, 25.3, 25.4 FE-06). The frame, sign and power conventions below
+were approved in the PR #24 review and are recorded in Section 27. **No
+friction law is selected or implemented here** (Section 25.6 item 1 remains
+open).
 
 Frames
 ------
