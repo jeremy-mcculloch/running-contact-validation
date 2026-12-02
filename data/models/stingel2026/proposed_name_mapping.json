@@ -343,5 +343,14 @@
    "sagittal_view_sign_at_default_pose": 1,
    "note": "Pin about an oblique elbow axis (~13.1 deg from ground z). Positive = flexion (CCW)."
   }
- ]
+ ],
+ "generic_template": {
+  "status": "Approved in PR #44 review 6160118386 (spec Section 32.1): Rajagopal 2016 in the Stingel configuration.",
+  "model": "opensim-models@d9b05d4 Models/Rajagopal/Rajagopal2016.osim",
+  "sha256": "3f5c5f23e486073f2ad2aa4a4967ffe2fcdd582b1e355512bc54f70c36376bf4",
+  "body_names": "identical to the Stingel model (same 22 bodies)",
+  "coordinate_names": "identical for the 16 free sagittal coordinates; the identifiers above apply unchanged",
+  "fixed_coordinates": "see scripts/bio00_template.py STINGEL_CONFIGURATION",
+  "groundPelvis_joint_name_in_template": "ground_pelvis"
+ }
 }

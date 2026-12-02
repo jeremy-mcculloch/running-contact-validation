@@ -1,6 +1,11 @@
 # BIO-00 — Evaluation of the Stingel et al. (2026) running model as the Phase 1B body model
 
-**Issue:** #27 (parent #26). **Status:** The researcher approved the Stingel model in its sagittal configuration in the review of PR #44 (review 6159980065, 2026-12-02); this is recorded in scientific specification Section 32. Everything else in D11–D13 stays unresolved, including subject scaling (§9.1), the `toes_l` COM (§9.2), the MTP coordinate, markers and foot–shoe registration (D12).
+**Issue:** #27 (parent #26). **Status:** The researcher has approved, in the reviews of PR #44 (recorded in spec Section 32):
+
+- the Stingel model in its sagittal configuration (review 6159980065);
+- the generic scaling template and the mass/inertia scaling rules: S1(b), S3(i), S4(ii), S5, and `toes_l`/torso option (d) (review 6160118386).
+
+Still open: S2 geometric scale factors, S6 knee range and coordinate ranges of the template (§9.3), the MTP coordinate, markers, and foot–shoe registration (D12).
 
 **Scope boundary.** Nothing here is a production OpenSim adapter, scaling pipeline, inverse kinematics, filtering step or specification change. The scripts are read-only evaluation tools. They do not modify, rescale or fit the model. No GRF, moment, COP, force-derived event, inverse-dynamics or muscle data was used. Every motion used for verification is synthetic.
 
@@ -243,22 +248,26 @@ The Haralabidis et al. sprinting model is distributed on SimTK and **could not b
 
 ## 9. Decisions: approved and still open
 
-**Approved in the PR #44 review (spec Section 32):**
+**Approved in the PR #44 reviews (spec Section 32):**
 
 - **Model choice.** The Stingel model, with skeleton and inertia only.
 - **Sagittal configuration.** 16 sagittal independent coordinates; `pelvis_list`, `pelvis_rotation`, `lumbar_bending` and `lumbar_rotation` held at 0.
-- **Joint definitions used as distributed.** No planarization was approved, so the sagittal quantities come from the exact chain.
-
-These were items 1, 3(a) and 4 of the original list. Whether to report the omitted H_x and H_y as a diagnostic is left to BIO-05.
+- **Joint definitions used as distributed.** No planarization was approved.
+- **S1(b), template.** Rajagopal 2016 as the generic template, held in the Stingel configuration (§9.3).
+- **S3(i), mass and inertia.** Preserve the template's mass fractions; inertia scales as m·s².
+- **S4(ii), tool.** An in-project scaling implementation, verified offline against OpenSim.
+- **S5, acceptance checks.** As listed in §9.1.
+- **`toes_l`/torso, option (d).** Resolved by the mirror-symmetric template.
 
 **Still open:**
 
-1. **Subject-specific scaling (D11, BIO-02).** See §9.1.
-2. **`toes_l` and `torso` COM anomalies (D11).** See §9.2.
+1. **S2, geometric scale factors (BIO-02).** See §9.1.
+2. **S6, template knee range and coordinate ranges.** See §9.3.
 3. **MTP coordinate (D11/D13).** Prescribe from data (no toe markers exist), fix at a constant, or tie to the shoe forefoot.
 4. **Marker set and mapping (D11).** The Van Hooren definitions are needed, and `nmbl_running` needs a mapping.
 5. **Foot–shoe registration (D12).** Choose the attachment body or bodies (`calcn` alone, or `calcn` + `toes`), the transform, and the rule for projecting the foot's out-of-plane motion onto the 2D shoe.
 6. **Standardized identifiers.** Accept or amend `data/models/stingel2026/proposed_name_mapping.json` (marked PROPOSAL).
+7. **Template license.** Confirm the Rajagopal 2016 distribution terms before committing the file or its parameter tables.
 
 ### 9.1 Subject-specific scaling: the decisions BIO-02 needs
 
@@ -354,12 +363,57 @@ The effect on the approved sagittal dynamics is therefore negligible, three to f
 
 I recommend **(d)** if S1(b) is chosen, and otherwise **(b)** together with (c). The `torso` COM z offset of −2.3 mm (0 in Rajagopal 2016) has the same character: it is also out of plane and would also be resolved by S1(b). It needs the same choice.
 
+### 9.3 The approved template: Rajagopal 2016 in the Stingel configuration
+
+**File.** `opensim-models@d9b05d4`, `Models/Rajagopal/Rajagopal2016.osim`, SHA-256 `3f5c5f23e486073f2ad2aa4a4967ffe2fcdd582b1e355512bc54f70c36376bf4`. It has 22 bodies, 39 coordinates (37 independent) and a total mass of 75.337 kg. The repository states no license, so the file is **not committed**. `uv run python scripts/bio00_template.py fetch` downloads it to `data/external/` (git-ignored) and refuses a SHA mismatch. CI fetches it the same way.
+
+**Configuration.** `STINGEL_CONFIGURATION` in `scripts/bio00_template.py` fixes these coordinates, so that exactly the approved 16 sagittal coordinates remain free:
+
+| Fixed coordinate(s) | Value | Stingel counterpart |
+|---|---|---|
+| `pelvis_tz` | 0 m | absent |
+| `hip_adduction_{r,l}`, `hip_rotation_{r,l}` | 0 | hips are pins about the same z axis |
+| `subtalar_angle_{r,l}` | 0 | welded with the same frames |
+| `arm_add_{r,l}`, `arm_rot_{r,l}` | 0 | shoulders are pins about the same z axis |
+| `pro_sup_{r,l}` | 1.48353 rad | forearm welded at 85° about the ulna y axis |
+| `wrist_flex_{r,l}`, `wrist_dev_{r,l}` | 0 | welded with equivalent frames |
+| `pelvis_list`, `pelvis_rotation`, `lumbar_bending`, `lumbar_rotation` | 0 | approved out-of-plane hold |
+
+This fixes coordinate values only. The template file is not edited.
+
+**Joint-by-joint equivalence** (`data/models/rajagopal2016/template_equivalence.json`, regenerated and asserted by `tests/unit/test_bio00_template.py`):
+
+- **Tree and coordinates.** The same 22 bodies, the same parent/child tree, and the same 16 independent coordinates as the approved Stingel configuration.
+- **Offset frames.** All joint offset-frame orientations are identical, except radioulnar and wrist, where the frames differ by π/2 but compose to equivalent rotations.
+- **Body rotations.** Over synthetic sagittal poses, every body's ground rotation matches Stingel to ≤ 2.1e-05°.
+- **Forearm exception.** Radius and hand differ by a **4.37° residual**. Stingel's weld rotates 85° about the ulna's y axis, whereas Rajagopal's pro/sup axis is oblique to it. No `pro_sup` value removes the residual (the best fit is 1.48194 rad, with the same residual). This is an orientation difference of the 1.04 kg per side radius + hand, whose COMs lie near the forearm long axis.
+- **Translations.** Offsets differ by per-segment, per-axis scale factors, which is the Stingel subject's earlier scaling. Examples: pelvis 1.117/0.931/1.158 (x/y/z), foot 0.944/1.661/1.169.
+- **Masses.** Every Stingel mass equals template mass × 0.975351 (= 73.48/75.337) to 1e-16. The Stingel file was itself produced by exactly the approved S3(i) mass scaling.
+- **Template quality.** Exactly mirror-symmetric, with torso COM z = 0, which resolves the §9.2 anomalies. All inertias are SPD. In the default pose, the human-only COM is at (−0.0865, 0.9323, 0) m, and `I_eff` = 13.756 kg m².
+- **OpenSim agreement.** The evaluator matches OpenSim 4.6 to round-off for the configured template and for the full 39-coordinate model: poses ≤ 1e-12, ω ≤ 1e-11 rad/s, central momentum ≤ 1e-10 kg m²/s, `I_eff`, and foot-marker station kinematics. The full-model check covers the 3-DOF hips and shoulders, pro/sup pins and universal-joint wrists.
+
+**S6, open: knee range and coordinate ranges.** Stingel's knee and patella `SimmSpline`s are Rajagopal 2016's 13 knots plus two more, at 2.27 and 2.443 rad, and its knee range is 0–140° where Rajagopal's is 0–120°.
+
+- **Within 0–120°:** the functions agree to ≤ 5e-6. The added knots change only the spline end conditions.
+- **Beyond 120°:** the template extrapolates linearly. It differs by up to 0.0134 rad in knee rotation (rotation2) and 5.3 mm in patella translation.
+
+The Stingel ranges are also wider for hip extension (−60° vs −30°), MTP (−60° vs −30°) and elbow (160° vs 150°). Peak swing knee flexion in fast running can exceed 120°.
+
+The options are:
+- **(a)** Use the template as-is, and flag knee angles above 120°.
+- **(b)** Adopt Stingel's 15-knot knee and patella functions and the Stingel ranges in the configured template. This is a documented template modification, and it reproduces the approved Stingel knee.
+
+I recommend **(b)**. It is not implemented, because it modifies the template and needs approval.
+
 ## 10. Reproduction and verification
 
 From the repository root (no OpenSim needed):
 
 ```bash
-uv run pytest tests/unit/test_bio00_opensim_model.py -v     # 20 tests
+uv run pytest tests/unit/test_bio00_opensim_model.py -v     # 20 tests (Stingel)
+uv run python scripts/bio00_template.py fetch               # pinned Rajagopal 2016 template
+uv run pytest tests/unit/test_bio00_template.py -v          # 7 tests (template)
+uv run python scripts/bio00_template.py compare             # regenerates template_equivalence.json
 uv run python scripts/bio00_model_inventory.py --check     # inventory.json is current
 uv run python scripts/bio00_planarity_study.py             # Section 5 tables
 ```
@@ -368,7 +422,8 @@ The OpenSim reference is regenerated in a scratch environment that is not in the
 
 ```bash
 uv venv -p 3.13 /tmp/osimenv && uv pip install -p /tmp/osimenv/bin/python opensim==4.6 numpy
-/tmp/osimenv/bin/python scripts/bio00_opensim_reference.py
+/tmp/osimenv/bin/python scripts/bio00_opensim_reference.py            # Stingel
+/tmp/osimenv/bin/python scripts/bio00_opensim_reference.py rajagopal  # template
 ```
 
 Files:

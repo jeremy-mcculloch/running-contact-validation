@@ -8,7 +8,7 @@ of ``docs/scientific_specification.md`` demonstrated without OpenSim
 installed. Nothing here modifies, rescales or fits the model.
 
 Supported subset (raises ``UnsupportedModelFeature`` otherwise): ``Body``,
-``PinJoint``, ``WeldJoint``, ``CustomJoint``; ``PhysicalOffsetFrame`` joint
+``PinJoint``, ``WeldJoint``, ``UniversalJoint``, ``CustomJoint``; ``PhysicalOffsetFrame`` joint
 frames; ``LinearFunction``, ``Constant``, ``SimmSpline`` and
 ``MultiplierFunction`` transform-axis functions; ``CoordinateCouplerConstraint``
 with a ``LinearFunction`` of one independent coordinate.
@@ -20,6 +20,7 @@ Conventions (OpenSim's, verified against OpenSim 4.6 in
   right. Lengths m, angles rad, masses kg, inertias kg m^2.
 * A ``PhysicalOffsetFrame`` orientation ``(a, b, c)`` is the body-fixed
   X-Y-Z sequence ``R = Rx(a) Ry(b) Rz(c)``.
+* A ``UniversalJoint`` gives ``R_FM = Rx(q1) Ry(q2)``.
 * A ``PinJoint`` rotates the child offset frame ``M`` about ``z`` of the
   parent offset frame ``F``.
 * A ``CustomJoint`` gives ``R_FM = R(a1, f1) R(a2, f2) R(a3, f3)`` (body-fixed
@@ -281,6 +282,9 @@ class Joint:
             return np.eye(3), np.zeros(3)
         if self.kind == "PinJoint":
             return axis_rotation([0, 0, 1], q[self.coordinates[0]]), np.zeros(3)
+        if self.kind == "UniversalJoint":
+            q1, q2 = (q[c] for c in self.coordinates)
+            return axis_rotation([1, 0, 0], q1) @ axis_rotation([0, 1, 0], q2), np.zeros(3)
         if self.kind == "CustomJoint":
             rot = np.eye(3)
             for ta in self.transform_axes[:3]:
@@ -320,6 +324,18 @@ class OsimModel:
     contact_geometry: list[dict]
     forces: list[dict]
     components: list[dict]
+    fixed: dict[str, float] = dataclasses.field(default_factory=dict)
+    """Coordinates held at a fixed value (a coordinate configuration, not a file edit)."""
+
+    def with_fixed(self, values: dict[str, float]) -> OsimModel:
+        """Copy of the model with ``values`` held fixed (e.g. a reduced coordinate set)."""
+        unknown = set(values) - set(self.coordinates)
+        if unknown:
+            raise KeyError(f"unknown coordinates {sorted(unknown)}")
+        dep = set(self.dependent_coordinates) & set(values)
+        if dep:
+            raise ValueError(f"cannot fix dependent coordinates {sorted(dep)}")
+        return dataclasses.replace(self, fixed={**self.fixed, **{k: float(v) for k, v in values.items()}})
 
     @property
     def total_mass(self) -> float:
@@ -332,7 +348,7 @@ class OsimModel:
     @property
     def independent_coordinates(self) -> list[str]:
         dep = self.dependent_coordinates
-        return [c for c in self.coordinates if c not in dep]
+        return [c for c in self.coordinates if c not in dep and c not in self.fixed]
 
     def complete_coordinates(self, q_indep: dict) -> dict:
         """Fill defaults and evaluate coupled (dependent) coordinates."""
@@ -340,7 +356,11 @@ class OsimModel:
         unknown = set(q_indep) - set(q)
         if unknown:
             raise KeyError(f"unknown coordinates {sorted(unknown)}")
+        for name, value in q_indep.items():
+            if name in self.fixed and np.real(value) != self.fixed[name]:
+                raise ValueError(f"coordinate {name} is fixed at {self.fixed[name]}")
         q.update(q_indep)
+        q.update(self.fixed)
         for name, con in self.dependent_coordinates.items():
             q[name] = con.function(q[con.independent])
         return q
@@ -381,7 +401,7 @@ def load_osim(path: str | pathlib.Path) -> OsimModel:
                 coords = tuple((ta.findtext("coordinates") or "").split())
                 tas.append(TransformAxis(ta.get("name"), _floats(ta.findtext("axis")), coords, _parse_function(_function_child(ta))))
         joint = Joint(j.get("name"), j.tag, pf, cf, tuple(c.get("name") for c in coord_elems), tuple(tas))
-        if j.tag not in ("PinJoint", "WeldJoint", "CustomJoint"):
+        if j.tag not in ("PinJoint", "WeldJoint", "UniversalJoint", "CustomJoint"):
             raise UnsupportedModelFeature(j.tag)
         joints.append(joint)
         for c in coord_elems:
@@ -389,6 +409,9 @@ def load_osim(path: str | pathlib.Path) -> OsimModel:
             axis = None
             if j.tag == "PinJoint":
                 motion, axis = "rotational", [0.0, 0.0, 1.0]
+            elif j.tag == "UniversalJoint":
+                motion = "rotational"
+                axis = [1.0, 0.0, 0.0] if c is coord_elems[0] else [0.0, 1.0, 0.0]
             else:
                 uses = [ta for ta in tas if name in ta.coordinates]
                 kinds = {("rot" if ta.name.startswith("rotation") else "trans") for ta in uses}

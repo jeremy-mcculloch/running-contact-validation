@@ -9,7 +9,14 @@ Example (scratch environment outside the project lock file)::
 
     uv venv -p 3.13 /tmp/osimenv
     uv pip install -p /tmp/osimenv/bin/python opensim==4.6 numpy
-    /tmp/osimenv/bin/python scripts/bio00_opensim_reference.py
+    /tmp/osimenv/bin/python scripts/bio00_opensim_reference.py            # Stingel model
+    uv run python scripts/bio00_template.py fetch
+    /tmp/osimenv/bin/python scripts/bio00_opensim_reference.py rajagopal  # generic template
+
+For the Rajagopal 2016 template, half of the states hold the approved Stingel
+configuration (``bio00_template.STINGEL_CONFIGURATION``) and half move every
+coordinate of the full model, which exercises its 3-DOF hips and shoulders,
+pro/sup pins and universal wrist joints.
 
 States are synthetic: deterministic pseudo-random coordinates inside each
 coordinate's range and pseudo-random rates. No measured data are used.
@@ -24,14 +31,27 @@ import sys
 import numpy as np
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-MODEL = ROOT / "data" / "models" / "stingel2026" / "strong_mk15_rv1_dgf_kneedampremoved.osim"
-OUT = ROOT / "data" / "models" / "stingel2026" / "opensim_reference_states.json"
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import bio00_template as template
+
+TARGETS = {
+    "stingel": (ROOT / "data" / "models" / "stingel2026" / "strong_mk15_rv1_dgf_kneedampremoved.osim",
+                ROOT / "data" / "models" / "stingel2026" / "opensim_reference_states.json"),
+    "rajagopal": (template.RAJAGOPAL_LOCAL,
+                  ROOT / "data" / "models" / "rajagopal2016" / "opensim_reference_states.json"),
+}
 SEED = 20261202
 OUT_OF_PLANE = ("pelvis_list", "pelvis_rotation", "lumbar_bending", "lumbar_rotation")
 
 
-def synthetic_states(coords: list[tuple[str, float, float, bool]], n: int):
-    """Yield ``(label, q, qdot)``; coords = (name, lo, hi, dependent)."""
+def synthetic_states(coords: list[tuple[str, float, float, bool]], n: int, fixed: dict | None = None):
+    """Yield ``(label, q, qdot)``; coords = (name, lo, hi, dependent).
+
+    Without ``fixed``, even states hold the out-of-plane coordinates at zero.
+    With ``fixed``, even states hold every ``fixed`` coordinate at its value
+    (zero rate) and odd states move all coordinates.
+    """
     rng = np.random.default_rng(SEED)
     indep = [c for c in coords if not c[3]]
     yield "default_pose_zero_rates", {}, {}
@@ -39,6 +59,12 @@ def synthetic_states(coords: list[tuple[str, float, float, bool]], n: int):
         planar = k % 2 == 0
         q, qd = {}, {}
         for name, lo, hi, _ in indep:
+            if fixed is not None:
+                if planar and name in fixed:
+                    q[name], qd[name] = fixed[name], 0.0
+                    continue
+                if name == "pelvis_tz":
+                    lo, hi = -1.0, 1.0
             if name == "pelvis_tx":
                 lo, hi = -1.0, 1.0
             elif name == "pelvis_ty":
@@ -49,13 +75,20 @@ def synthetic_states(coords: list[tuple[str, float, float, bool]], n: int):
                 continue
             q[name] = float(mid + 0.8 * half * rng.uniform(-1, 1))
             qd[name] = float(rng.normal(0.0, 3.0 if name not in ("pelvis_tx", "pelvis_ty") else 1.5))
-        yield (f"synthetic_{k}_{'sagittal_only' if planar else 'with_out_of_plane'}", q, qd)
+        if fixed is not None:
+            label = "stingel_configuration" if planar else "all_coordinates_free"
+        else:
+            label = "sagittal_only" if planar else "with_out_of_plane"
+        yield (f"synthetic_{k}_{label}", q, qd)
 
 
-def main() -> None:
+def main(which: str = "stingel") -> None:
     import opensim as osim
 
-    model = osim.Model(str(MODEL))
+    model_path, out_path = TARGETS[which]
+    if which == "rajagopal":
+        template.fetch()
+    model = osim.Model(str(model_path))
     state = model.initSystem()
     cs = model.getCoordinateSet()
     coords = []
@@ -74,10 +107,18 @@ def main() -> None:
         g = cg.get(i)
         if g.getConcreteClassName() == "ContactSphere":
             stations.append((g.getName(), g.getFrame().getName(), g.get_location().to_numpy()))
+    if not stations:  # no contact spheres (Rajagopal 2016): use foot markers as stations
+        ms = model.getMarkerSet()
+        for i in range(ms.getSize()):
+            mk = ms.get(i)
+            frame = mk.getParentFrameName().split("/")[-1]
+            if frame.startswith(("calcn_", "toes_", "talus_")):
+                stations.append((mk.getName(), frame, mk.get_location().to_numpy()))
 
     def set_state(q, qd):
         for name, *_ in coords:
             c = cs.get(name)
+            c.setLocked(state, False)
             c.setValue(state, q.get(name, c.getDefaultValue()), False)
             c.setSpeedValue(state, qd.get(name, 0.0))
         for dep, ind in couplers.items():  # identity LinearFunction couplers
@@ -86,7 +127,8 @@ def main() -> None:
         model.realizeVelocity(state)
 
     records = []
-    for label, q, qd in synthetic_states(coords, 6):
+    fixed = template.STINGEL_CONFIGURATION if which == "rajagopal" else None
+    for label, q, qd in synthetic_states(coords, 6, fixed):
         set_state(q, qd)
         bodies = {}
         for i in range(model.getBodySet().getSize()):
@@ -128,7 +170,9 @@ def main() -> None:
         "generator": "scripts/bio00_opensim_reference.py",
         "opensim_version": osim.GetVersionAndDate(),
         "python": sys.version.split()[0],
-        "model_file": MODEL.name,
+        "model_file": model_path.name,
+        "model_sha256": __import__("hashlib").sha256(model_path.read_bytes()).hexdigest(),
+        "fixed_coordinates_in_configured_states": fixed,
         "seed": SEED,
         "total_mass_kg": model.getTotalMass(state),
         "num_coordinates": cs.getSize(),
@@ -140,9 +184,10 @@ def main() -> None:
         "frame": "OpenSim model ground O: x forward, y up, z right; SI units",
         "states": records,
     }
-    OUT.write_text(json.dumps(out, indent=1) + "\n")
-    print(f"wrote {OUT.relative_to(ROOT)} ({len(records)} states)")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps(out, indent=1) + "\n")
+    print(f"wrote {out_path.relative_to(ROOT)} ({len(records)} states)")
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1] if len(sys.argv) > 1 else "stingel")
