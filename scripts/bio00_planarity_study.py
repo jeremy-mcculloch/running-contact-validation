@@ -16,6 +16,7 @@ human-body only (no shoe mass) and expressed in the OpenSim ground frame
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import math
 import pathlib
@@ -160,14 +161,54 @@ def running_trajectory(model: tools.OsimModel, n: int = 70) -> dict:
     }
 
 
+def toes_l_mirror_sensitivity(model: tools.OsimModel, n: int = 70) -> dict:
+    """Effect of mirroring the ``toes_l`` COM z (a hypothetical correction).
+
+    The distributed file is not modified: an in-memory copy with
+    ``toes_l.mass_center.z`` negated is compared with the file as distributed
+    along the synthetic trajectory.
+    """
+    toes = model.bodies["toes_l"]
+    mirrored = dataclasses.replace(model, bodies=dict(model.bodies))
+    mirrored.bodies["toes_l"] = dataclasses.replace(toes, mass_center=toes.mass_center * np.array([1.0, 1.0, -1.0]))
+    dcom, dieff, dh, hmax = np.zeros(3), 0.0, 0.0, 0.0
+    for t in np.linspace(0.0, STRIDE_PERIOD_S, n, endpoint=False):
+        q, qd = trajectory(float(t))
+        ks = tools.kinematic_state(model, q)
+        u = tools.ordered_qdot(ks, qd)
+        a, b = tools.mass_state(model, ks, u), tools.mass_state(mirrored, ks, u)
+        i1, h1 = tools.sagittal_inertia_terms(model, ks, u, "pelvis_tilt")
+        i2, h2 = tools.sagittal_inertia_terms(mirrored, ks, u, "pelvis_tilt")
+        dcom = np.maximum(dcom, np.abs(a.com - b.com))
+        dieff = max(dieff, abs(i1 - i2) / i1)
+        dh = max(dh, abs(h1 - h2))
+        hmax = max(hmax, abs(h1))
+    q0 = {c: model.coordinates[c].default_value for c in model.independent_coordinates}
+    ks0 = tools.kinematic_state(model, q0)
+    lateral = {}
+    for side in ("r", "l"):
+        x, _ = tools.station_jacobian(ks0, f"toes_{side}", model.bodies[f"toes_{side}"].mass_center)
+        lateral[side] = float(x[2] - ks0.p[f"toes_{side}"][2])
+    return {
+        "toes_mass_kg": toes.mass,
+        "default_pose_toes_com_minus_mtp_origin_z_m": lateral,
+        "max_abs_human_com_change_xyz_m": dcom.tolist(),
+        "max_relative_I_eff_change": dieff,
+        "max_abs_h_change_kg_m2_s": dh,
+        "max_abs_h_kg_m2_s": hmax,
+    }
+
+
 def main() -> None:
     model = tools.load_osim(MODEL)
     sweeps = coordinate_sweeps(model)
     traj = running_trajectory(model)
+    toes = toes_l_mirror_sensitivity(model)
     OUT.write_text(json.dumps({"generator": "scripts/bio00_planarity_study.py", "model_sha256": model.sha256,
                                "frame": "OpenSim ground O (x forward, y up, z right); SI",
                                "out_of_plane_coordinates_held_at": 0.0,
-                               "coordinate_sweeps": sweeps, "synthetic_running_trajectory": traj}, indent=1) + "\n")
+                               "coordinate_sweeps": sweeps, "synthetic_running_trajectory": traj,
+                               "toes_l_com_mirror_sensitivity": toes}, indent=1) + "\n")
     print("| Coordinate (right side) | Range [deg] | Reported body | max |dz_COM| [mm] | max out-of-plane rotation vs default pose [deg] | max out-of-plane share of omega |")
     print("|---|---|---|---|---|---|")
     for r in sweeps:
@@ -178,6 +219,9 @@ def main() -> None:
     for k, v in traj.items():
         if k != "trajectory_definition":
             print(f"- {k}: {v}")
+    print()
+    for k, v in toes.items():
+        print(f"- toes_l mirror sensitivity, {k}: {v}")
 
 
 if __name__ == "__main__":

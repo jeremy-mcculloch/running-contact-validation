@@ -1,12 +1,12 @@
 # BIO-00 — Evaluation of the Stingel et al. (2026) running model as the Phase 1B body model
 
-**Issue:** #27 (parent #26). **Status:** candidate evaluation and recommendation only. This document does **not** approve the model. Decisions D11–D13 (scientific specification, Section 11) stay unresolved until the researcher explicitly approves them.
+**Issue:** #27 (parent #26). **Status:** The researcher approved the Stingel model in its sagittal configuration in the review of PR #44 (review 6159980065, 2026-12-02); this is recorded in scientific specification Section 32. Everything else in D11–D13 stays unresolved, including subject scaling (§9.1), the `toes_l` COM (§9.2), the MTP coordinate, markers and foot–shoe registration (D12).
 
 **Scope boundary.** Nothing here is a production OpenSim adapter, scaling pipeline, inverse kinematics, filtering step or specification change. The scripts are read-only evaluation tools. They do not modify, rescale or fit the model. No GRF, moment, COP, force-derived event, inverse-dynamics or muscle data was used. Every motion used for verification is synthetic.
 
 ## 1. Summary and recommendation
 
-**Recommendation: adopt with specific modifications, pending approval.** Use the Stingel skeleton and its inertial parameters as the Phase 1B baseline body model, under these conditions:
+**Recommendation: adopt with specific modifications.** The model choice and its sagittal configuration have since been approved (spec Section 32); the remaining conditions below are still open. Use the Stingel skeleton and its inertial parameters as the Phase 1B baseline body model, under these conditions:
 
 1. Evaluate the model's **3D kinematic chain exactly as distributed**, including the oblique knee, ankle, MTP and elbow axes and the spline-coupled knee/patella. Take the sagittal components (x, y, rotation about z) for the 2D global dynamics. Don't replace the joints with idealized planar pins without a separate, approved decision.
 2. Hold the four out-of-plane coordinates (`pelvis_list`, `pelvis_rotation`, `lumbar_bending`, `lumbar_rotation`) fixed at zero in the 2D phase.
@@ -241,17 +241,118 @@ Other findings:
 
 The Haralabidis et al. sprinting model is distributed on SimTK and **could not be inspected** (HTTP 403). Its row reflects only its Hamner lineage, so its suitability is unverified. Conclusion: Stingel is preferred for the 2D phase. Rajagopal 2016 is its generic parent, the natural scaling template, and the 3D upgrade path. Because the joint definitions are identical, switching between them later changes only which coordinates are locked and the scale factors.
 
-## 9. Decisions requiring the researcher's explicit approval
+## 9. Decisions: approved and still open
 
-1. **D11, model choice.** Adopt the Stingel `strong_mk15_rv1_dgf_kneedampremoved.osim` skeleton and inertia as the Phase 1B baseline, or choose an alternative.
-2. **D11, generic template for scaling (BIO-02).** Options: (a) obtain the authors' unscaled generic model from SimTK; (b) use Rajagopal 2016 with the Stingel coordinate set imposed by locking; (c) use the distributed scaled model only for synthetic development.
-3. **D11, oblique axes.** Options: (a) evaluate the exact 3D chain and use its sagittal projection (recommended; no model change); (b) planarize the knee, ankle, MTP and elbow axes, which changes the model and needs justification. A related question is whether to report the omitted out-of-plane momentum (H_x, H_y) as a diagnostic.
-4. **D11, out-of-plane coordinates.** Fix `pelvis_list`, `pelvis_rotation`, `lumbar_bending` and `lumbar_rotation` at 0, or prescribe them from mocap, which would make the model non-planar.
-5. **D11, mass anomalies.** Treatment of the `toes_l` COM sign and the `torso` COM z offset: keep as distributed, or correct by mirroring, which is a modification.
-6. **D11, MTP coordinate.** Prescribe from data (no toe markers exist), fix at a constant, or tie to the shoe forefoot.
-7. **D11, marker set and mapping** for the intended datasets (Van Hooren definitions are needed; `nmbl_running` needs a mapping).
-8. **D12, foot–shoe registration.** Choose the attachment body or bodies (`calcn` alone, or `calcn` + `toes`) and the transform, and the rule for projecting the foot's out-of-plane motion onto the 2D shoe.
-9. **Standardized identifiers.** Accept or amend `data/models/stingel2026/proposed_name_mapping.json` (marked PROPOSAL).
+**Approved in the PR #44 review (spec Section 32):**
+
+- **Model choice.** The Stingel model, with skeleton and inertia only.
+- **Sagittal configuration.** 16 sagittal independent coordinates; `pelvis_list`, `pelvis_rotation`, `lumbar_bending` and `lumbar_rotation` held at 0.
+- **Joint definitions used as distributed.** No planarization was approved, so the sagittal quantities come from the exact chain.
+
+These were items 1, 3(a) and 4 of the original list. Whether to report the omitted H_x and H_y as a diagnostic is left to BIO-05.
+
+**Still open:**
+
+1. **Subject-specific scaling (D11, BIO-02).** See §9.1.
+2. **`toes_l` and `torso` COM anomalies (D11).** See §9.2.
+3. **MTP coordinate (D11/D13).** Prescribe from data (no toe markers exist), fix at a constant, or tie to the shoe forefoot.
+4. **Marker set and mapping (D11).** The Van Hooren definitions are needed, and `nmbl_running` needs a mapping.
+5. **Foot–shoe registration (D12).** Choose the attachment body or bodies (`calcn` alone, or `calcn` + `toes`), the transform, and the rule for projecting the foot's out-of-plane motion onto the 2D shoe.
+6. **Standardized identifiers.** Accept or amend `data/models/stingel2026/proposed_name_mapping.json` (marked PROPOSAL).
+
+### 9.1 Subject-specific scaling: the decisions BIO-02 needs
+
+**Why scaling matters here.** For a given pose, the Section 4–5 quantities depend on the subject's body as follows:
+
+- the total mass m enters `v̇ = F/m − g`;
+- `I_eff(θ)` and `h(θ, θ̇)` scale roughly as m·L², with L a segment length;
+- segment lengths set where the feet are, and therefore the shoe attachment trajectory and contact timing.
+
+A 5% error in leg length moves the foot by about 4–5 cm at mid-stance and changes `I_eff` by about 10%. Scaling is therefore a first-order input to the predicted GRF, not a cosmetic step.
+
+**What the file gives us.** The distributed model is already scaled to one subject: 73.48 kg, named `-scaled`, with no stature recorded. The repository README says only "They are all scaled to the same subject". The scale factors used are not documented, and the file contains no unscaled version.
+
+Three signs of the earlier scaling are visible in the file:
+
+- the knee and patella spline translations carry `MultiplierFunction` scales of 0.958–1.006;
+- the lumbar translation scales are 0.93–1.16;
+- the masses differ from the generic Rajagopal 2016 values (total 75.337 kg there).
+
+**Decision S1, generic template.** What is scaled to each new subject?
+
+- **(a) The authors' unscaled generic Stingel model.** It is presumably on SimTK (`exotendon_pred`), which was unreachable from this environment. It keeps any Stingel-specific edits, but whether a generic file exists, what it contains, and its terms of use all need checking.
+- **(b) Rajagopal 2016 generic** (`opensim-models` `d9b05d4`), with its 17 coordinates that the Stingel model lacks locked at 0 (hip adduction and rotation, subtalar, `pelvis_tz`, arm adduction and rotation, pro/sup, wrist flexion and deviation), and the 4 approved out-of-plane coordinates also held at 0. It is generic, documented and mirror-symmetric. The ankle, MTP and elbow frames are identical to Stingel's; the rest of the chain should be checked joint by joint before relying on that. Choosing (b) makes the `toes_l` question moot.
+- **(c) Re-scale the already-scaled Stingel file.** OpenSim applies scale factors relative to the current dimensions. The result would therefore inherit the unknown original subject's proportions, including mass distribution, `toes_l` and torso COM. Not recommended except for synthetic development.
+- **(d) Use the distributed file unscaled.** Suitable for synthetic verification only. It would assign another person's body to real subjects.
+
+I recommend **(b)**, with (a) as a cross-check if SimTK access becomes available.
+
+**Decision S2, geometric scale factors.**
+
+- **(i) Marker-based.** OpenSim ScaleTool-style factors from distances between marker pairs in a static calibration trial, per segment and per axis. This needs a static trial and an approved marker-pair table (it couples to the D11 marker set).
+- **(ii) Anthropometric.** Uniform or per-segment factors from measured stature and segment lengths. This needs no mocap, but is less subject-specific.
+
+Either way, no force data may be used (Section 1).
+
+The approved model is 2D, but its foot and knee chain is 3D. Medio-lateral (z) factors therefore still move the foot landmarks and the out-of-plane projection, and they need a rule too. The options are scaling them from marker widths or leaving them at 1.
+
+**Decision S3, mass and inertia scaling.** The total mass is the measured subject mass. The open question is how it is distributed:
+
+- **(i) Preserve the template's mass fractions.** OpenSim's `preserve_mass_distribution`: m_i = m_subject · m_i,template / m_template. Inertias then scale as I_i ∝ m_i · s_i² (OpenSim scales inertia with the mass factor and the squared dimension factors).
+- **(ii) Regression-based segment parameters** (for example de Leva 1996 tables from stature and mass). These replace the template values, so the provenance becomes the regression.
+- **(iii) Subject-measured or imaging-based segment parameters,** if the collaborators provide any.
+
+I recommend (i) as the baseline, with (ii) as a sensitivity analysis, because it keeps the model's internal consistency. Every option must keep each segment's COM and inertia with its own body, and must keep the total exactly equal to the measured mass. Option (i) also leaves the tiny patella and talus masses tied to the template.
+
+**Decision S4, scaling tool and dependency.**
+
+- **(i) Run OpenSim's ScaleTool.** The `opensim==4.6` PyPI wheel exists only for CPython 3.13, while the project is on 3.11. It would be a substantial new dependency, and it needs approval under CLAUDE.md §3.
+- **(ii) Reimplement scaling in the project.** Scale the offsets, marker locations, `MultiplierFunction` scales, COMs, masses and inertias as OpenSim does, then verify against OpenSim outputs that are generated offline and committed (the pattern this PR uses).
+
+I recommend (ii) for the runtime path, with OpenSim used only offline for verification.
+
+**Decision S5, acceptance checks for a scaled model.** Proposed checks:
+
+- the summed mass equals the measured mass;
+- every inertia is symmetric positive definite and satisfies the triangle inequality;
+- left/right mirror symmetry holds, unless an asymmetry is deliberately allowed;
+- static-trial marker residuals are reported;
+- the default-pose `I_eff` is compared with anthropometric norms.
+
+None of these uses GRFs.
+
+### 9.2 The `toes_l` centre-of-mass discrepancy
+
+**What the file says.**
+
+- `toes_r.mass_center` = (0.03265, 0.009965, −0.02047) m in the `toes_r` frame.
+- `toes_l.mass_center` = (0.03265, 0.009965, **−0.02047**) m in the `toes_l` frame.
+- Every other left/right pair, including all inertias and markers, is an exact z-mirror. The `toes` pair should have z = **+**0.02047 on the left.
+- Rajagopal 2016, the parent model, has −0.0175 on the right and +0.0175 on the left, correctly mirrored.
+
+In ground at the default pose, the right toe COM lies 2.05 cm **medial** to the MTP-joint origin, and the left toe COM lies 2.05 cm **lateral** to it. The left toe segment's mass is effectively shifted 4.1 cm sideways relative to the mirror image of the right. Nothing else in the file explains this, so it is most likely an edit or scaling artefact. It is not a deliberate asymmetry that we know of.
+
+**How much it matters** (`scripts/bio00_planarity_study.py`, `toes_l_com_mirror_sensitivity` in `planarity_study.json`). Mirroring the value in memory, without changing the file, along the synthetic running stride changes:
+
+- the human COM by ≤ 0.026 mm in x, ≤ 0.015 mm in y and ≤ 0.12 mm in z;
+- `I_eff` by ≤ 0.012%;
+- `h` by ≤ 0.010 kg m²/s, against |h| up to 7.5 kg m²/s.
+
+The effect on the approved sagittal dynamics is therefore negligible, three to four orders of magnitude below the scaling effects in §9.1. It is not negligible for:
+
+- left/right symmetry checks;
+- any future bilateral-symmetry assumption in periodic fitting (Section 7);
+- out-of-plane momentum diagnostics;
+- the later 3D extension.
+
+**Options.**
+
+- **(a) Keep the file as distributed.** Faithful to the source and to its approved SHA-256. Reported as a known asymmetry, and every symmetry test must allow for it.
+- **(b) Correct it by mirroring** (z → +0.02047). This is a deliberate, documented modification, so the "verbatim" provenance would need a patched-file record (patched SHA plus diff). It is still a change to an inertial parameter, which the issue forbade without approval.
+- **(c) Ask the authors** whether it is intentional, and keep it per (a) until they answer.
+- **(d) Make it moot through S1(b).** Scaling from Rajagopal 2016 gives correctly mirrored toes automatically.
+
+I recommend **(d)** if S1(b) is chosen, and otherwise **(b)** together with (c). The `torso` COM z offset of −2.3 mm (0 in Rajagopal 2016) has the same character: it is also out of plane and would also be resolved by S1(b). It needs the same choice.
 
 ## 10. Reproduction and verification
 

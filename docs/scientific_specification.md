@@ -990,3 +990,26 @@ Remaining gates (unchanged or newly explicit):
 2. **Measured inputs:** a mesh generator for the measured sagittal geometry, and identified foam, plate and width data (Section 25.6 items 7–8).
 3. **Interpolation policies** other than `"sampled"` (Section 30 gate 2) and foot-to-shoe registration (Section 25.6 item 8).
 4. **Plane-strain error** of the effective-width model (Section 15.3), friction (Section 25.6 item 1), and periodic treatment of the FE states (Section 25.6 item 6).
+
+## 32. Decision update — full-body OpenSim body model (v2.1, 2026-12-02)
+
+**Decision authority:** Approved by the researcher in the review of PR #44 (BIO-00, issue #27), review 6159980065: "Please approve the saggital stingel model". This section partially resolves D11 (Section 11) for the **choice of model and its sagittal coordinate configuration only**. Subject-specific scaling, the `toes_l` COM discrepancy, the MTP coordinate, the marker set and foot–shoe registration (D12) remain open, and are listed below. All earlier approvals, including Sections 26–31, are unchanged.
+
+| Topic | Approved choice | Scope / caveat |
+| --- | --- | --- |
+| Body model | The Stingel et al. (2026) model `strong_mk15_rv1_dgf_kneedampremoved.osim` from `stingjp/ExotendonPredictions@ca92116` (SHA-256 `efa4a7b4…99f4f`, CC0), stored verbatim in `data/models/stingel2026/`. It has 22 rigid bodies, with head and neck lumped into the torso; this is the full-body representation of D02. | Only its skeleton and inertial properties are used. Its muscles, coordinate actuators, passive coordinate forces, MTP springs and foot–ground contact spheres are not part of the Phase 1B model. The distributed inertial values are subject-scaled (73.48 kg), and their use for a given subject depends on the open scaling decision below. |
+| Sagittal configuration | The 16 sagittal independent coordinates: `pelvis_tilt` (= φ of Section 4), `pelvis_tx` and `pelvis_ty` (recovered from the COM-relative pelvis transform), `lumbar_extension`, and per side `hip_flexion`, `knee_angle`, `ankle_angle`, `mtp_angle`, `arm_flex` and `elbow_flex`. `pelvis_list`, `pelvis_rotation`, `lumbar_bending` and `lumbar_rotation` are held at 0. | The dependent `knee_angle_beta` coordinates and the walker-knee and patella spline functions are evaluated from the file, never prescribed independently. |
+| Joint definitions | Used as distributed: **no planarization** of the oblique knee, ankle, MTP and elbow axes was approved. Sagittal quantities (`H_COM,z = I_eff φ̇ + h`, x–y positions and velocities) are taken from the exact chain. | The foot moves out of the plane by 21–40 mm under synthetic sagittal motion. The rule for projecting this motion onto the 2D shoe is part of D12. Out-of-plane momentum H_x and H_y is outside the 2D model (D01). |
+| Mass accounting | Every Phase 1B COM, momentum and inertia is **human-body only**. | The total human-plus-shoe quantities must add the shoe mass and deformation momentum exactly once (Sections 3 and 5, D07). |
+
+Evidence (PR #44; `scripts/bio00_osim_tools.py`, `tests/unit/test_bio00_opensim_model.py`, `docs/bio00_model_selection.md`):
+- An independent NumPy evaluator reproduces the following OpenSim 4.6 results at 7 synthetic states, to round-off: poses (≤ 1e-12), angular velocities (≤ 1e-11 rad/s), COM and COM velocity, central angular momentum (≤ 1e-10 kg m²/s) and `I_eff`.
+- `H_z = I_eff φ̇ + h` holds exactly. `I_eff` equals the parallel-axis sum. The quantities are invariant under root translation and rotation about ground z, and velocities match finite differences.
+- Total mass is 73.48 kg, with every body counted once and all inertias symmetric positive definite.
+
+Remaining gates (D11 and D12):
+1. **Subject-specific scaling (BIO-02):** the generic template, the scale-factor and mass/inertia scaling method, and the scaling tool. See `docs/bio00_model_selection.md` §9.1.
+2. **`toes_l` COM:** the file's `toes_l` COM z is not mirrored from `toes_r`. Whether to keep it or correct it is open; see §9.2 of the same document.
+3. **MTP coordinate:** no marker lies on the toes. Whether `mtp_angle` is prescribed, fixed, or tied to the shoe forefoot is open (D11/D13).
+4. **Marker set and mapping** for the intended datasets (D11).
+5. **Foot–shoe registration (D12):** the attachment body or bodies, the transform, and the out-of-plane projection rule.

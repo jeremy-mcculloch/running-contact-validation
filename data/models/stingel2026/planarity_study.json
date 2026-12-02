@@ -189,5 +189,20 @@
    "medialMidfoot_l": 0.03495939877213683
   },
   "max_com_velocity_vs_finite_difference_m_s": 6.502851590539649e-10
+ },
+ "toes_l_com_mirror_sensitivity": {
+  "toes_mass_kg": 0.21126097402338828,
+  "default_pose_toes_com_minus_mtp_origin_z_m": {
+   "r": -0.020465832119663754,
+   "l": -0.020465832119663768
+  },
+  "max_abs_human_com_change_xyz_m": [
+   2.6303476367894874e-05,
+   1.5358011328459042e-05,
+   0.00011717688273786596
+  ],
+  "max_relative_I_eff_change": 0.00012431027767334345,
+  "max_abs_h_change_kg_m2_s": 0.010330884285771447,
+  "max_abs_h_kg_m2_s": 7.502878771581068
  }
 }
