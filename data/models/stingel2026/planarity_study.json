@@ -1,0 +1,193 @@
+{
+ "generator": "scripts/bio00_planarity_study.py",
+ "model_sha256": "efa4a7b4df7e92f69c988db1e54db5b57d56ea420b7b4e5038247007e1b99f4f",
+ "frame": "OpenSim ground O (x forward, y up, z right); SI",
+ "out_of_plane_coordinates_held_at": 0.0,
+ "coordinate_sweeps": [
+  {
+   "coordinate": "lumbar_extension",
+   "range_rad": [
+    -1.57079633,
+    1.57079633
+   ],
+   "reported_body": "torso",
+   "max_abs_com_z_change_m": 0.0,
+   "max_out_of_plane_rotation_from_default_pose_deg": 0.0,
+   "max_out_of_plane_fraction_of_angular_velocity": 0.0
+  },
+  {
+   "coordinate": "hip_flexion_r",
+   "range_rad": [
+    -1.0467,
+    2.0943951
+   ],
+   "reported_body": "tibia_r",
+   "max_abs_com_z_change_m": 0.0,
+   "max_out_of_plane_rotation_from_default_pose_deg": 0.0,
+   "max_out_of_plane_fraction_of_angular_velocity": 8.512107342549238e-18
+  },
+  {
+   "coordinate": "knee_angle_r",
+   "range_rad": [
+    0.0,
+    2.443
+   ],
+   "reported_body": "tibia_r",
+   "max_abs_com_z_change_m": 0.021133782719999245,
+   "max_out_of_plane_rotation_from_default_pose_deg": 13.613551479550253,
+   "max_out_of_plane_fraction_of_angular_velocity": 0.28682129764977277
+  },
+  {
+   "coordinate": "ankle_angle_r",
+   "range_rad": [
+    -0.6981317,
+    0.52359878
+   ],
+   "reported_body": "calcn_r",
+   "max_abs_com_z_change_m": 0.007208223895895011,
+   "max_out_of_plane_rotation_from_default_pose_deg": 7.9724249242987035,
+   "max_out_of_plane_fraction_of_angular_velocity": 0.20325241483634165
+  },
+  {
+   "coordinate": "mtp_angle_r",
+   "range_rad": [
+    -1.0467,
+    0.52359878
+   ],
+   "reported_body": "toes_r",
+   "max_abs_com_z_change_m": 0.009273550091448882,
+   "max_out_of_plane_rotation_from_default_pose_deg": 33.75807603628214,
+   "max_out_of_plane_fraction_of_angular_velocity": 0.5809545837268795
+  },
+  {
+   "coordinate": "arm_flex_r",
+   "range_rad": [
+    -1.57079633,
+    1.57079633
+   ],
+   "reported_body": "humerus_r",
+   "max_abs_com_z_change_m": 0.0,
+   "max_out_of_plane_rotation_from_default_pose_deg": 0.0,
+   "max_out_of_plane_fraction_of_angular_velocity": 0.0
+  },
+  {
+   "coordinate": "elbow_flex_r",
+   "range_rad": [
+    0.0,
+    2.791
+   ],
+   "reported_body": "hand_r",
+   "max_abs_com_z_change_m": 0.07846771306932346,
+   "max_out_of_plane_rotation_from_default_pose_deg": 25.848254424817046,
+   "max_out_of_plane_fraction_of_angular_velocity": 0.22714153354511463
+  }
+ ],
+ "synthetic_running_trajectory": {
+  "stride_period_s": 0.7,
+  "samples": 70,
+  "trajectory_definition": {
+   "pelvis_tilt": {
+    "mean_rad": 0.0,
+    "amplitude_rad": 0.03,
+    "phase_rad": 0.0
+   },
+   "lumbar_extension": {
+    "mean_rad": -0.15,
+    "amplitude_rad": 0.04,
+    "phase_rad": 0.5
+   },
+   "hip_flexion": {
+    "mean_rad": 0.3,
+    "amplitude_rad": 0.55,
+    "phase_rad": 0.0
+   },
+   "knee_angle": {
+    "mean_rad": 0.9,
+    "amplitude_rad": 0.75,
+    "phase_rad": -1.2
+   },
+   "ankle_angle": {
+    "mean_rad": 0.0,
+    "amplitude_rad": 0.3,
+    "phase_rad": -2.0
+   },
+   "mtp_angle": {
+    "mean_rad": -0.15,
+    "amplitude_rad": 0.15,
+    "phase_rad": -2.5
+   },
+   "arm_flex": {
+    "mean_rad": 0.0,
+    "amplitude_rad": 0.45,
+    "phase_rad": 3.141592653589793
+   },
+   "elbow_flex": {
+    "mean_rad": 1.3,
+    "amplitude_rad": 0.25,
+    "phase_rad": 3.141592653589793
+   }
+  },
+  "human_com_z_range_m": [
+   -0.0018185768267583557,
+   -5.681599662106822e-05
+  ],
+  "max_abs_H_xy_kg_m2_s": 1.9497202115148577,
+  "max_abs_H_z_kg_m2_s": 10.413937297019732,
+  "rms_H_xy_over_rms_H_z": 0.2851794115999388,
+  "max_abs_H_xy_not_from_lateral_offsets_kg_m2_s": 0.4107137086467756,
+  "rms_out_of_plane_over_rms_total_calcn_r_angular_velocity": 0.16446103754108693,
+  "I_eff_range_kg_m2": [
+   12.217796450018396,
+   12.68135487459022
+  ],
+  "h_shape_range_kg_m2_s": [
+   -0.9020364159446079,
+   7.502878771581068
+  ],
+  "foot_contact_sphere_z_range_m": {
+   "heel_r": [
+    0.06341194371669281,
+    0.08428907754683901
+   ],
+   "lateralMidfoot_r": [
+    0.11416996424386477,
+    0.14524543556795047
+   ],
+   "medialToe_r": [
+    0.015444851065032537,
+    0.05501877407083128
+   ],
+   "medialMidfoot_r": [
+    0.007414907506719248,
+    0.04237430627885609
+   ],
+   "heel_l": [
+    -0.08428907754683901,
+    -0.06341194371669284
+   ],
+   "lateralMidfoot_l": [
+    -0.14524543556795047,
+    -0.11416996424386477
+   ],
+   "medialToe_l": [
+    -0.05501872218025798,
+    -0.015444777859329802
+   ],
+   "medialMidfoot_l": [
+    -0.04237430627885609,
+    -0.007414907506719262
+   ]
+  },
+  "foot_contact_sphere_z_variation_m": {
+   "heel_r": 0.020877133830146194,
+   "lateralMidfoot_r": 0.031075471324085696,
+   "medialToe_r": 0.03957392300579874,
+   "medialMidfoot_r": 0.03495939877213684,
+   "heel_l": 0.020877133830146166,
+   "lateralMidfoot_l": 0.031075471324085696,
+   "medialToe_l": 0.03957394432092818,
+   "medialMidfoot_l": 0.03495939877213683
+  },
+  "max_com_velocity_vs_finite_difference_m_s": 6.502851590539649e-10
+ }
+}

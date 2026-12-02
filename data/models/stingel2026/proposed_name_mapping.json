@@ -1,0 +1,347 @@
+{
+ "schema": "bio00-name-mapping/1",
+ "status": "PROPOSAL for researcher review (decision D11). Not approved; identifiers may change.",
+ "model_file": "data/models/stingel2026/strong_mk15_rv1_dgf_kneedampremoved.osim",
+ "model_sha256": "efa4a7b4df7e92f69c988db1e54db5b57d56ea420b7b4e5038247007e1b99f4f",
+ "frames": {
+  "model_ground_O": {
+   "definition": "OpenSim ground: x forward, y up, z to the runner's right (right-handed).",
+   "proposed_relation_to_lab_frame_L": "L = O for the sagittal components (x_L = x_O, y_L = y_O). The 2D model uses only x-y; CCW-positive rotation in Section 3/27 equals rotation about +z_O (sagittal view from the runner's right).",
+   "requires": "Experimental data must be expressed (or rotated) so that x_O is the running direction; for treadmill trials the belt moves along -x_O (Section 27)."
+  }
+ },
+ "segments": [
+  {
+   "id": "pelvis",
+   "model_body": "pelvis",
+   "group": "pelvis",
+   "note": "Root body of the tree; carries the global coordinates."
+  },
+  {
+   "id": "trunk",
+   "model_body": "torso",
+   "group": "trunk_head_neck",
+   "note": "Single rigid torso including head and neck (no separate head body in the file)."
+  },
+  {
+   "id": "thigh_r",
+   "model_body": "femur_r",
+   "group": "leg_r",
+   "note": ""
+  },
+  {
+   "id": "patella_r",
+   "model_body": "patella_r",
+   "group": "leg_r",
+   "note": "0.084 kg; pose is a spline function of knee_angle via knee_angle_beta coupler."
+  },
+  {
+   "id": "shank_r",
+   "model_body": "tibia_r",
+   "group": "leg_r",
+   "note": "Tibia+fibula."
+  },
+  {
+   "id": "talus_r",
+   "model_body": "talus_r",
+   "group": "leg_r",
+   "note": "Origin at ankle joint centre."
+  },
+  {
+   "id": "rearfoot_r",
+   "model_body": "calcn_r",
+   "group": "leg_r",
+   "note": "Calcaneus + midfoot/metatarsals; welded to talus (subtalar locked by WeldJoint). Candidate shoe-attachment body."
+  },
+  {
+   "id": "toes_r",
+   "model_body": "toes_r",
+   "group": "leg_r",
+   "note": "Phalanges; MTP pin joint. Candidate second attachment body if the shoe forefoot follows the toes."
+  },
+  {
+   "id": "upper_arm_r",
+   "model_body": "humerus_r",
+   "group": "arm_r",
+   "note": ""
+  },
+  {
+   "id": "forearm_ulna_r",
+   "model_body": "ulna_r",
+   "group": "arm_r",
+   "note": ""
+  },
+  {
+   "id": "forearm_radius_r",
+   "model_body": "radius_r",
+   "group": "arm_r",
+   "note": "Welded to ulna (no pronation/supination DOF)."
+  },
+  {
+   "id": "hand_r",
+   "model_body": "hand_r",
+   "group": "arm_r",
+   "note": "Welded to radius (no wrist DOF)."
+  },
+  {
+   "id": "thigh_l",
+   "model_body": "femur_l",
+   "group": "leg_l",
+   "note": ""
+  },
+  {
+   "id": "patella_l",
+   "model_body": "patella_l",
+   "group": "leg_l",
+   "note": "0.084 kg; pose is a spline function of knee_angle via knee_angle_beta coupler."
+  },
+  {
+   "id": "shank_l",
+   "model_body": "tibia_l",
+   "group": "leg_l",
+   "note": "Tibia+fibula."
+  },
+  {
+   "id": "talus_l",
+   "model_body": "talus_l",
+   "group": "leg_l",
+   "note": "Origin at ankle joint centre."
+  },
+  {
+   "id": "rearfoot_l",
+   "model_body": "calcn_l",
+   "group": "leg_l",
+   "note": "Calcaneus + midfoot/metatarsals; welded to talus (subtalar locked by WeldJoint). Candidate shoe-attachment body."
+  },
+  {
+   "id": "toes_l",
+   "model_body": "toes_l",
+   "group": "leg_l",
+   "note": "Phalanges; MTP pin joint. Candidate second attachment body if the shoe forefoot follows the toes."
+  },
+  {
+   "id": "upper_arm_l",
+   "model_body": "humerus_l",
+   "group": "arm_l",
+   "note": ""
+  },
+  {
+   "id": "forearm_ulna_l",
+   "model_body": "ulna_l",
+   "group": "arm_l",
+   "note": ""
+  },
+  {
+   "id": "forearm_radius_l",
+   "model_body": "radius_l",
+   "group": "arm_l",
+   "note": "Welded to ulna (no pronation/supination DOF)."
+  },
+  {
+   "id": "hand_l",
+   "model_body": "hand_l",
+   "group": "arm_l",
+   "note": "Welded to radius (no wrist DOF)."
+  }
+ ],
+ "coordinates": [
+  {
+   "id": "root.phi",
+   "model_coordinate": "pelvis_tilt",
+   "category": "global",
+   "unit": "rad",
+   "model_to_project_sign": 1,
+   "sagittal_view_sign_at_default_pose": 1,
+   "note": "Global sagittal orientation phi of Section 4 (pelvis orientation about ground z). Positive = CCW in the sagittal view from the runner's right = posterior pelvic tilt; same sign as the project convention."
+  },
+  {
+   "id": "root.pelvis_x",
+   "model_coordinate": "pelvis_tx",
+   "category": "global",
+   "unit": "m",
+   "model_to_project_sign": 1,
+   "sagittal_view_sign_at_default_pose": null,
+   "note": "Pelvis-origin translation along ground x. The Section 4 global state uses x_COM instead; pelvis_tx is recovered from the COM-relative pelvis transform."
+  },
+  {
+   "id": "root.pelvis_y",
+   "model_coordinate": "pelvis_ty",
+   "category": "global",
+   "unit": "m",
+   "model_to_project_sign": 1,
+   "sagittal_view_sign_at_default_pose": null,
+   "note": "Pelvis-origin translation along ground y (default 0.93 m). Recovered from y_COM as above."
+  },
+  {
+   "id": "root.pelvis_list",
+   "model_coordinate": "pelvis_list",
+   "category": "global_out_of_plane",
+   "unit": "rad",
+   "model_to_project_sign": 1,
+   "sagittal_view_sign_at_default_pose": 0,
+   "note": "Rotation about the pelvis x axis (after tilt). Not representable in the approved 2D model; proposed fixed at 0."
+  },
+  {
+   "id": "root.pelvis_yaw",
+   "model_coordinate": "pelvis_rotation",
+   "category": "global_out_of_plane",
+   "unit": "rad",
+   "model_to_project_sign": 1,
+   "sagittal_view_sign_at_default_pose": 0,
+   "note": "Rotation about the pelvis y axis. Not representable in 2D; proposed fixed at 0."
+  },
+  {
+   "id": "theta.lumbar_extension",
+   "model_coordinate": "lumbar_extension",
+   "category": "internal",
+   "unit": "rad",
+   "model_to_project_sign": 1,
+   "sagittal_view_sign_at_default_pose": 1,
+   "note": "Positive = trunk extension (CCW)."
+  },
+  {
+   "id": "theta.lumbar_bending",
+   "model_coordinate": "lumbar_bending",
+   "category": "internal_out_of_plane",
+   "unit": "rad",
+   "model_to_project_sign": 1,
+   "sagittal_view_sign_at_default_pose": 0,
+   "note": "Proposed fixed at 0 in 2D."
+  },
+  {
+   "id": "theta.lumbar_axial_rotation",
+   "model_coordinate": "lumbar_rotation",
+   "category": "internal_out_of_plane",
+   "unit": "rad",
+   "model_to_project_sign": 1,
+   "sagittal_view_sign_at_default_pose": 0,
+   "note": "Proposed fixed at 0 in 2D."
+  },
+  {
+   "id": "theta.hip_flexion_r",
+   "model_coordinate": "hip_flexion_r",
+   "category": "internal",
+   "unit": "rad",
+   "model_to_project_sign": 1,
+   "sagittal_view_sign_at_default_pose": 1,
+   "note": "Pin about pelvis z; positive = flexion (CCW). Exactly sagittal."
+  },
+  {
+   "id": "theta.knee_flexion_r",
+   "model_coordinate": "knee_angle_r",
+   "category": "internal",
+   "unit": "rad",
+   "model_to_project_sign": 1,
+   "sagittal_view_sign_at_default_pose": -1,
+   "note": "Walker knee: one coordinate drives a flexion rotation plus spline-coupled ab/adduction, axial rotation and two translations. Positive = flexion (CW in the sagittal view). Not exactly sagittal."
+  },
+  {
+   "id": "theta.knee_flexion_patella_r",
+   "model_coordinate": "knee_angle_r_beta",
+   "category": "internal_dependent",
+   "unit": "rad",
+   "model_to_project_sign": 1,
+   "sagittal_view_sign_at_default_pose": null,
+   "note": "Dependent: equals knee_angle by CoordinateCouplerConstraint; drives patella splines. Must be evaluated, never prescribed independently."
+  },
+  {
+   "id": "theta.ankle_dorsiflexion_r",
+   "model_coordinate": "ankle_angle_r",
+   "category": "internal",
+   "unit": "rad",
+   "model_to_project_sign": 1,
+   "sagittal_view_sign_at_default_pose": 1,
+   "note": "Pin about an oblique talocrural axis (~11.7 deg from ground z at the default pose). Positive = dorsiflexion (forefoot up, CCW)."
+  },
+  {
+   "id": "theta.mtp_r",
+   "model_coordinate": "mtp_angle_r",
+   "category": "internal",
+   "unit": "rad",
+   "model_to_project_sign": 1,
+   "sagittal_view_sign_at_default_pose": -1,
+   "note": "Pin about an oblique MTP axis (~35.5 deg from ground z). Positive moves the toe tip downward relative to the foot (CW in the sagittal view at the default pose)."
+  },
+  {
+   "id": "theta.shoulder_flexion_r",
+   "model_coordinate": "arm_flex_r",
+   "category": "internal",
+   "unit": "rad",
+   "model_to_project_sign": 1,
+   "sagittal_view_sign_at_default_pose": 1,
+   "note": "Pin about torso z; positive = flexion (CCW). Exactly sagittal."
+  },
+  {
+   "id": "theta.elbow_flexion_r",
+   "model_coordinate": "elbow_flex_r",
+   "category": "internal",
+   "unit": "rad",
+   "model_to_project_sign": 1,
+   "sagittal_view_sign_at_default_pose": 1,
+   "note": "Pin about an oblique elbow axis (~13.1 deg from ground z). Positive = flexion (CCW)."
+  },
+  {
+   "id": "theta.hip_flexion_l",
+   "model_coordinate": "hip_flexion_l",
+   "category": "internal",
+   "unit": "rad",
+   "model_to_project_sign": 1,
+   "sagittal_view_sign_at_default_pose": 1,
+   "note": "Pin about pelvis z; positive = flexion (CCW). Exactly sagittal."
+  },
+  {
+   "id": "theta.knee_flexion_l",
+   "model_coordinate": "knee_angle_l",
+   "category": "internal",
+   "unit": "rad",
+   "model_to_project_sign": 1,
+   "sagittal_view_sign_at_default_pose": -1,
+   "note": "Walker knee: one coordinate drives a flexion rotation plus spline-coupled ab/adduction, axial rotation and two translations. Positive = flexion (CW in the sagittal view). Not exactly sagittal."
+  },
+  {
+   "id": "theta.knee_flexion_patella_l",
+   "model_coordinate": "knee_angle_l_beta",
+   "category": "internal_dependent",
+   "unit": "rad",
+   "model_to_project_sign": 1,
+   "sagittal_view_sign_at_default_pose": null,
+   "note": "Dependent: equals knee_angle by CoordinateCouplerConstraint; drives patella splines. Must be evaluated, never prescribed independently."
+  },
+  {
+   "id": "theta.ankle_dorsiflexion_l",
+   "model_coordinate": "ankle_angle_l",
+   "category": "internal",
+   "unit": "rad",
+   "model_to_project_sign": 1,
+   "sagittal_view_sign_at_default_pose": 1,
+   "note": "Pin about an oblique talocrural axis (~11.7 deg from ground z at the default pose). Positive = dorsiflexion (forefoot up, CCW)."
+  },
+  {
+   "id": "theta.mtp_l",
+   "model_coordinate": "mtp_angle_l",
+   "category": "internal",
+   "unit": "rad",
+   "model_to_project_sign": 1,
+   "sagittal_view_sign_at_default_pose": -1,
+   "note": "Pin about an oblique MTP axis (~35.5 deg from ground z). Positive moves the toe tip downward relative to the foot (CW in the sagittal view at the default pose)."
+  },
+  {
+   "id": "theta.shoulder_flexion_l",
+   "model_coordinate": "arm_flex_l",
+   "category": "internal",
+   "unit": "rad",
+   "model_to_project_sign": 1,
+   "sagittal_view_sign_at_default_pose": 1,
+   "note": "Pin about torso z; positive = flexion (CCW). Exactly sagittal."
+  },
+  {
+   "id": "theta.elbow_flexion_l",
+   "model_coordinate": "elbow_flex_l",
+   "category": "internal",
+   "unit": "rad",
+   "model_to_project_sign": 1,
+   "sagittal_view_sign_at_default_pose": 1,
+   "note": "Pin about an oblique elbow axis (~13.1 deg from ground z). Positive = flexion (CCW)."
+  }
+ ]
+}
