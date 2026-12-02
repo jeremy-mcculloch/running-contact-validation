@@ -10,8 +10,8 @@ mechanics; this module defines what goes in and out and checks it. Backends
 can be mocks (the unit tests use a rigid mock shoe) before the full FE
 assembly (FE-10) exists.
 
-**Status: PROPOSED contract (FE-09)**; see ``docs/shoe_component_interface.md``
-for the conventions under review.
+**Status: approved contract (FE-09)**, spec Section 30; see
+``docs/shoe_component_interface.md`` for the conventions.
 
 Step contract
 -------------
@@ -28,7 +28,7 @@ the attachment nodes. The step resultants are
     F_bar     = sum_k f_bar_k
     M_bar_P   = sum_k (x_mid,k - P_mid) x f_bar_k,       x_mid = (x_n + x_{n+1})/2
 
-(moment arms at the mid-step configuration, a second-order rule; proposed).
+(moment arms at the mid-step configuration, a second-order rule; Section 30).
 Moments are reported about the lab origin ``O``, the attachment origin
 ``r_mid`` and an optional caller-declared point ``P(t)`` (e.g. the
 whole-system COM supplied by a multibody model, spec Section 3).

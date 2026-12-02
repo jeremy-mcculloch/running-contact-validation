@@ -9,11 +9,10 @@ time-stepping driver and the outputs are in
 resultants are in :mod:`running_contact_validation.dynamics.ground_wrench`.
 The full conventions are documented in ``docs/shoe_component_interface.md``.
 
-**Status: PROPOSED contract (FE-09).** The frame definitions and the lab frame
-come from ``docs/scientific_specification.md`` Sections 3 and 27. The
-attachment-frame definition, the moment reference points and the kinematics
-policy below are proposals awaiting the researcher's review; they are not
-approved physics.
+**Status: approved contract (FE-09).** The lab frame comes from
+``docs/scientific_specification.md`` Sections 3 and 27. The attachment-frame
+definition, the moment reference points and the kinematics policy below were
+approved in the PR #37 review and are recorded in Section 30.
 
 Frames (SI units, sagittal plane, counterclockwise rotation positive)
 ---------------------------------------------------------------------
@@ -23,7 +22,7 @@ Frames (SI units, sagittal plane, counterclockwise rotation positive)
   (undeformed, stress-free) FE geometry ``X`` is given. ``X_1`` is the
   heel-to-toe coordinate used by the width profiles ``b(X)``; ``X_2`` points
   from the outsole towards the upper. ``S`` is body-fixed to the foot.
-* **Attachment frame** ``A`` (proposed): rigidly fixed to the anatomical
+* **Attachment frame** ``A`` (Section 30): rigidly fixed to the anatomical
   foot and coincident with ``S`` up to the choice of origin. Its origin is the
   shoe-frame point ``X_O`` (:attr:`ShoeDefinition.attachment_origin`). The
   prescribed motion gives the lab position ``r(t)`` of that origin and the
@@ -39,7 +38,7 @@ node follows the foot exactly,
 with ``R(phi) = [[cos, -sin], [sin, cos]]``, ``omega = phi_dot`` and
 ``alpha = phi_ddot`` (:func:`rigid_point_kinematics`).
 
-Kinematics policy (proposed; interpolation is a review gate)
+Kinematics policy (Section 30; interpolation remains an open gate)
 ------------------------------------------------------------
 Only the ``"sampled"`` policy exists: the caller supplies the pose **and** the
 linear/angular velocity (optionally the accelerations) at every time of the

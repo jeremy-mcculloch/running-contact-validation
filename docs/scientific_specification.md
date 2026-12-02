@@ -1,6 +1,6 @@
 # Scientific Specification: Running Contact Validation
 
-**Status:** Draft 1.7 — FEniCSx/DOLFINx, Green–Lagrange-rate state-free viscosity, exact unilateral normal contact (Section 26; the regularized penalty of Section 25.3 is retained as verification baseline), moving-belt laboratory/belt frame kinematics (Section 27), and a corotational Euler–Bernoulli whole-plate beam with an exact rigid-section slot bond (Section 28) approved for the initial implementation. Detailed friction, time integration, treadmill periodicity, and full-system periodic solving remain provisional.
+**Status:** Draft 1.9 — FEniCSx/DOLFINx, Green–Lagrange-rate state-free viscosity, exact unilateral normal contact (Section 26; the regularized penalty of Section 25.3 is retained as verification baseline), moving-belt laboratory/belt frame kinematics (Section 27), a corotational Euler–Bernoulli whole-plate beam with an exact rigid-section slot bond (Section 28), generalized-alpha time integration (Section 29), and the shoe-component foot-interface/ground-wrench contract (Section 30) approved for the initial implementation. Detailed friction, treadmill periodicity, and full-system periodic solving remain provisional.
 **Purpose:** Predict ground reaction forces (GRFs) from measured internal human kinematics and an independently parameterized shoe–ground model, then validate against withheld force-plate measurements.
 
 ## 1. Scientific objective and independence
@@ -934,3 +934,29 @@ Remaining gates (unchanged or newly explicit):
 2. **Coupled dynamics:** beam consistent mass and interface power with the FE-07 plate (Section 28 gate 2), prescribed foot-interface motion (FE-09) and gravity.
 3. **Periodic shooting:** the effect of the time-discrete, non-smooth contact on least-squares periodic shooting (Section 26 gate 2).
 4. **Mesh refinement** of the dynamic response for representative loading cases (FE-10).
+
+## 30. Decision update — shoe-component foot-interface and ground-wrench contract (v1.9, 2026-12-02)
+
+**Decision authority:** Approved by the researcher in the review of PR #37 (FE-09, issue #18), which proposed these conventions, and confirmed directly to the coding agent. This section fixes the input/output contract of the standalone shoe FE component (Sections 6 and 25.4 FE-09). It does not select the multibody–FE coupling route (Section 14.3, Section 25.6 item 5), the friction law or the periodic-solver treatment. All earlier approvals, including Sections 26–29, are unchanged.
+
+| Topic | Approved choice | Scope / caveat |
+| --- | --- | --- |
+| Frames | All input and output time histories are in the lab frame `L` (Sections 3, 27). The reference FE geometry `X` is given in the shoe frame `S` (`X_1` heel-to-toe, the coordinate of `b(X)` and `b_c(X)`; `X_2` from outsole to upper). The **attachment frame `A` coincides with `S`**, with origin at a declared shoe-frame point `X_O`. | A separate anatomical foot-segment frame with a constant foot-to-shoe registration transform is deferred until foot-to-shoe registration is defined (Section 25.6 item 8). |
+| Prescribed attachment motion | Lab position `r(t)` of `X_O` and angle `phi(t)` of `S` relative to `L` (counterclockwise, unwrapped), with `r_dot`, `phi_dot` and optionally `r_ddot`, `phi_ddot`. Rigid attachment nodes follow `x_k = r + R(phi)(X_k - X_O)`, `v_k = r_dot + omega k x (x_k - r)`, `a_k = r_ddot + alpha k x (x_k - r) - omega^2 (x_k - r)`. | Rigid foot–shoe attachment (Section 6). Every channel declares its SI unit; non-SI input is rejected, never converted. |
+| Kinematics policy | **`"sampled"`**: pose and velocity are supplied at every grid time, solver steps coincide with grid intervals, and nothing is interpolated or numerically differentiated. A data-integrity check rejects rates that do not integrate to the pose (trapezoidal residual, with the `h^2/12` end correction when accelerations are given), with default `rtol = 1e-3` relative to the largest interval increment of each channel. | The threshold is a data-integrity check, not a scientific tolerance. Interpolation policies (cubic/quintic Hermite, the smooth periodic fit of Section 4) and how generalized-alpha imposes the prescribed attachment acceleration remain open (FE-10). |
+| Predictive-input boundary | No input field accepts measured GRFs, moments, COP or force-derived events; channels named as such are refused (Section 1). | — |
+| Ground-wrench reporting | Impulse-consistent step averages (Section 29): `F_bar = sum_k f_bar_k`, `M_bar_P = sum_k (x_mid,k - P_mid) x f_bar_k`, with **mid-step moment arms** `x_mid = (x_n + x_{n+1})/2`. Ground forces are ground-on-shoe; attachment forces are foot-on-shoe, and the reaction on the foot is their negative. | Mid-step arms are second order and consistent with the trapezoidal work `f_bar . Delta x`. Step quantities belong to intervals `[t_n, t_{n+1}]`; fields to grid times. |
+| Moment reference points | Moments are reported about the **lab origin** (primary), the attachment origin, and an optional caller-declared lab point `P(t)`. When coupled to the multibody model, `P(t)` is the instantaneous whole-system COM (Section 3). The COP is the zero-moment point on the ground line. | The standalone shoe cannot know the whole-system COM; the multibody side supplies it. |
+| Diagnostics | Shoe linear and angular momentum residuals; attachment-constraint residual; interface power (nodal vs rigid-body form); kinetic and stored energy, viscous and contact dissipation, attachment, ground (lab), belt-drive and gravity work, algorithmic dissipation and unattributed contact loss, reported separately; shoe mass counted once (`int rho b dA + int mu dS`) and compared with the backend mass operator, with the body mass required to exclude the shoe. Unconverged steps stop and flag the run; tensile forces are flagged, not corrected (Section 29). | — |
+
+Evidence (PR #37; `src/running_contact_validation/dynamics/`, `tests/unit/test_shoe_interface.py`, `docs/shoe_component_interface.md`):
+- Input validation rejects non-SI units, non-monotone grids, incompatible shapes, missing or unused material mappings, inconsistent geometry, inconsistent rates and GRF-like channels.
+- Rigid attachment kinematics match finite differences, and prescribed rigid motion is reproduced to 1e-15 m through the driver with a rigid mock backend.
+- Traction and nodal wrench resultants and the mass properties match closed-form integrals to round-off.
+- A rigid mock shoe agrees with an independently integrated six-state COM model (overground and 3 m/s treadmill): ground impulse to 6e-5 of the peak and `Delta H_COM` to 7e-5, with action–reaction and whole-system mass closing the foot and total balances; double counting the shoe mass is detected. The free-flight work balance converges at second order.
+
+Remaining gates (unchanged or newly explicit):
+1. **FE backend (FE-10):** implement the contract with the production DOLFINx components (exact contact, generalized-alpha, plate tie, prescribed attachment dofs) and verify it against the FE-09 mock benchmarks.
+2. **Interpolation policy and prescribed acceleration** in the integrator (see the kinematics-policy row).
+3. **Foot-to-shoe registration** and the anatomical foot frame (Section 25.6 item 8).
+4. **Coupling route** (Section 14.3, Section 25.6 item 5) and periodic treatment of the FE states (Section 25.6 item 6).

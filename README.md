@@ -307,9 +307,9 @@ Limitations:
 - The impact study is short (1.5 ms).
 - All parameters are synthetic.
 
-## Shoe-component interface: foot input and ground-wrench output contract (FE-09, proposed)
+## Shoe-component interface: foot input and ground-wrench output contract (FE-09)
 
-**Status: proposed contract (issue #18); the frame, moment-reference and kinematics-policy choices await review.** Full conventions: `docs/shoe_component_interface.md`.
+**Status: decision approved (spec Section 30, PR #37 review).** The frame, moment-reference, moment-arm and kinematics-policy choices are recorded there. Full conventions: `docs/shoe_component_interface.md`.
 
 - Modules (pure NumPy, no FEniCSx):
   - `dynamics/shoe_interface.py`: inputs and validation (`AttachmentMotion`, `ShoeDefinition`, `ReferenceMesh`, `PlateDefinition`, `ContactConfiguration`), rigid attachment kinematics and mass accounting.

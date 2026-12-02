@@ -1,8 +1,8 @@
 # Shoe-component interface contract (FE-09)
 
-**Status: PROPOSED (issue #18).** This document defines the input/output contract of the standalone shoe FE component: prescribed foot–shoe attachment motion goes in, shoe deformation and ground-contact wrench histories come out. It is a shoe-component API, not the human multibody–FE coupling.
+**Status: approved (spec Section 30, PR #37 review; issue #18).** This document defines the input/output contract of the standalone shoe FE component: prescribed foot–shoe attachment motion goes in, shoe deformation and ground-contact wrench histories come out. It is a shoe-component API, not the human multibody–FE coupling.
 
-The lab frame, the ground/belt frames, the sign conventions and the impulse-consistent force reporting come from `docs/scientific_specification.md` (Sections 3, 26, 27 and 29). The items in [Decisions requiring approval](#decisions-requiring-approval) are proposals. They are not approved physics until the researcher accepts them.
+The lab frame, the ground/belt frames, the sign conventions and the impulse-consistent force reporting come from `docs/scientific_specification.md` (Sections 3, 26, 27 and 29). The conventions listed under [Approved decisions](#approved-decisions) were proposed here and approved in the PR #37 review (spec Section 30).
 
 Code (pure NumPy, no FEniCSx):
 
@@ -22,8 +22,8 @@ All quantities are SI (m, s, rad, kg, N, N m, J, W). The model is sagittal, and 
 |---|---|---|
 | Lab `L` | Inertial, `x` forward, `y` up. **Every input and output time history is in `L`.** | Spec Sections 3 and 27 (approved) |
 | Ground / belt `G` | Translates with the ground surface at constant `v_g`. `v_g = -V_belt t` on a treadmill and `v_g = 0` overground. | Spec Section 27 (approved) |
-| Shoe reference `S` | The frame of the undeformed FE geometry `X`. `X_1` is the heel-to-toe coordinate used by `b(X)` and `b_c(X)`, and `X_2` points from the outsole to the upper. Body-fixed to the foot. | Proposed |
-| Attachment `A` | Rigidly fixed to the anatomical foot and coincident with `S`. Its origin is the shoe-frame point `X_O` (`ShoeDefinition.attachment_origin`). | Proposed |
+| Shoe reference `S` | The frame of the undeformed FE geometry `X`. `X_1` is the heel-to-toe coordinate used by `b(X)` and `b_c(X)`, and `X_2` points from the outsole to the upper. Body-fixed to the foot. | Spec Section 30 (approved) |
+| Attachment `A` | Rigidly fixed to the anatomical foot and coincident with `S`. Its origin is the shoe-frame point `X_O` (`ShoeDefinition.attachment_origin`). | Spec Section 30 (approved) |
 
 The prescribed motion gives the lab position `r(t)` of `X_O` and the angle `phi(t)` from the `L` `x` axis to the `S` `X_1` axis. Under the approved rigid foot–shoe attachment (spec Section 6), every attachment node `k` follows the foot exactly (`rigid_point_kinematics`):
 
@@ -69,7 +69,7 @@ Validation (`InterfaceValidationError`, with the subclasses `UnitError` and `Pro
 
 `AttachmentMotion.from_mapping` also rejects unknown channels.
 
-**Kinematics policy `"sampled"` (proposed).** The caller supplies pose and velocity at every grid time, and the solver steps exactly between consecutive grid times. Nothing is interpolated or numerically differentiated. `check_kinematic_consistency` is run by `simulate` before any backend call. It rejects rates that do not integrate to the pose history, which catches unit, sign and time-alignment errors such as a velocity in mm/s next to a position in m. Its test is the trapezoidal rule `Delta q - h/2 (q_dot_i + q_dot_{i+1})`, with the end correction `+ h^2/12 (q_ddot_{i+1} - q_ddot_i)` when accelerations are given. With accelerations, `Delta q_dot` is checked the same way. The comparison is relative to the largest interval increment of the channel. The default `rtol = 1e-3` is a data-integrity threshold, not a scientific tolerance.
+**Kinematics policy `"sampled"` (approved, Section 30).** The caller supplies pose and velocity at every grid time, and the solver steps exactly between consecutive grid times. Nothing is interpolated or numerically differentiated. `check_kinematic_consistency` is run by `simulate` before any backend call. It rejects rates that do not integrate to the pose history, which catches unit, sign and time-alignment errors such as a velocity in mm/s next to a position in m. Its test is the trapezoidal rule `Delta q - h/2 (q_dot_i + q_dot_{i+1})`, with the end correction `+ h^2/12 (q_ddot_{i+1} - q_ddot_i)` when accelerations are given. With accelerations, `Delta q_dot` is checked the same way. The comparison is relative to the largest interval increment of the channel. The default `rtol = 1e-3` is a data-integrity threshold, not a scientific tolerance.
 
 **No measured GRF input (spec Section 1).** No input field can carry measured ground reaction forces, moments, COP or force-derived events. `from_mapping` refuses channels whose names contain `grf`, `force`, `moment`, `torque`, `cop`, `pressure`, `reaction`, `wrench`, `impulse`, `event`, `touchdown`, `takeoff`, `toe_off` or `heel_strike`, and it raises `ProhibitedInputError`. The backend step input (`PrescribedAttachment`) contains only prescribed kinematics.
 
@@ -164,7 +164,7 @@ Grid quantities have one value per grid time. Step quantities have one value per
   - The contact dissipation is nonnegative, the contact energy closes to `1.3e-5 D_c`, there is no belt work for frictionless contact, and the belt speed leaves the ground response bit-for-bit unchanged.
 - **Failure handling:** non-convergence truncates and flags the run, tensile forces are flagged and not corrected, contract violations raise, and inconsistent motion is rejected before any backend call.
 
-## Decisions requiring approval
+## Approved decisions
 
 1. **Attachment frame.** `A` coincides with the shoe reference frame `S`, has a user-chosen origin `X_O`, and the pose `(r, phi)` is that of `S` in `L`. The alternative is a separate foot-segment frame with a constant foot-to-shoe registration transform, which would be needed once the OpenSim foot frame is registered (spec Section 25.6 item 8).
 2. **Moment reference points.** Moments are reported about the lab origin, the attachment origin and an optional caller-declared point `P(t)`. Spec Section 3 requires moments about the whole-system COM, which a standalone shoe cannot know, so the multibody side must pass it as `P(t)`. Alternatives: require `P(t)` always, or report only about the lab origin together with the transfer rule.
