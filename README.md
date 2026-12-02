@@ -357,13 +357,13 @@ Limitations:
   - treadmill invariance;
   - failure flagging;
   - a stored demonstration reference.
-- Limitations: 2D plane strain with an effective width; frictionless level ground; P1 only; serial (no PETSc/SNES port yet); illustrative parameters only.
+- Limitations: 2D plane strain with an effective width; level ground (frictionless by default, Coulomb optional, Section 32); P1 only; serial (no PETSc/SNES port yet); illustrative parameters only.
 
 ## Tangential friction: candidate laws and model selection (FE-11)
 
-**Status: PROPOSAL — not approved (issue #39).** The production model remains frictionless (spec Section 26). The comparison report, recommendation and independent parameter-identification plan are in `docs/friction_model_selection.md`. No friction law, coefficient or regularization is selected until the researcher approves it.
+**Status: approved (spec Section 32, PR #43 review; issue #39).** Exact Coulomb friction is available in the shoe component: `ContactConfiguration(..., friction=FrictionLaw.coulomb(mu))`, which requires exact normal contact. Frictionless remains the default. No coefficient value is approved; `mu` must come from independent tribology tests (`docs/friction_model_selection.md` Section 6) and carry its provenance. The comparison report and identification plan are in `docs/friction_model_selection.md`. FE verification is in `tests/benchmarks/test_shoe_friction.py` (FE container).
 
-- Module: `contact/friction_candidates.py` (pure NumPy, benchmark only; not wired into FE-10). It contains three candidates, each with the exact Signorini normal condition and generalized-alpha `rho_inf = 0.8` on lumped-node linear systems, solved by Alart–Curnier semismooth Newton:
+- Pure-Python reference: `contact/friction_candidates.py` (NumPy; the FE-10 backend implements its Coulomb law). It contains three candidates, each with the exact Signorini normal condition and generalized-alpha `rho_inf = 0.8` on lumped-node linear systems, solved by Alart–Curnier semismooth Newton:
   - exact Coulomb stick/slip/open on the belt-relative slip increment;
   - a regularized rate-dependent law (`w/sqrt(1+w^2)` or `tanh`);
   - an elastoplastic tangential penalty.

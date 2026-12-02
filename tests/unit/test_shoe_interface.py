@@ -20,6 +20,7 @@ import numpy as np
 import pytest
 from scipy.integrate import solve_ivp
 
+from running_contact_validation.contact.friction_candidates import FrictionLaw
 from running_contact_validation.contact.ground_motion import GroundMotion
 from running_contact_validation.contact.normal_penalty import (
     NormalPenaltyParameters,
@@ -363,6 +364,31 @@ def test_contact_configuration_gates():
     )
     with pytest.raises(InterfaceValidationError, match="friction"):
         ContactConfiguration(GroundMotion.stationary(), cw, friction=0.6)  # type: ignore[arg-type]
+    # Section 32: frictionless or exact Coulomb only; Coulomb needs exact contact
+    ContactConfiguration(
+        GroundMotion.stationary(), cw, friction=FrictionLaw.frictionless()
+    )
+    ContactConfiguration(
+        GroundMotion.stationary(), cw, friction=FrictionLaw.coulomb(0.6)
+    )
+    with pytest.raises(InterfaceValidationError, match="not approved"):
+        ContactConfiguration(
+            GroundMotion.stationary(), cw, friction=FrictionLaw.regularized(0.6, 1e-3)
+        )
+    with pytest.raises(InterfaceValidationError, match="not approved"):
+        ContactConfiguration(
+            GroundMotion.stationary(),
+            cw,
+            friction=FrictionLaw.tangential_penalty(0.6, 1e5),
+        )
+    with pytest.raises(InterfaceValidationError, match="requires the exact"):
+        ContactConfiguration(
+            inclined,
+            cw,
+            method="penalty",
+            penalty=NormalPenaltyParameters(1e9, "quadratic", 1e-4),
+            friction=FrictionLaw.coulomb(0.6),
+        )
     with pytest.raises(InterfaceValidationError, match="tangential"):
         ContactConfiguration(GroundMotion(velocity=(0.0, 0.1)), cw)
     with pytest.raises(InterfaceValidationError, match="unknown contact method"):

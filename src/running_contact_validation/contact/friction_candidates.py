@@ -1,19 +1,20 @@
-"""Candidate tangential shoe-ground friction laws (FE-11, **benchmark only**).
+"""Tangential shoe-ground friction laws: pure-Python reference (FE-11).
 
-**Status: no production friction law is selected.** This module implements
-the candidate formulations compared in ``docs/friction_model_selection.md``
-(issue #39) so that they can be benchmarked against independent analytic
-solutions. The choice of law, coefficient, regularization and pressure or
-rate dependence is an open decision (``docs/scientific_specification.md``
-Section 25.6 item 1, Section 26 gate 3, Section 27 gate 1) that requires the
-researcher's explicit approval. Every coefficient used with this module in
+**Status:** exact Coulomb friction (``"coulomb"``) is the approved
+production law (``docs/scientific_specification.md`` Section 32). The FE-10
+backend implements it, and this module is its independent pure-Python
+reference. The regularized law is kept only as a verification baseline, and
+the tangential penalty is not adopted. The shoe component refuses both. No
+coefficient value is approved: ``mu`` must come from independent tribology
+tests (``docs/friction_model_selection.md`` Section 6). Every coefficient used with this module in
 the repository is **synthetic** and labelled as such. None is an outsole
 property, and none may be fitted to measured running GRFs, moments, COP or
 force-derived events (Section 1).
 
 The module is pure NumPy/SciPy. It is a serial prototype for small
-lumped-node systems, in the same role as the FE-05 and FE-08 prototypes. It
-is not wired into the FE-10 backend.
+lumped-node systems, in the same role as the FE-05 and FE-08 prototypes.
+``FrictionLaw`` is also the friction input of the shoe component
+(``ContactConfiguration.friction``).
 
 Conventions (SI units, lab frame ``L`` of Sections 3 and 27)
 ------------------------------------------------------------

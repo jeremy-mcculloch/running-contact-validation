@@ -1,6 +1,6 @@
 # Tangential shoe–ground friction: model comparison and recommendation (FE-11)
 
-**Status: PROPOSAL — not approved.** This document is the comparative report and independent parameter-identification plan required by the human approval gate of issue #39. It recommends a friction law but does **not** select one. No production friction law, coefficient, regularization velocity, pressure or rate dependence, or parameter value may be treated as approved until the researcher explicitly accepts it. The production model remains frictionless (spec Section 26). Every coefficient below is **synthetic**: none is an outsole property, and none was fitted to measured GRFs, moments, COP or force-derived events (spec Section 1).
+**Status: APPROVED (spec Section 32, 2026-12-02).** The researcher approved recommendations 1–6 of Section 7 in the review of PR #43. Exact Coulomb friction is implemented in the FE-10 backend (`dynamics/fe_backend.py`, verified in `tests/benchmarks/test_shoe_friction.py`). **No coefficient value is approved**: `mu` must come from the identification plan of Section 6. This document remains the comparative report behind that decision. Sections 4 and 5 describe the implementation plan that has now been carried out. Every coefficient below is **synthetic**: none is an outsole property, and none was fitted to measured GRFs, moments, COP or force-derived events (spec Section 1).
 
 | Item | Location |
 |---|---|
