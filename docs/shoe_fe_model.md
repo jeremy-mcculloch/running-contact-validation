@@ -1,6 +1,6 @@
 # End-to-end shoe FE component model (FE-10)
 
-**Status: implementation for review (issue #19).** The model assembles only components whose physics the researcher has already approved (spec Sections 24–30). The numerical choices that the specification left to FE-10 are implemented as options with a recommended default. They are listed under [Decisions requiring approval](#decisions-requiring-approval) and are **not** approved yet.
+**Status: decisions approved (spec Section 31, PR #38 review; issue #19).** The model assembles only components whose physics the researcher has approved (spec Sections 24–30). The numerical choices that the specification left to FE-10 (recommendations 1–6 below) were approved in the PR #38 review and are recorded in Section 31. Recommendation 7, on the serial backend versus the PETSc port, remains open.
 
 The model maps a prescribed foot-interface motion (the FE-09 contract, `docs/shoe_component_interface.md`) to time-resolved ground forces and sagittal moments. It also returns deformation and contact states, and separate energy and momentum diagnostics. It is a standalone shoe component: there is no OpenSim or full-body coupling, no periodic solver, and no use of measured running GRFs.
 
@@ -220,9 +220,9 @@ The successive impulse differences (0.0324, 0.0151, 0.0066 N s) and peak-force d
 
 The penalty solution approaches exact contact: first like `1/k_n`, then like `k_n^{-1/2}` once the penetration reaches the fixed smoothing length `eps = 1e-5 m` (as documented for FE-05). A belt speed of 3 m/s leaves the frictionless ground force and moment histories bitwise unchanged, with zero belt-drive work.
 
-## Decisions requiring approval
+## Decisions (approved: 1–6, spec Section 31; open: 7)
 
-The decisions below are implemented as configurable options. Each recommendation comes with the evidence above, but none of them is approved. Changing a default does not change any approved physics.
+The decisions below are configurable options. The recommended defaults 1–6 were approved in the PR #38 review (spec Section 31). Item 7 is still open.
 
 1. **Displacement element order (Section 28 gate 4, delegated to FE-10).** *Recommended: P1.*
    - With P1, exact nodal contact enforces nonpenetration along every facet (Section 26).

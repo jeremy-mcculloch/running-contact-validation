@@ -333,7 +333,7 @@ Limitations:
 
 ## End-to-end shoe FE component model (FE-10)
 
-**Status: implementation for review (issue #19).** It assembles only approved components. The numerical choices delegated to FE-10 (element order, prescribed-acceleration treatment, step-average attribution, plate inertia, initial state) are proposals awaiting approval. Full description, verification tables and limitations: `docs/shoe_fe_model.md`.
+**Status: decisions approved (spec Section 31, PR #38 review).** It assembles only approved components. The numerical choices delegated to FE-10 (element order, prescribed-acceleration treatment, step-average attribution, plate inertia, initial state, Newton round-off floor) are recorded in Section 31. Whether the PETSc/SNES port must precede closing Phase 1A remains open. Full description, verification tables and limitations: `docs/shoe_fe_model.md`.
 
 - Modules:
   - `dynamics/fe_backend.py` (FEniCSx): `ShoeFEBackend` implements the FE-09 backend protocol. Its components are:

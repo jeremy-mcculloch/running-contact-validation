@@ -68,8 +68,7 @@ Prescribed attachment acceleration (OPEN, Section 30 gate 2)
   velocities and accelerations (requires accelerations). The attachment
   velocities are exact, but the Newmark identities are broken at those dofs.
 
-This choice is reported for the researcher's approval; it is not an
-approved decision.
+``"integrator"`` is the approved default (spec Section 31).
 
 Impulse-consistent step averages (Section 29)
 ---------------------------------------------
