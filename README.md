@@ -329,4 +329,32 @@ Limitations:
   - mass accounting (shoe mass counted once);
   - solver status. Unconverged steps stop and flag the run.
 - Tests: `tests/unit/test_shoe_interface.py`, with the test-only rigid mock in `tests/unit/shoe_mocks.py`. They cover the validation rules, rigid-body kinematics against finite differences, closed-form traction resultants and mass, and agreement of a mock rigid shoe with an independently integrated six-state COM model (overground and treadmill).
-- Limitations: no FE backend is connected yet (FE-10); no friction; fixed time grid; all test values are synthetic.
+- Limitations: no friction; fixed time grid; all test values are synthetic. The FE backend is FE-10 (below).
+
+## End-to-end shoe FE component model (FE-10)
+
+**Status: decisions approved (spec Section 31, PR #38 review).** It assembles only approved components. The numerical choices delegated to FE-10 (element order, prescribed-acceleration treatment, step-average attribution, plate inertia, initial state, Newton round-off floor) are recorded in Section 31. Whether the PETSc/SNES port must precede closing Phase 1A remains open. Full description, verification tables and limitations: `docs/shoe_fe_model.md`.
+
+- Modules:
+  - `dynamics/fe_backend.py` (FEniCSx): `ShoeFEBackend` implements the FE-09 backend protocol. Its components are:
+    - plane-strain variable-width hyperfoam with state-free viscosity on bonded regions (DOLFINx forms);
+    - the corotational whole-plate beam tied to the slot faces (exact C2 tie);
+    - exact nodal contact (penalty as baseline);
+    - generalized-alpha `rho_inf = 0.8` with a monolithic Newton/active-set iteration;
+    - rigid prescribed attachment nodes.
+  - `fe/plate_slot.py`: slot-face detection with matching beam nodes, and the rotation-invariant plate mass.
+  - `dynamics/synthetic_shoe.py`: illustrative shoe and analytic heel-strike motion.
+- Demonstration: `docker compose run --rm fe python3 scripts/fe10_shoe_study.py demo`.
+- Verification: `tests/benchmarks/test_shoe_fe_model.py` (FE container) and `tests/unit/test_synthetic_shoe.py`. They cover:
+  - quasi-static force, moment and COP against the independent FE-05 SNES-VI solution (agreement to about `1e-7`);
+  - closed-form rigid-body cases;
+  - static equilibrium with the shoe weight;
+  - mass counted once;
+  - linear momentum closing to round-off, and the `O(dt^2)` angular momentum residual;
+  - energy terms reported separately;
+  - time-step and mesh convergence;
+  - penalty-to-exact convergence;
+  - treadmill invariance;
+  - failure flagging;
+  - a stored demonstration reference.
+- Limitations: 2D plane strain with an effective width; frictionless level ground; P1 only; serial (no PETSc/SNES port yet); illustrative parameters only.

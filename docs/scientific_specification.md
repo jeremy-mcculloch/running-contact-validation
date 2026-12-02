@@ -960,3 +960,33 @@ Remaining gates (unchanged or newly explicit):
 2. **Interpolation policy and prescribed acceleration** in the integrator (see the kinematics-policy row).
 3. **Foot-to-shoe registration** and the anatomical foot frame (Section 25.6 item 8).
 4. **Coupling route** (Section 14.3, Section 25.6 item 5) and periodic treatment of the FE states (Section 25.6 item 6).
+
+## 31. Decision update — end-to-end shoe FE component model (v2.0, 2026-12-02)
+
+**Decision authority:** Approved by the researcher in the review of PR #38 (FE-10, issue #19), review 6156119522: "Can you approve the recommended changes to the scientific specification". This approves recommendations 1–6 of that pull request. The question in recommendation 7 (serial backend versus the distributed PETSc port) contained no recommendation. It remains an open gate below. This section fixes the numerical choices that Sections 28–30 delegated to FE-10. It does not change any physical model. All earlier approvals, including Sections 26–30, are unchanged.
+
+| Topic | Approved choice | Scope / caveat |
+| --- | --- | --- |
+| Displacement element order (Section 28 gate 4) | **P1** Lagrange triangles | Exact nodal contact is then nonpenetrating along every facet (Section 26), and the FE-09 nodal arrays are vertex arrays. The impulse converges at about first order under refinement. Mesh convergence must be shown per case. P2 would need mid-side reactions in the FE-09 contract. |
+| Prescribed attachment acceleration in generalized-alpha (Section 30 gate 2) | **`attachment_rates = "integrator"`**: only the attachment positions `z_A,{n+1}` are prescribed; attachment velocities and accelerations follow the Newmark relations | The linear momentum balance then closes to the Newton tolerance, and sampled accelerations are not required. Start-up errors decay by `rho_inf` per step. The `"prescribed"` option (sampled `v_A`, `a_A` imposed) is kept for comparison. |
+| Step-average reactions under generalized-alpha (Section 29 reporting) | **`force_averaging = "momentum"`**: per reaction channel, `fhat_{n+1} = (F_{n+1} - am fhat_n)/(1 - am)`, `fhat_0 = F_0`, `f_bar = (1 - gamma) fhat_n + gamma fhat_{n+1}` | This gives exactly `sum f_bar + m g = Delta p / dt` per step. The recursion leaves a short, sign-alternating tail after nodal release, so nodal `f_bar` may be slightly tensile. These values are flagged and never corrected. The alpha-level reactions are always available as diagnostics. |
+| Plate inertia (Section 29 gate 2) | Consistent mass of the **linearly interpolated plate mid-line**, `int mu N_a N_b dS` per translation component, plus `int j N_a N_b dS` | Invariant under finite rotation (`m_ab I_2` form). It carries exactly `int mu dS` and the plate COM, and is never width-weighted. The Hermite mass at the reference orientation is not used in the corotational dynamics. |
+| Initial state | Stress-free rigid placement at the first prescribed pose with the rigid velocity field; beam rotation `phi_0`; contact open; constrained consistent initial acceleration with the attachment acceleration prescribed (centripetal part only if no sampled acceleration) | No gravity pre-load. A penetrating initial placement is rejected. |
+| Newton force round-off floor (Section 29) | `atol_used = max(atol, 100 eps max|diag K| max(1 m, |x|_max))`, reported per step | Implements Section 29's requirement that `atol` stay above the force round-off floor of the stiffest dof (about 1e-5 N with the illustrative plate). |
+
+Evidence (PR #38; `src/running_contact_validation/dynamics/fe_backend.py`, `tests/benchmarks/test_shoe_fe_model.py`, `scripts/fe10_shoe_study.py`, `docs/shoe_fe_model.md`), on illustrative parameters:
+
+- Quasi-static force, moment and COP agree with the independent FE-05 SNES-VI static solution to about 1e-7.
+- Closed-form rigid-body cases (constant velocity, free fall, constant spin) are reproduced.
+- Static equilibrium with the plate and the shoe weight holds to < 1e-5.
+- The backend mass equals `int rho b dA + int mu dS` to 2e-16.
+- Linear momentum closes to about 3e-12. The angular momentum residual converges as `O(dt^2)`.
+- The time-step and mesh convergence of impulses is documented.
+- The penalty solution converges to exact contact, and the treadmill response is invariant.
+- The implicit midpoint rule fails on rolling contact: stuck contact nodes accumulate Newmark acceleration when `rho_inf = 1`. This supports `rho_inf = 0.8`.
+
+Remaining gates (unchanged or newly explicit):
+1. **Distributed production solver:** the FE-10 backend assembles the approved forms with DOLFINx but solves serially (SciPy direct solve). Whether the PETSc/SNES port (Section 28 gate 1, Section 29 gate 1) must precede closing Phase 1A is not decided.
+2. **Measured inputs:** a mesh generator for the measured sagittal geometry, and identified foam, plate and width data (Section 25.6 items 7–8).
+3. **Interpolation policies** other than `"sampled"` (Section 30 gate 2) and foot-to-shoe registration (Section 25.6 item 8).
+4. **Plane-strain error** of the effective-width model (Section 15.3), friction (Section 25.6 item 1), and periodic treatment of the FE states (Section 25.6 item 6).
