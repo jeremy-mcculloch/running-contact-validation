@@ -306,3 +306,27 @@ Limitations:
 - No adaptive time stepping.
 - The impact study is short (1.5 ms).
 - All parameters are synthetic.
+
+## Shoe-component interface: foot input and ground-wrench output contract (FE-09)
+
+**Status: decision approved (spec Section 30, PR #37 review).** The frame, moment-reference, moment-arm and kinematics-policy choices are recorded there. Full conventions: `docs/shoe_component_interface.md`.
+
+- Modules (pure NumPy, no FEniCSx):
+  - `dynamics/shoe_interface.py`: inputs and validation (`AttachmentMotion`, `ShoeDefinition`, `ReferenceMesh`, `PlateDefinition`, `ContactConfiguration`), rigid attachment kinematics and mass accounting.
+  - `dynamics/ground_wrench.py`: nodal and boundary-traction wrench resultants, moment transfer and centre of pressure.
+  - `dynamics/shoe_component.py`: the `ShoeComponentBackend` protocol, the step contract and `simulate`, which returns a `ShoeResponse`.
+- Inputs: the lab-frame pose `(r, phi)` of the shoe-frame point `X_O`, with velocities (and optionally accelerations) at every grid time (`"sampled"` policy: no interpolation).
+  - Every channel declares its unit, and anything other than SI is rejected.
+  - Rates must integrate to the pose (`check_kinematic_consistency`).
+  - The shoe definition maps every mesh region to independent foam parameters. Plate and contact configuration are explicit.
+  - Measured GRF, moment, COP and force-derived event channels are refused (`ProhibitedInputError`, spec Section 1).
+- Outputs (lab frame, SI):
+  - impulse-consistent step-average ground force and moment (ground-on-shoe) about the lab origin, the attachment origin and an optional declared point `P(t)` (e.g. the whole-system COM);
+  - centre of pressure, contact status, displacement and velocity fields;
+  - kinetic and stored energy, viscous and contact dissipation, attachment, ground, belt-drive and gravity work, and algorithmic dissipation;
+  - foot-on-shoe reaction and its action–reaction negative;
+  - linear and angular momentum residuals, attachment-constraint and interface-power checks;
+  - mass accounting (shoe mass counted once);
+  - solver status. Unconverged steps stop and flag the run.
+- Tests: `tests/unit/test_shoe_interface.py`, with the test-only rigid mock in `tests/unit/shoe_mocks.py`. They cover the validation rules, rigid-body kinematics against finite differences, closed-form traction resultants and mass, and agreement of a mock rigid shoe with an independently integrated six-state COM model (overground and treadmill).
+- Limitations: no FE backend is connected yet (FE-10); no friction; fixed time grid; all test values are synthetic.
