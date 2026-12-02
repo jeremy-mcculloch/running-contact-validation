@@ -358,3 +358,24 @@ Limitations:
   - failure flagging;
   - a stored demonstration reference.
 - Limitations: 2D plane strain with an effective width; frictionless level ground; P1 only; serial (no PETSc/SNES port yet); illustrative parameters only.
+
+## Tangential friction: candidate laws and model selection (FE-11)
+
+**Status: PROPOSAL — not approved (issue #39).** The production model remains frictionless (spec Section 26). The comparison report, recommendation and independent parameter-identification plan are in `docs/friction_model_selection.md`. No friction law, coefficient or regularization is selected until the researcher approves it.
+
+- Module: `contact/friction_candidates.py` (pure NumPy, benchmark only; not wired into FE-10). It contains three candidates, each with the exact Signorini normal condition and generalized-alpha `rho_inf = 0.8` on lumped-node linear systems, solved by Alart–Curnier semismooth Newton:
+  - exact Coulomb stick/slip/open on the belt-relative slip increment;
+  - a regularized rate-dependent law (`w/sqrt(1+w^2)` or `tanh`);
+  - an elastoplastic tangential penalty.
+- Study: `uv run python scripts/fe11_friction_study.py`.
+- Verification: `tests/unit/test_friction_candidates.py`, against the independent references in `tests/unit/friction_references.py`. It covers:
+  - sliding and stopping;
+  - stick and creep;
+  - an event-driven stick–slip–reversal oscillator;
+  - partial slip of a pulled chain;
+  - normal unloading and lift-off;
+  - treadmill Galilean consistency;
+  - dissipation and action–reaction;
+  - the frictionless limit against the FE-08 exact-contact integrator;
+  - dt and mesh refinement on a synthetic heel-to-toe sole.
+- All coefficients are synthetic and carry `FrictionLaw.provenance`.
