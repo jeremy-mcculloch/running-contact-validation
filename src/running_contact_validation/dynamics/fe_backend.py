@@ -22,9 +22,11 @@ Components (approved decisions in ``docs/scientific_specification.md``)
 * Ground: exact nodal unilateral (Signorini) contact on the candidate contact
   nodes against the level rigid ground (FE-05, Section 26; production), or
   the regularized penalty law (Section 25.3; verification baseline and
-  fallback) through the same UFL forms as FE-05. Frictionless (Section 25.6
-  item 1). The ground may translate tangentially (treadmill belt, FE-06,
-  Section 27); its normal response is unchanged by the belt motion.
+  fallback) through the same UFL forms as FE-05. The ground may translate
+  tangentially (treadmill belt, FE-06, Section 27); its normal response is
+  unchanged by the belt motion.
+* Friction (Section 32): frictionless by default, or exact Coulomb
+  stick/slip/open at the exact-contact nodes (see *Coulomb friction*).
 * Time integration: generalized-alpha, ``rho_inf = 0.8`` (FE-08,
   Section 29), monolithic Newton on all displacement unknowns with the
   consistent tangent; exact contact and the tie are imposed on ``u_{n+1}``
@@ -90,6 +92,46 @@ corrected. ``force_averaging="alpha_level"`` reports ``f_bar = F_{n+1}``
 instead; its per-step momentum residual is ``dt (gamma - 1 + am) Delta(M a)``
 and telescopes. The raw alpha-level contact reaction is always returned as
 ``raw_contact_reaction``.
+
+Coulomb friction (Section 32)
+-----------------------------
+With ``ContactConfiguration(friction=FrictionLaw.coulomb(mu))`` each contact
+node ``k`` satisfies, on the belt-relative slip increment
+``Delta s_k = u_x,k,n+1 - u_x,k,n - (v_g . t) dt`` and the alpha-level
+reactions ``lambda_n,k`` (normal) and ``lambda_t,k`` (tangential)::
+
+    open   (normal inactive):  lambda_t = 0
+    stick:  Delta s_k = 0,                |lambda_t| <= mu lambda_n
+    slip:   lambda_t = -mu sigma lambda_n, sigma Delta s_k >= 0
+
+The set is chosen inside the Newton iteration by the Alart-Curnier rule
+``tau = lambda_t - r Delta s``: stick if ``|tau| <= mu max(0, lambda_n - r g)``,
+otherwise slip in the direction ``sigma = -sign(tau)``. This is the primal-dual
+(semismooth) form of the pure-Python reference
+:mod:`running_contact_validation.contact.friction_candidates`:
+
+* A stick node fixes its ``x`` dof at ``u_x,n + (v_g . t) dt``, so the node
+  moves with the belt. Its reaction is the residual of that row.
+* A slip node keeps its ``x`` dof free. The row equation
+  ``R_x - lambda_t = 0`` with ``lambda_t = -mu sigma lambda_n`` and
+  ``lambda_n = R_y`` becomes ``R_x + mu sigma R_y = 0``. The Newton system
+  uses the matching row combination of the tangent, which is nonsymmetric.
+
+Two safeguards act on the iteration only:
+
+* a node whose slip direction reverses between iterations is tried as
+  stick next, because the full Newton step crossed ``Delta s = 0``;
+* if the stick/slip/open set repeats, which is an exact cycle of the
+  semismooth iteration, ``r`` is divided by 10.
+
+Convergence always requires the set to agree with the exact classification
+at the converged state. The converged solution does not
+depend on ``r``. The frictional dissipation
+``D_f = sum_slip mu lambda_n |Delta s| >= 0`` is returned as the step's
+``contact_dissipation``, separately from viscous dissipation, impact loss and
+algorithmic dissipation. ``mu = 0`` and ``FrictionLaw.frictionless()`` run
+exactly the frictionless code path. Coulomb friction requires the exact
+normal contact.
 
 Beam inertia
 ------------
@@ -424,6 +466,13 @@ class ShoeFEBackend:
         self.dofs_cy = 2 * ic + 1
         self.exact = cfg.method == "exact"
         ground = cfg.ground
+        fl = cfg.friction
+        self.mu = (
+            float(fl.mu)
+            if fl is not None and fl.kind == "coulomb" and fl.mu > 0.0
+            else 0.0
+        )
+        self.v_gt = float(ground.tangential_velocity)
         if self.exact:
             self.bound_dofs = self.dofs_cy.copy()
             self.bound_lower = ground.point[1] - X[rm.contact_nodes, 1]
@@ -450,6 +499,9 @@ class ShoeFEBackend:
             "beam_mass": "linear-interpolation consistent mass + rotary inertia",
             "contact_method": cfg.method,
             "contact_candidates": int(rm.contact_nodes.size),
+            "friction": "frictionless"
+            if self.mu == 0.0
+            else f"Coulomb mu={self.mu:g} (exact stick/slip/open; provenance: {fl.provenance})",
             "attachment_nodes": int(rm.attachment_nodes.size),
             "mass_operator_total": self.mass_total,
         }
@@ -534,6 +586,7 @@ class ShoeFEBackend:
         changes: int,
         msg: str,
         converged: bool = True,
+        contact_dissipation: float = 0.0,
     ) -> ShoeStepResult:
         rm = self.definition.mesh
         b = self.block
@@ -570,7 +623,7 @@ class ShoeFEBackend:
             stored_energy=V,
             contact_stored_energy=Vc,
             viscous_dissipation=visc,
-            contact_dissipation=0.0,
+            contact_dissipation=contact_dissipation,
             linear_momentum=p,
             angular_momentum=L,
             center_of_mass=xG,
@@ -686,6 +739,9 @@ class ShoeFEBackend:
         self.fhat_g = fp.copy()
         self.lam_c = np.zeros(self.bound_dofs.size)
         self.active = np.zeros(self.bound_dofs.size, dtype=bool)
+        self.lam_tc = np.zeros(self.bound_dofs.size)  # tangential (friction) reactions
+        self.stick = np.zeros(self.bound_dofs.size, dtype=bool)
+        self.slip_sign = np.zeros(self.bound_dofs.size)  # +-1 on slipping nodes
         self.lam_t = np.zeros(0 if self.tie is None else self.tie.n_constraints)
         zeros = np.zeros(N)
         return self._result(z, v, zeros, zeros, 0.0, zeros, 0, 0, "initial state")
@@ -760,6 +816,26 @@ class ShoeFEBackend:
         lam_c = self.lam_c.copy()
         act = self.active.copy()
         lam_t = self.lam_t.copy()
+        mu = self.mu if bd.size else 0.0
+        cx = self.dofs_cx
+        x_stick = z0[cx] + self.v_gt * dt  # stick target: Delta s = 0
+        lam_tc = self.lam_tc.copy()
+        stick = self.stick.copy()
+        slip = np.zeros(bd.size, dtype=bool)
+        sig = self.slip_sign.copy()
+        r_t = None
+        seen: set[bytes] = set()
+
+        def classify(z1_, lam_c_, lam_tc_, act_, cpen_, r_t_):
+            ds = z1_[cx] - x_stick
+            xi = lam_c_ - cpen_ * (z1_[bd] - lo)
+            tau = lam_tc_ - r_t_ * ds
+            st = act_ & (np.abs(tau) <= mu * np.maximum(xi, 0.0))
+            sl = act_ & ~st
+            # slip direction sigma = -sign(tau): lambda_t = -mu sigma lambda_n
+            sg = np.where(sl, np.where(tau >= 0.0, -1.0, 1.0), 0.0)
+            return st, sl, sg
+
         n_change = 0
         converged = False
         it = 0
@@ -794,13 +870,40 @@ class ShoeFEBackend:
                     fixed = np.union1d(P, bd[act])
                 else:
                     fixed = P
+                Jm, Rm = J, R
+                if mu:
+                    if r_t is None:
+                        r_t = cpen
+                    st_n, sl_n, sg_n = classify(z1, lam_c, lam_tc, act, cpen, r_t)
+                    if it > 1:
+                        n_change += int(np.count_nonzero(st_n != stick))
+                        n_change += int(np.count_nonzero(sg_n != sig))
+                        # A reversed slip direction means the full Newton step
+                        # crossed Delta s = 0: try stick for those nodes. The
+                        # convergence test re-checks the exact classification.
+                        flip = sl_n & (sg_n * sig < 0.0)
+                        st_n, sl_n = st_n | flip, sl_n & ~flip
+                        sg_n = np.where(flip, 0.0, sg_n)
+                    stick, slip, sig = st_n, sl_n, sg_n
+                    key = np.concatenate([act, stick, sig]).tobytes()
+                    if key in seen:
+                        r_t *= 0.1  # exact semismooth cycle: reduce the augmentation
+                    seen.add(key)
+                    fixed = np.union1d(fixed, cx[stick])
+                    # slip rows: R_x + mu sigma R_y = 0 (lambda_t = -mu sigma lambda_n)
+                    T = sp.identity(N, format="csr") + sp.csr_matrix(
+                        (mu * sig[slip], (cx[slip], bd[slip])), shape=(N, N)
+                    )
+                    Jm, Rm = sp.csr_matrix(T @ J), T @ R
                 free = np.setdiff1d(np.arange(N), fixed)
                 dz = np.zeros(N)
                 dz[P] = zP - z1[P]
                 if bd.size:
                     dz[bd[act]] = lo[act] - z1[bd[act]]
-                rhs_f = -R[free] - J[free][:, fixed] @ dz[fixed]
-                Jff = J[free][:, free]
+                if mu:
+                    dz[cx[stick]] = x_stick[stick] - z1[cx[stick]]
+                rhs_f = -Rm[free] - Jm[free][:, fixed] @ dz[fixed]
+                Jff = Jm[free][:, free]
                 if G is None:
                     dz[free] = spla.spsolve(sp.csc_matrix(Jff), rhs_f)
                     lam_t_new = lam_t
@@ -817,7 +920,7 @@ class ShoeFEBackend:
                 z_new = z1 + dz
                 # residual norms (before the update) on free rows; constraint
                 r_free = (
-                    float(np.max(np.abs((R * row_scale)[free]))) if free.size else 0.0
+                    float(np.max(np.abs((Rm * row_scale)[free]))) if free.size else 0.0
                 )
                 g_norm = 0.0 if G is None else float(np.max(np.abs(g)))
                 feas = True
@@ -831,12 +934,23 @@ class ShoeFEBackend:
                         and np.all(z_new[bd[~act]] >= lo[~act] - s.utol)
                     )
                     lam_c = lam_new
+                    if mu:
+                        lam_tc = np.where(
+                            stick,
+                            R[cx] + J[cx] @ dz,
+                            np.where(slip, -mu * sig * lam_new, 0.0),
+                        )
                 z1, lam_t = z_new, lam_t_new
                 zmax = max(1.0, float(np.max(np.abs(z1 * np.where(is_rot, Lr, 1.0)))))
                 du_n = float(np.max(np.abs(dz * inc_scale)))
                 same_set = True
                 if bd.size:
                     same_set = not np.any(((lam_c - cpen * (z1[bd] - lo)) > 0.0) != act)
+                    if mu and same_set:
+                        st2, _, sg2 = classify(z1, lam_c, lam_tc, act, cpen, r_t)
+                        same_set = bool(
+                            np.array_equal(st2, stick) and np.array_equal(sg2, sig)
+                        )
                 if (
                     it > 1
                     and same_set
@@ -873,10 +987,21 @@ class ShoeFEBackend:
         F_A = np.zeros(N)
         F_A[P] = R[P]
         F_g = self._penalty_force(zf)
+        D_f = 0.0
         if bd.size:
             lam_final = np.where(act, R[bd], 0.0)
             F_g[bd] = lam_final
             self.lam_c = lam_final
+            if mu:
+                lam_tc = np.where(
+                    stick, R[cx], np.where(slip, -mu * sig * lam_final, 0.0)
+                )
+                F_g[cx] = lam_tc
+                ds = z1[cx] - x_stick
+                D_f = float(
+                    np.sum(mu * np.maximum(lam_final[slip], 0.0) * np.abs(ds[slip]))
+                )
+                self.lam_tc, self.stick, self.slip_sign = lam_tc, stick, sig
         else:
             self.lam_c = lam_c
         raw = F_g.copy()
@@ -892,11 +1017,32 @@ class ShoeFEBackend:
         self.z, self.v, self.a, self.t = z1, v1, a1, t1
         self.active, self.lam_t = act, lam_t
         msg = f"converged in {it} iterations; atol used {atol_used:.3e} N"
+        if mu:
+            msg += (
+                f"; stick {int(np.count_nonzero(self.stick))}, "
+                f"slip {int(np.count_nonzero(slip))}"
+            )
         return self._result(
-            z1, v1, fbar_g, fbar_A, max(visc, 0.0), raw, it, n_change, msg
+            z1,
+            v1,
+            fbar_g,
+            fbar_A,
+            max(visc, 0.0),
+            raw,
+            it,
+            n_change,
+            msg,
+            contact_dissipation=D_f,
         )
 
     # -------------------------------------------------------- extra outputs
+
+    def contact_status(self) -> npt.NDArray[np.int64]:
+        """Per contact node: 0 open, 1 stick (or closed frictionless), 2 slip (Section 32)."""
+        st = np.where(self.active, 1, 0).astype(np.int64)
+        if self.mu:
+            st[self.active & ~self.stick] = 2
+        return st
 
     def beam_state(self) -> FloatArray | None:
         """Current beam dofs ``q`` (node-major ``(u_x, u_y, theta)``) or ``None``."""

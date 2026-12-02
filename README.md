@@ -357,4 +357,25 @@ Limitations:
   - treadmill invariance;
   - failure flagging;
   - a stored demonstration reference.
-- Limitations: 2D plane strain with an effective width; frictionless level ground; P1 only; serial (no PETSc/SNES port yet); illustrative parameters only.
+- Limitations: 2D plane strain with an effective width; level ground (frictionless by default, Coulomb optional, Section 32); P1 only; serial (no PETSc/SNES port yet); illustrative parameters only.
+
+## Tangential friction: candidate laws and model selection (FE-11)
+
+**Status: approved (spec Section 32, PR #43 review; issue #39).** Exact Coulomb friction is available in the shoe component: `ContactConfiguration(..., friction=FrictionLaw.coulomb(mu))`, which requires exact normal contact. Frictionless remains the default. No coefficient value is approved; `mu` must come from independent tribology tests (`docs/friction_model_selection.md` Section 6) and carry its provenance. The comparison report and identification plan are in `docs/friction_model_selection.md`. FE verification is in `tests/benchmarks/test_shoe_friction.py` (FE container).
+
+- Pure-Python reference: `contact/friction_candidates.py` (NumPy; the FE-10 backend implements its Coulomb law). It contains three candidates, each with the exact Signorini normal condition and generalized-alpha `rho_inf = 0.8` on lumped-node linear systems, solved by Alart–Curnier semismooth Newton:
+  - exact Coulomb stick/slip/open on the belt-relative slip increment;
+  - a regularized rate-dependent law (`w/sqrt(1+w^2)` or `tanh`);
+  - an elastoplastic tangential penalty.
+- Study: `uv run python scripts/fe11_friction_study.py`.
+- Verification: `tests/unit/test_friction_candidates.py`, against the independent references in `tests/unit/friction_references.py`. It covers:
+  - sliding and stopping;
+  - stick and creep;
+  - an event-driven stick–slip–reversal oscillator;
+  - partial slip of a pulled chain;
+  - normal unloading and lift-off;
+  - treadmill Galilean consistency;
+  - dissipation and action–reaction;
+  - the frictionless limit against the FE-08 exact-contact integrator;
+  - dt and mesh refinement on a synthetic heel-to-toe sole.
+- All coefficients are synthetic and carry `FrictionLaw.provenance`.

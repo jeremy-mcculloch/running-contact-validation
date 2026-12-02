@@ -1,6 +1,6 @@
 # Scientific Specification: Running Contact Validation
 
-**Status:** Draft 1.9 — FEniCSx/DOLFINx, Green–Lagrange-rate state-free viscosity, exact unilateral normal contact (Section 26; the regularized penalty of Section 25.3 is retained as verification baseline), moving-belt laboratory/belt frame kinematics (Section 27), a corotational Euler–Bernoulli whole-plate beam with an exact rigid-section slot bond (Section 28), generalized-alpha time integration (Section 29), and the shoe-component foot-interface/ground-wrench contract (Section 30) approved for the initial implementation. Detailed friction, treadmill periodicity, and full-system periodic solving remain provisional.
+**Status:** Draft 1.9 — FEniCSx/DOLFINx, Green–Lagrange-rate state-free viscosity, exact unilateral normal contact (Section 26; the regularized penalty of Section 25.3 is retained as verification baseline), moving-belt laboratory/belt frame kinematics (Section 27), a corotational Euler–Bernoulli whole-plate beam with an exact rigid-section slot bond (Section 28), generalized-alpha time integration (Section 29), the shoe-component foot-interface/ground-wrench contract (Section 30), the FE-10 numerical choices (Section 31), and exact Coulomb shoe–ground friction (Section 32) approved for the initial implementation. Friction coefficients (to be measured), treadmill periodicity, and full-system periodic solving remain open.
 **Purpose:** Predict ground reaction forces (GRFs) from measured internal human kinematics and an independently parameterized shoe–ground model, then validate against withheld force-plate measurements.
 
 ## 1. Scientific objective and independence
@@ -990,3 +990,43 @@ Remaining gates (unchanged or newly explicit):
 2. **Measured inputs:** a mesh generator for the measured sagittal geometry, and identified foam, plate and width data (Section 25.6 items 7–8).
 3. **Interpolation policies** other than `"sampled"` (Section 30 gate 2) and foot-to-shoe registration (Section 25.6 item 8).
 4. **Plane-strain error** of the effective-width model (Section 15.3), friction (Section 25.6 item 1), and periodic treatment of the FE states (Section 25.6 item 6).
+
+## 32. Decision update — tangential shoe–ground friction (v2.1, 2026-12-02)
+
+**Decision authority:** Approved by the researcher in the review of PR #43 (issue #39; review 6159361036: "Please approve coulomb friction in the scientific specification and implement it"), and confirmed directly to the coding agent: "I approve all of the changes to the scientific specification". This approves recommendations 1–6 of `docs/friction_model_selection.md` Section 7. This section resolves Section 25.6 item 1, Section 26 gate 3 and Section 27 gate 1 for the initial model. It selects **no coefficient value**. All earlier approvals, including Sections 26–31, are unchanged.
+
+| Topic | Approved choice | Scope / caveat |
+| --- | --- | --- |
+| Friction law (production) | **Rate-independent Coulomb friction, imposed exactly** at the exact-contact nodes: open `lambda_t = 0`; stick `Delta s_k = 0` with `abs(lambda_t,k) <= mu lambda_n,k`; slip `lambda_t,k = -mu sigma_k lambda_n,k` with `sigma_k Delta s_k >= 0`. Solved with the Signorini condition (Section 26) inside the generalized-alpha Newton step (Section 29) by the Alart–Curnier stick/slip/open semismooth rule. | Requires the exact normal contact (level ground). Unconverged steps are flagged and stop the run; nothing is clipped or regularized. |
+| Coefficient | **One effective `mu` per outsole–surface condition**, with `mu_s = mu_k`. No pressure, rate or temperature dependence initially. Overground and treadmill surfaces have separate coefficients. | `mu` must come from the independent tests of `docs/friction_model_selection.md` Section 6, or from a documented source for the same compound and surface. It is never fitted to running GRFs, moments, COP or force-derived events (Section 1). Every value used before such data exist is synthetic and labelled (`FrictionLaw.provenance`). `mu(p)`, `mu(v)` or `mu_s > mu_k` require new approval, based on the decision rule of that section. |
+| Kinematics and conventions | Slip is the increment of the belt-material coordinate, `Delta s_k = (u_k,n+1 - u_k,n)·t - (v_g·t) dt` (Section 27). A sticking node moves with the belt. The cone is imposed on the consistent nodal ground-on-shoe reactions (`f_k = lambda_n n + lambda_t t`, `lambda_n >= 0`). The shoe-on-ground force is `-f_k`. | For constant `mu` the nodal cone is the nodal-quadrature form of the pointwise cone and does not depend on the area measure. `b_c(X)` would matter only for a pressure-dependent `mu`. |
+| Energy | Frictional dissipation `D_f = sum_slip mu lambda_n abs(Delta s) >= 0` per step (alpha-level reactions), reported as the step's `contact_dissipation`. It is reported separately from viscous dissipation, penalty energy, unattributed impact loss, belt-drive work and the algorithmic dissipation. Energy audits use the momentum-consistent work `sum f_bar · Delta x` (Sections 30–31). | `D_alg` computed with the alpha-level impact work does not converge with exact contact, with or without friction. |
+| Frictionless option | `friction=None` or `FrictionLaw.frictionless()` (or `mu = 0`) runs exactly the frictionless code path. | It is kept for regression and controlled comparisons. |
+| Other candidates | The regularized rate-dependent law is kept **only as a verification baseline** (`contact/friction_candidates.py`), with a stated `eps_v` and an `eps_v`-convergence study. The tangential penalty is **not adopted**. The shoe component refuses both. | Revisit the penalty only if an independently measured tangential tread compliance is added. |
+| Reporting tolerance | The tangential impulse is reported with its dt and mesh scatter, expected to be about 1 % of the gross tangential impulse, for each representative case. | Near-threshold stick events lock in slightly different tangential pre-strain at different dt (history dependence of Coulomb friction). |
+
+Evidence:
+
+- **Pure-Python benchmarks** (PR #43; `contact/friction_candidates.py`, `tests/unit/test_friction_candidates.py`):
+  - exact stick to 1e-15;
+  - stick–slip–reversal converging at first order to an independent event-driven solution;
+  - dissipation equal to `mu N` × slip to 1e-6;
+  - exact discrete partial slip;
+  - normal unloading and lift-off;
+  - belt Galilean consistency;
+  - the frictionless limit equal to the FE-08 integrator to 1e-12 m.
+- **FE backend** (`dynamics/fe_backend.py`, `tests/benchmarks/test_shoe_friction.py`):
+  - the frictionless options reproduce FE-10 bitwise;
+  - gross sliding gives `f_x = -mu f_y` at every slipping node (1e-12) and `F_x = -mu F_y` in total (1e-6);
+  - a sub-threshold shear keeps every node stuck to 1e-15 m;
+  - on the heel strike (`mu = 0.6`, synthetic), every alpha-level nodal reaction is within the cone, friction opposes slip, `D_f` is nondecreasing, the linear and angular momentum tolerances of FE-10 hold, and `abs(D_alg) < 1e-3 (W_visc + D_f)`;
+  - a 2 m/s belt reproduces the stationary forces to 1e-7;
+  - the tangential, normal and angular impulses converge under dt refinement (tangential to about 1e-4 of the gross impulse) and under mesh refinement (ratio about 0.4);
+  - Newton takes at most 6 iterations per step.
+
+Remaining gates (unchanged or newly explicit):
+1. **Coefficients:** carry out the identification plan; until then all friction runs are synthetic.
+2. **Geometry and dimension:** inclined or curved ground (Section 26 gate 4); mediolateral and spin friction in a later 3D model.
+3. **Distributed solver:** the friction rows must be ported with the PETSc/SNES port (Section 31 gate 1).
+4. **Periodic shooting:** the non-smooth stick/slip transitions add to Section 26 gate 2.
+
