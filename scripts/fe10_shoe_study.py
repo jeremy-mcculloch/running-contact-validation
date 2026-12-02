@@ -290,6 +290,7 @@ def dt_study():
 def mesh_study():
     print("### Mesh convergence (dt = 1e-4 s, full stance)\n")
     rows = []
+    sh = sp.SHOE
     for n in (1, 2, 4, 8):
         d, m = sp.demo_case(n, 1e-4)
         r, el = timed(d, m)
@@ -298,7 +299,10 @@ def mesh_study():
         rows.append(
             [
                 str(n),
-                f"{10 / n:g} x {6 / n:g}/{6 / n:.2g}",
+                (
+                    f"{1e3 * sh.L / (sh.nx * n):.3g} x {1e3 * sh.y0 / (sh.ny_below * n):.3g}/"
+                    f"{1e3 * (sh.H - sh.y0 - sh.h) / (sh.ny_above * n):.3g}"
+                ),
                 str(desc["foam_dofs"] + 3 * desc["beam_nodes"]),
                 f"{s['impulse_y']:.7f}",
                 f"{s['angular_impulse_O']:.7f}",

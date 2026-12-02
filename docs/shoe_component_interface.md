@@ -175,7 +175,7 @@ Grid quantities have one value per grid time. Step quantities have one value per
 
 ## Limitations
 
-- These are the contract, validation, resultants and diagnostics only. No FE backend is connected yet: the production DOLFINx backend is FE-10, and the tests use a test-only rigid mock.
+- These are the contract, validation, resultants and diagnostics only. The tests here use a test-only rigid mock. The DOLFINx FE backend is `dynamics/fe_backend.py` (FE-10, `docs/shoe_fe_model.md`).
 - The step contract assumes a fixed grid with no adaptive stepping, which is consistent with Section 29.
 - 2D sagittal only. There is no friction, as required by Section 25.6 item 1. Exact contact still needs level ground.
 - The angular momentum and interface diagnostics assume a planar mass operator of the form `m_ab I_2` (consistent or lumped Lagrange mass). The backend reports `p`, `L_O` and `x_G` itself.
