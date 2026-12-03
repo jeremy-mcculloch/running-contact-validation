@@ -394,3 +394,9 @@ Limitations:
 ## Subject scaling of the full-body template (BIO-02)
 
 **Status: implementation for review (issue #29).** `biomechanics/scaling.py` scales the approved Rajagopal 2016 template (spec Section 33.1) to a subject, without OpenSim. It uses the measured body mass with the S3(i) mass distribution. It reproduces OpenSim 4.6's scaling of COMs, joint frames, translation functions and markers, verified against committed offline OpenSim output. Inertias use the approved affine-stretch rule (spec Section 36), which is identical to OpenSim's for equal factors. The result is a typed set of segment masses, COMs and inertias, a scaled `.osim`, S5 checks and a provenance report. The geometric scale factors come from the approved S2(i) marker-pair method (spec Section 36, `biomechanics/marker_scaling.py`), which reproduces OpenSim's ScaleTool. Details: `docs/bio02_scaling.md`.
+
+## Marker-based inverse kinematics (BIO-03)
+
+**Status: implementation for review (issue #30).** `biomechanics/inverse_kinematics.py` maps experimental marker labels to model markers and solves per-frame weighted marker least squares on the template or on a BIO-02 scaled model. This is OpenSim's IK marker objective, reimplemented without OpenSim and verified against committed OpenSim 4.6 output.
+
+It returns the generalized coordinates, residuals per marker and per frame, the solver status and coordinate-range diagnostics. Its inputs are marker positions only. The coordinate locking and bounds are approved (spec §37); the marker table follows the approved P1 rule but is a per-dataset input. `backend="opensim"` runs OpenSim 4.6 (a dependency since §37) for comparison; the runtime comparison is in `docs/bio03_inverse_kinematics.md` §8.
