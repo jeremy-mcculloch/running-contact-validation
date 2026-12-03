@@ -56,6 +56,14 @@ dissipation ``D_c``; the remainder ``-(W_ground,rel + Delta E_c + D_c)`` is
 the unattributed contact energy loss (for exact contact the impact
 constraint work, Section 29).
 
+Backends may also return read-only energy-audit diagnostics
+(``ShoeStepResult.diagnostics``, spec Section 35); they are recorded per grid
+time in ``ShoeResponse.extra["diagnostics"]`` and assembled into the energy
+ledger by :func:`running_contact_validation.dynamics.energy_audit.energy_ledger`.
+``L_c`` of exact contact is a numerical loss of nodal Signorini constraints
+with a consistent mass (O(h); Section 35), not a physical contact
+dissipation.
+
 Unconverged steps are flagged and stop the run (Section 29); nothing is
 clipped or regularized. Tensile ground forces and penetration are flagged,
 not corrected.
@@ -156,6 +164,13 @@ class ShoeStepResult:
     raw_contact_reaction:
         Optional instantaneous end-of-step nodal reaction (n_c, 2) [N]
         (diagnostic only; its peak scales like 1/dt for exact contact).
+    diagnostics:
+        Optional read-only energy-audit diagnostics of the backend (spec
+        Section 35, ``docs/fe13_energy_audit.md``): per-step increments [J]
+        or counts, and end-of-step states, keyed by name. ``initialize``
+        returns the initial values (zero increments). The driver records
+        them in ``ShoeResponse.extra["diagnostics"]``, one value per grid
+        time; they never enter the solution or the reported forces.
     """
 
     converged: bool
@@ -176,6 +191,7 @@ class ShoeStepResult:
     active_set_changes: int = 0
     message: str = ""
     raw_contact_reaction: FloatArray | None = None
+    diagnostics: Mapping[str, float] = field(default_factory=dict)
 
 
 class ShoeComponentBackend(Protocol):
@@ -502,6 +518,7 @@ def simulate(
         )
     }
     cum = {"Wv": 0.0, "Wc": 0.0, "Wa": 0.0, "Wg": 0.0, "Wd": 0.0, "Wgr": 0.0}
+    diag: dict[str, list[float]] = {}
 
     def store_grid(t, r):
         grid["time"].append(t)
@@ -516,6 +533,12 @@ def simulate(
         grid["xG"].append(np.array(r.center_of_mass, dtype=np.float64))
         for k, value in cum.items():
             grid[k].append(value)
+        n_prev = len(grid["time"]) - 1
+        for k, value in dict(r.diagnostics).items():
+            diag.setdefault(k, [math.nan] * n_prev).append(float(value))
+        for k, values in diag.items():
+            if len(values) == n_prev:  # key missing in this result
+                values.append(math.nan)
 
     store_grid(float(motion.time[0]), res)
     prev = res
@@ -694,4 +717,7 @@ def simulate(
         newton_iterations=np.array(steps["it"], dtype=np.int64),
         active_set_changes=np.array(steps["ch"], dtype=np.int64),
         moment_reference_point=None if P_ref is None else A("Pmid", (2,)),
+        extra={"diagnostics": {k: np.array(v) for k, v in diag.items()}}
+        if diag
+        else {},
     )

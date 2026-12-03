@@ -1,13 +1,14 @@
 # FE-13: Exact-contact impact loss and the shoe energy audit
 
-**Status: study report, interpretation pending researcher approval (issue #41).** Nothing here changes the approved model. The production backend (`dynamics/fe_backend.py`), the approved assumptions of Sections 26, 29 and 31 (exact nodal Signorini contact, consistent mass, generalized-alpha `rho_inf = 0.8`, nonzero foam viscosity for production) and the FE-10 reported quantities are unchanged. `docs/shoe_fe_model.md` and `docs/scientific_specification.md` are deliberately **not** edited: the issue requires approval of the interpretation first. The proposals are in the last section.
+**Status: approved (spec Section 35; PR #47 review 6177153404).** The researcher adopted P1 and P2 and settled P3 by accepting the O(h) loss under mesh refinement (Section 4). No physical model changed. The production backend now reports the audit diagnostics (`FEBackendSettings.energy_diagnostics`, default on), the driver records them in `ShoeResponse.extra["diagnostics"]`, and `energy_ledger` assembles them. `docs/shoe_fe_model.md` carries the approved interpretation.
 
 | Module | Content | FEniCSx |
 |---|---|---|
 | `dynamics/energy_audit.py` | `EnergyLedger`/`energy_ledger` (signed, cumulative ledger and identity), `impact_compliance` (Delassus operator), `inelastic_impact_loss` (e = 0 impact LCP), `event_driven_signorini` (exact semi-discrete reference, linear systems) | no |
 | `tests/unit/energy_audit_systems.py` | 1D bar drop with consistent or lumped mass, Kelvin–Voigt viscosity | no |
 | `tests/unit/test_energy_audit.py` | Formula, reference and ledger tests; bar benchmark | no |
-| `tests/benchmarks/energy_audit_problems.py` | `AuditedShoeFEBackend`: read-only per-step audit of the unchanged FE-10 backend | yes |
+| `dynamics/fe_backend.py`, `dynamics/shoe_component.py` | Read-only energy diagnostics of the production backend (`ShoeStepResult.diagnostics`), recorded per grid time by the driver | yes / no |
+| `tests/benchmarks/energy_audit_problems.py` | Run and ledger helpers for the study and tests | yes |
 | `tests/benchmarks/test_shoe_energy_audit.py` | Regression tests: energy terms stay separately reported | yes |
 | `scripts/fe13_energy_audit.py` | The study (all tables below) | `bar`: no; others: yes |
 
@@ -46,7 +47,7 @@ These are identically related by
 
     W_attach + W_grav + W_drive = Delta K + Delta V + Delta E_c + W_visc + D_c + L_c + D_alg.
 
-The audit adds these read-only diagnostics (`AuditedShoeFEBackend`). None of them enters the identity.
+The backend adds these read-only diagnostics (`ShoeStepResult.diagnostics`, Section 35). None of them enters the identity.
 
 - the foam/plate split of `Delta V`;
 - `W_visc,secant = sum dt D(z_mid, (z_{n+1} - z_n)/dt)`;
@@ -98,8 +99,8 @@ Note that point 2 is a statement about bookkeeping. Section 2.4 shows that, with
 | ground_work_release | 7.850494e-08 | 4.297983e-08 |
 | ground_work_persistent | 0.000000e+00 | 0.000000e+00 |
 | ground_work_open | -1.596530e-07 | -1.429967e-07 |
-| moreau_loss_first | 3.938116e-04 | 4.542199e-04 |
-| moreau_loss_all | 3.938116e-04 | 4.542199e-04 |
+| inelastic_impact_loss_first | 3.938116e-04 | 4.542199e-04 |
+| inelastic_impact_loss_all | 3.938116e-04 | 4.542199e-04 |
 | max stored energy | 2.1840 | 2.1299 |
 
 
@@ -397,9 +398,9 @@ The penalty law (Section 25.3) is run only as a controlled numerical comparison.
    - The penalty impulses are 0.5–3.6 % lower (contact compliance, as in FE-10).
    - The impact loss is therefore a property of exact nodal enforcement with a consistent mass, not of the foam model.
 
-## 4. Proposals for researcher approval (not implemented)
+## 4. Proposals and decisions (approved: Section 35)
 
-None of these is implemented; each needs explicit approval.
+Decision (PR #47 review): **P1 and P2 adopted** (P1 implemented in this PR); **P3: the O(h) loss is accepted and controlled by `h -> 0`**, none of the options below is implemented.
 
 **P1 (reporting, recommended).** Report `L_c`, `D_alg` and `W_visc` as now, and add the audit diagnostics to the production driver output. The diagnostics are:
 
@@ -410,7 +411,7 @@ None of these is implemented; each needs explicit approval.
 
 Document that `L_c` is a **numerical** loss implied by nodal Signorini constraints with a consistent mass. It is not a physical contact dissipation. With `eta > 0`, the total `W_visc + L_c + D_alg` is the `dt`-converged quantity, and its split is not. Make mesh convergence of the total and of `W_visc` an acceptance check per loading case, in addition to the impulse.
 
-- Approval needed for: the interpretation text in `docs/shoe_fe_model.md` and the Section 29 wording.
+- Approved and implemented: spec Section 35, `docs/shoe_fe_model.md`, the backend diagnostics and `energy_ledger`.
 
 **P2 (zero-viscosity status).** Keep `eta = 0` exact-contact dynamics **inadmissible as production results**, as Section 29 says. The audit shows why:
 
@@ -426,11 +427,11 @@ Document that `L_c` is a **numerical** loss implied by nodal Signorini constrain
 - **(a) Mass redistribution** (Khenous, Laborde, Renard 2008): zero mass on the contact nodes, which makes the semi-discrete problem well posed and energy conserving.
   - Equations: `M -> M_r` with `M_r` preserving total mass, COM and inertia; contact nodes massless.
   - Benchmark: the bar (continuum rebound `V`, no loss) and the FE `dt`/mesh tables.
-  - Section 29 explicitly did not adopt it, so it needs approval.
+  - Section 29 did not adopt it, and Section 35 confirms that.
 - **(b) Contact-stabilized Newmark** (Deuflhard, Krause, Ertel 2008): a predictor projection that removes the spurious Newmark velocity. Benchmarks as (a).
 - **(c) Compliant normal contact** (a resolved penalty or Hunt–Crossley law). This is a physical model, not a numerical fix. It would need independently measured outsole/ground compliance and damping (Section 1), and it is not proposed now.
 
-The recommendation is P1 + P2 only. The loss is small against the viscous dissipation (0.1–0.7 % of `W_visc` over the `dt` range studied), vanishes like O(h), and is already inside the impulse mesh-convergence budget of FE-10.
+P1 + P2 were recommended and adopted. P3 was settled by accepting the loss: it is small against the viscous dissipation (0.1–0.7 % of `W_visc` over the `dt` range studied), vanishes like O(h), and is already inside the impulse mesh-convergence budget of FE-10.
 
 ## 5. Limitations
 

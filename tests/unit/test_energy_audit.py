@@ -292,3 +292,56 @@ def test_sparse_and_dense_mass_give_same_compliance():
         impact_compliance(M, [0, 2]),
         rtol=1e-13,
     )
+
+
+def test_driver_records_backend_diagnostics_and_ledger_accumulates_them():
+    # a backend that reports diagnostics: the driver keeps one value per grid
+    # time (initial value from initialize) and energy_ledger accumulates the
+    # increments and splits the stored energy
+    import dataclasses
+
+    import shoe_mocks as sm
+
+    from running_contact_validation.dynamics.shoe_component import simulate
+    from running_contact_validation.dynamics.shoe_interface import AttachmentMotion
+
+    class DiagMock(sm.RigidMockShoe):
+        def initialize(self, definition, attachment):
+            res = super().initialize(definition, attachment)
+            return dataclasses.replace(
+                res, diagnostics={"impacts": 0.0, "plate_energy": 0.25}
+            )
+
+        def step(self, t_start, attachment):
+            res = super().step(t_start, attachment)
+            return dataclasses.replace(
+                res, diagnostics={"impacts": 1.0, "plate_energy": 0.5}
+            )
+
+    defn, f = sm.definition(), sm.analytic_motion()
+    mo = AttachmentMotion.from_mapping(sm.sample(f, np.linspace(0.0, 0.01, 11)))
+    r = simulate(defn, mo, DiagMock(defn, f, sm.analytic_mass()))
+    d = r.extra["diagnostics"]
+    assert d["impacts"].shape == r.time.shape
+    np.testing.assert_array_equal(d["impacts"], np.r_[0.0, np.ones(10)])
+    L = energy_ledger(r)
+    np.testing.assert_array_equal(L.extra["impacts"], np.arange(11.0))
+    np.testing.assert_allclose(
+        L.extra["delta_plate_energy"], np.r_[0.0, 0.25 * np.ones(10)]
+    )
+    np.testing.assert_allclose(
+        L.extra["delta_plate_energy"] + L.extra["delta_foam_energy"], L.delta_stored
+    )
+
+
+def test_driver_without_diagnostics_has_empty_extra():
+    import shoe_mocks as sm
+
+    from running_contact_validation.dynamics.shoe_component import simulate
+    from running_contact_validation.dynamics.shoe_interface import AttachmentMotion
+
+    defn, f = sm.definition(), sm.analytic_motion()
+    mo = AttachmentMotion.from_mapping(sm.sample(f, np.linspace(0.0, 0.01, 11)))
+    r = simulate(defn, mo, sm.RigidMockShoe(defn, f, sm.analytic_mass()))
+    assert "diagnostics" not in r.extra
+    assert energy_ledger(r).extra == {}

@@ -92,14 +92,14 @@ def test_frictionless_contact_work_only_on_impact_and_release_steps(demo):
 
 
 def test_viscous_integral_not_contaminated_by_spurious_newmark_velocity(demo):
-    _, b, L = demo
+    _, _b, L = demo
     f = L.final()
     # secant-velocity and Newmark-velocity viscous integrals agree: the
     # reversed Newmark velocity of a landed node adds no viscous dissipation
     assert f["viscous_dissipation_secant"] == pytest.approx(
         f["viscous_dissipation"], rel=1e-3
     )
-    assert max(b.audit["spurious_v"]) > 0.0  # the spurious velocity is present
+    assert L.extra["max_spurious_normal_velocity"].max() > 0.0  # it is present
 
 
 def test_impact_events_and_semi_discrete_estimate(demo):
@@ -107,8 +107,12 @@ def test_impact_events_and_semi_discrete_estimate(demo):
     f = L.final()
     assert f["impacts"] == r.backend["contact_candidates"]  # one touchdown each
     assert f["reimpacts"] == 0
-    assert 0.0 < f["moreau_loss_first"] == pytest.approx(f["moreau_loss_all"])
-    assert f["moreau_loss_first"] < f["unattributed_contact_loss"]
+    assert (
+        0.0
+        < f["inelastic_impact_loss_first"]
+        == pytest.approx(f["inelastic_impact_loss_all"])
+    )
+    assert f["inelastic_impact_loss_first"] < f["unattributed_contact_loss"]
 
 
 def test_zero_viscosity_contact_loss_is_not_viscous():
@@ -118,7 +122,7 @@ def test_zero_viscosity_contact_loss_is_not_viscous():
     assert f["viscous_dissipation_secant"] == 0.0
     assert f["unattributed_contact_loss"] > 0.0
     assert f["algorithmic_dissipation"] > 0.0
-    assert f["moreau_loss_first"] > 0.0
+    assert f["inelastic_impact_loss_first"] > 0.0
     assert abs(f["closure_residual"]) < 1e-14
 
 
@@ -166,5 +170,19 @@ def test_penalty_contact_energy_reported_as_potential():
     # the penalty potential is stored and returned, not reported as dissipation
     assert np.max(L.delta_contact_potential) > 0.0
     assert abs(f["delta_contact_potential"]) < 1e-6 * np.max(L.delta_contact_potential)
-    assert f["moreau_loss_all"] == 0.0  # no exact-contact impacts
+    assert f["inelastic_impact_loss_all"] == 0.0  # no exact-contact impacts
     assert abs(f["closure_residual"]) < 1e-14
+
+
+def test_diagnostics_are_read_only():
+    from running_contact_validation.dynamics.fe_backend import FEBackendSettings
+
+    sh = sfp.SHOE
+    d = illustrative_definition(sh, 1)
+    m = heel_strike_motion(sh, dt=4e-4)
+    r_on, _ = ea.audited_run(d, m)
+    r_off, _ = ea.audited_run(d, m, FEBackendSettings(energy_diagnostics=False))
+    assert "diagnostics" in r_on.extra and "diagnostics" not in r_off.extra
+    np.testing.assert_array_equal(r_on.ground_force, r_off.ground_force)
+    np.testing.assert_array_equal(r_on.viscous_dissipation, r_off.viscous_dissipation)
+    np.testing.assert_array_equal(r_on.kinetic_energy, r_off.kinetic_energy)

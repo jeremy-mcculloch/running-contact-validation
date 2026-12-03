@@ -163,6 +163,34 @@ contact needs level ground; the slot detection supports a straight or
 polyline plate mid-line whose faces carry mesh nodes at matching stations.
 
 Units: m, s, kg, Pa, Pa s, N, N m, J, W.
+
+Energy diagnostics (Section 35)
+-------------------------------
+With ``energy_diagnostics=True`` (default) every step also returns read-only
+audit quantities in ``ShoeStepResult.diagnostics`` (``docs/fe13_energy_audit.md``):
+
+* ``plate_energy`` (state): plate corotational strain energy [J], so that the
+  ledger can split ``stored_energy`` into foam and plate parts;
+* ``viscous_dissipation_secant``: ``dt D(z_mid, (z_{n+1} - z_n)/dt)`` [J], the
+  viscous integral with the secant velocity (a check that the Newmark
+  velocity of landed nodes adds no viscous dissipation);
+* ``ground_work_{impact,release,persistent,open}``: the ground work [J] split
+  by the nodal contact transition over the step (frictionless persistent
+  exact contact does exactly zero work);
+* ``inelastic_impact_loss_{first,all}``: the e = 0 semi-discrete impact loss
+  ``1/2 v^T W^{-1} v`` [J] of the nodes that become active (first touchdowns /
+  all impacts), from the Newmark velocity at ``t_n`` and the Delassus
+  operator of the constrained mass (attachment dofs prescribed, plate tie and
+  persistent contacts bilateral); ``impacts``, ``reimpacts`` (counts);
+* ``max_spurious_normal_velocity`` (state): the largest Newmark normal
+  velocity [m/s] of a node that stays in contact (zero for an exact
+  semi-discrete solution).
+
+The unattributed exact-contact loss ``L_c`` is a numerical loss of nodal
+Signorini constraints with a consistent mass: it is O(h) and vanishes under
+mesh refinement, and with ``eta > 0`` only ``W_visc + L_c + D_alg`` is
+``dt``-converged (Section 35).
+
 """
 
 from __future__ import annotations
@@ -183,6 +211,11 @@ from mpi4py import MPI
 from scipy.spatial import cKDTree
 
 from running_contact_validation.contact import normal_penalty_ufl as npu
+from running_contact_validation.dynamics.energy_audit import (
+    DIAGNOSTIC_INCREMENTS,
+    impact_compliance,
+    inelastic_impact_loss,
+)
 from running_contact_validation.dynamics.shoe_component import (
     PrescribedAttachment,
     ShoeStepResult,
@@ -245,6 +278,10 @@ class FEBackendSettings:
     slot_tolerance:
         Relative geometric tolerance (times the shoe length) of the slot-face
         detection.
+    energy_diagnostics:
+        Return the read-only energy-audit diagnostics of spec Section 35
+        (``ShoeStepResult.diagnostics``; see *Energy diagnostics*). They do
+        not affect the solution.
     """
 
     scheme: Scheme = _PRODUCTION_SCHEME
@@ -258,6 +295,7 @@ class FEBackendSettings:
     quadrature_degree: int = 4
     contact_quadrature_degree: int = 2
     slot_tolerance: float = 1e-9
+    energy_diagnostics: bool = True
 
     def __post_init__(self) -> None:
         if not isinstance(self.scheme, Scheme):
@@ -574,6 +612,53 @@ class ShoeFEBackend:
 
     # ---------------------------------------------------------- diagnostics
 
+    def _plate_energy(self, z: FloatArray) -> float:
+        return 0.0 if self.beam is None else float(self.beam.energy(z[self.ns :]))
+
+    def _energy_diagnostics(self, z0, v0, z1, v1, dt, act0, act1, fbar_g):
+        """Read-only energy-audit quantities of one step (Section 35)."""
+        cx, cy = self.dofs_cx, self.dofs_cy
+        if not self.exact:  # penalty: contact by the sign of the step-average force
+            act0 = self._diag_active
+            act1 = fbar_g[cy] > 0.0
+        self._diag_active = act1.copy()
+        w = fbar_g[cx] * (z1[cx] - z0[cx]) + fbar_g[cy] * (z1[cy] - z0[cy])
+        imp, rel = ~act0 & act1, act0 & ~act1
+        per, opn = act0 & act1, ~act0 & ~act1
+        d = {
+            "viscous_dissipation_secant": dt
+            * max(self._dissipation_rate(0.5 * (z0 + z1), (z1 - z0) / dt), 0.0),
+            "ground_work_impact": float(w[imp].sum()),
+            "ground_work_release": float(w[rel].sum()),
+            "ground_work_persistent": float(w[per].sum()),
+            "ground_work_open": float(w[opn].sum()),
+            "inelastic_impact_loss_all": 0.0,
+            "inelastic_impact_loss_first": 0.0,
+            "impacts": 0.0,
+            "reimpacts": 0.0,
+            "plate_energy": self._plate_energy(z1),
+            "max_spurious_normal_velocity": float(np.max(np.abs(v1[cy[per]])))
+            if self.exact and per.any()
+            else 0.0,
+        }
+        if self.exact and imp.any():
+            I = cy[imp]
+            fixed = np.concatenate([self.dofs_A, cy[per]])
+            W = impact_compliance(
+                self.M, I, fixed_dofs=fixed, constraint_jacobian=self._tie_parts(z0)[0]
+            )
+            vI = v0[I]
+            first = ~self._ever_active[imp]
+            d["inelastic_impact_loss_all"] = inelastic_impact_loss(W, vI)
+            if first.any():
+                d["inelastic_impact_loss_first"] = inelastic_impact_loss(
+                    W[np.ix_(first, first)], vI[first]
+                )
+            d["impacts"] = float(imp.sum())
+            d["reimpacts"] = float((~first).sum())
+        self._ever_active |= act1
+        return d
+
     def _result(
         self,
         z: FloatArray,
@@ -587,6 +672,7 @@ class ShoeFEBackend:
         msg: str,
         converged: bool = True,
         contact_dissipation: float = 0.0,
+        diagnostics: dict[str, float] | None = None,
     ) -> ShoeStepResult:
         rm = self.definition.mesh
         b = self.block
@@ -632,6 +718,7 @@ class ShoeFEBackend:
             active_set_changes=changes,
             message=msg,
             raw_contact_reaction=None if raw is None else nodal(raw, ic),
+            diagnostics=diagnostics or {},
         )
 
     # ------------------------------------------------------------- protocol
@@ -743,8 +830,17 @@ class ShoeFEBackend:
         self.stick = np.zeros(self.bound_dofs.size, dtype=bool)
         self.slip_sign = np.zeros(self.bound_dofs.size)  # +-1 on slipping nodes
         self.lam_t = np.zeros(0 if self.tie is None else self.tie.n_constraints)
+        self._ever_active = np.zeros(self.dofs_cy.size, dtype=bool)
+        self._diag_active = np.zeros(self.dofs_cy.size, dtype=bool)
         zeros = np.zeros(N)
-        return self._result(z, v, zeros, zeros, 0.0, zeros, 0, 0, "initial state")
+        diag = None
+        if self.settings.energy_diagnostics:
+            diag = dict.fromkeys(DIAGNOSTIC_INCREMENTS, 0.0)
+            diag["plate_energy"] = self._plate_energy(z)
+            diag["max_spurious_normal_velocity"] = 0.0
+        return self._result(
+            z, v, zeros, zeros, 0.0, zeros, 0, 0, "initial state", diagnostics=diag
+        )
 
     # ------------------------------------------------------------------ step
 
@@ -763,6 +859,7 @@ class ShoeFEBackend:
         N, ns = self.N, self.ns
         M = self.M
         z0, v0, a0 = self.z, self.v, self.a
+        act0 = self.active.copy()
         rm = self.definition.mesh
         Xa = rm.nodes[rm.attachment_nodes]
         P = self.dofs_A
@@ -1014,6 +1111,9 @@ class ShoeFEBackend:
         else:
             fbar_A, fbar_g = F_A, F_g
         visc = dt * self._dissipation_rate(0.5 * (z0 + z1), 0.5 * (v0 + v1))
+        diag = None
+        if s.energy_diagnostics:
+            diag = self._energy_diagnostics(z0, v0, z1, v1, dt, act0, act, fbar_g)
         self.z, self.v, self.a, self.t = z1, v1, a1, t1
         self.active, self.lam_t = act, lam_t
         msg = f"converged in {it} iterations; atol used {atol_used:.3e} N"
@@ -1033,6 +1133,7 @@ class ShoeFEBackend:
             n_change,
             msg,
             contact_dissipation=D_f,
+            diagnostics=diag,
         )
 
     # -------------------------------------------------------- extra outputs

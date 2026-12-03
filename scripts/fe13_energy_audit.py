@@ -150,7 +150,7 @@ def audit(d, m, settings=None):
     f["impulse_y"] = float(np.sum(r.ground_force[:, 1] * dtv))
     f["angular_impulse_O"] = float(np.sum(r.ground_moment_origin * dtv))
     f["runtime"] = el
-    f["spurious_v"] = float(np.max(b.audit["spurious_v"]))
+    f["spurious_v"] = float(np.max(L.extra["max_spurious_normal_velocity"]))
     f["max_stored"] = float(np.max(r.stored_energy))
     f["newton"] = float(np.mean(r.newton_iterations))
     f["dofs"] = r.backend["foam_dofs"] + 3 * r.backend["beam_nodes"]
@@ -179,7 +179,7 @@ def audit_cols(f):
         e(f["unattributed_contact_loss"]),
         e(f["algorithmic_dissipation"], 2),
         f"{f['total_loss']:.5f}",
-        e(f["moreau_loss_first"]),
+        e(f["inelastic_impact_loss_first"]),
         f"{f['impacts']:.0f} ({f['reimpacts']:.0f})",
         f"{f['spurious_v']:.2e}",
     ]
@@ -209,8 +209,8 @@ def ledger():
         "ground_work_release",
         "ground_work_persistent",
         "ground_work_open",
-        "moreau_loss_first",
-        "moreau_loss_all",
+        "inelastic_impact_loss_first",
+        "inelastic_impact_loss_all",
     ]
     rows = [[k, f"{out[True][k]:.6e}", f"{out[False][k]:.6e}"] for k in names]
     rows.append(

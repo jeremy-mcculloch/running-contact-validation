@@ -82,6 +82,7 @@ import scipy.sparse as sp
 import scipy.sparse.linalg as spla
 
 __all__ = [
+    "DIAGNOSTIC_INCREMENTS",
     "LEDGER_TERMS",
     "EnergyLedger",
     "ImpactEvent",
@@ -108,6 +109,22 @@ LEDGER_TERMS: Mapping[str, str] = {
     "unattributed_contact_loss": "-(W_ground - W_drive + dE_c + D_c): contact constraint work [J]",
     "algorithmic_dissipation": "W_attach + W_ground + W_grav - W_visc - dE: integrator [J]",
 }
+
+
+#: Backend diagnostics (``ShoeStepResult.diagnostics``) that are per-step
+#: increments; :func:`energy_ledger` accumulates them. ``plate_energy`` and
+#: ``max_spurious_normal_velocity`` are end-of-step states.
+DIAGNOSTIC_INCREMENTS: tuple[str, ...] = (
+    "viscous_dissipation_secant",
+    "ground_work_impact",
+    "ground_work_release",
+    "ground_work_persistent",
+    "ground_work_open",
+    "inelastic_impact_loss_all",
+    "inelastic_impact_loss_first",
+    "impacts",
+    "reimpacts",
+)
 
 
 @dataclass(frozen=True)
@@ -184,8 +201,28 @@ def energy_ledger(
     The terms are taken from the response arrays without modification;
     ``unattributed_contact_loss`` and ``algorithmic_dissipation`` use the
     response's own definitions, which are re-derived here as a check.
+
+    Backend diagnostics recorded in ``response.extra["diagnostics"]``
+    (Section 35) are added to ``extra`` automatically: the increments of
+    :data:`DIAGNOSTIC_INCREMENTS` are accumulated, ``plate_energy`` gives
+    ``delta_plate_energy`` and ``delta_foam_energy``, and other states are
+    passed through. Explicit ``extra`` entries take precedence.
     """
     r = response
+    auto: dict[str, FloatArray] = {}
+    diag = dict(getattr(r, "extra", {}) or {}).get("diagnostics", {})
+    for k, v in diag.items():
+        a = np.asarray(v, dtype=np.float64)
+        if k in DIAGNOSTIC_INCREMENTS:
+            auto[k] = np.cumsum(np.where(np.isfinite(a), a, 0.0))
+        elif k == "plate_energy":
+            auto["delta_plate_energy"] = a - a[0]
+            auto["delta_foam_energy"] = (r.stored_energy - r.stored_energy[0]) - (
+                a - a[0]
+            )
+        else:
+            auto[k] = a
+    extra = {**auto, **dict(extra or {})}
     dK = r.kinetic_energy - r.kinetic_energy[0]
     dV = r.stored_energy - r.stored_energy[0]
     dEc = r.contact_stored_energy - r.contact_stored_energy[0]
@@ -207,7 +244,7 @@ def energy_ledger(
                 f"{name} of the response disagrees with the ledger definition"
             )
     ex: dict[str, FloatArray] = {}
-    for k, v in (extra or {}).items():
+    for k, v in extra.items():
         a = np.asarray(v, dtype=np.float64)
         if a.shape != r.time.shape:
             raise ValueError(f"extra term {k!r} must have one entry per grid time")
