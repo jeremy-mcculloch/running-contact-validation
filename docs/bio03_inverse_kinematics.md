@@ -1,10 +1,10 @@
 # Marker-to-model mapping and inverse kinematics (BIO-03)
 
-**Status:** implementation of issue #30, for review. The solver, mapping interface and diagnostics are implemented and verified on synthetic data. The scientific IK settings (marker set and anatomical mapping, marker weights, coordinate locking, coordinate bounds) are **not approved**. They have no defaults and must be supplied explicitly; the approval requests are in §7. No real data is used.
+**Status:** implementation of issue #30, for review. The researcher approved P1–P3 and the `opensim` dependency (P4) in PR #51, review 6180393804; these are recorded in spec §37. The researcher asked for a runtime comparison of the two IK backends, which is in §8. Still open: the choice of production backend, and the concrete P1 marker table for the dataset (deferred until the data is available). No real data is used.
 
-Code: `src/running_contact_validation/biomechanics/inverse_kinematics.py`, plus the marker Jacobian and coordinate metadata in `osim_kinematics.py`.
+Code: `src/running_contact_validation/biomechanics/inverse_kinematics.py`; the marker Jacobian and coordinate metadata in `osim_kinematics.py`; the OpenSim backend in `opensim_ik.py`, the only module that imports OpenSim.
 Tests: `tests/unit/test_bio03_inverse_kinematics.py`, with the verification fixture `tests/unit/ik_fixtures.py`.
-Reference: `scripts/bio03_opensim_ik_reference.py` (offline, needs OpenSim 4.6) writes `data/models/rajagopal2016/bio03_opensim_ik_reference.json`.
+Reference: `scripts/bio03_opensim_ik_reference.py` writes `data/models/rajagopal2016/bio03_opensim_ik_reference.json`; it was generated with OpenSim 4.6 on CPython 3.13 and now also runs in the project environment. Runtime comparison: `scripts/bio03_ik_runtime.py` writes `bio03_ik_runtime.json`.
 
 ## 1. Scope
 
@@ -60,7 +60,7 @@ The raw input is preserved. The trial is frozen and its content hash is recorded
 
 ## 4. Verification (all data synthetic)
 
-Exact command: `uv run pytest tests/unit/test_bio03_inverse_kinematics.py -v`. It runs 27 tests in about 20 s.
+Exact command: `uv run pytest tests/unit/test_bio03_inverse_kinematics.py -v`. It runs 33 tests in about 30 s; the 3 OpenSim-backend tests skip if `opensim` is not installed.
 
 Declared tolerance for **recovery of a known configuration** (noise-free markers): `|Δq| ≤ 1e-9` (rad or m) and marker residual `≤ 1e-10 m`.
 
@@ -88,7 +88,13 @@ Declared tolerance for **recovery of a known configuration** (noise-free markers
 
 Sensitivity with the fixture settings, from 1 mm iid noise over 40 frames (RMS coordinate error): pelvis translation 0.5 mm; `pelvis_tilt` 0.0045 rad; `lumbar_extension`, `hip_flexion` and `ankle_angle` 0.005–0.0065 rad; `knee_angle` 0.003 rad; `arm_flex` 0.002 rad; `elbow_flex` 0.004 rad. Pelvis tilt, lumbar extension and hip flexion are correlated. This informs P1–P2 and BIO-04 filtering. It is not a tuning target.
 
-Lightweight suite: `uv run pytest tests/unit -q` passes (1167 tests), and `uv run ruff check .` reports no errors. OpenSim is not needed for these tests.
+Lightweight suite: `uv run pytest tests/unit -q` passes (1173 tests), and `uv run ruff check .` reports no errors.
+
+OpenSim backend (`backend="opensim"`):
+- It matches the least-squares backend and the committed reference to ≤ 5e-7 rad, and its weighted cost is never lower.
+- Unclamped, it recovers and flags the out-of-range knee.
+- Clamped at accuracy 1e-10, OpenSim's assembler fails at the bound. Those frames are reported as `not_converged` and are not retried; at accuracy 1e-7 they converge.
+- `inverse_kinematics` itself does not import OpenSim, which is checked in a subprocess.
 
 ## 5. Reproducing the OpenSim reference
 
@@ -109,20 +115,45 @@ The output is deterministic (seed 20261230), and the JSON regenerates byte-ident
 - No real or participant data has been processed. A small real marker-only example needs approval of the source and data handling (issue #30).
 - Soft-tissue artefact is not modelled (spec §11 assumption).
 
-## 7. Approval requests (not implemented as defaults)
+## 7. Approved decisions (spec §37, PR #51 review 6180393804)
 
-Recommendations only. Nothing below is treated as approved until the researcher approves it explicitly (CLAUDE.md §3–4).
-
-- **P1 — Marker set, mapping and weights (D11; Section 36 gate 1).** These need the intended dataset's marker protocol.
-  - *Options:* (a) the dataset's own protocol, mapped to Rajagopal markers by anatomical landmark, adding model markers where the template lacks one; (b) restrict to template markers with a direct anatomical counterpart.
-  - *Weights:* (i) uniform, (ii) higher on pelvis and bony landmarks, (iii) inverse marker-noise variance from static trials.
-  - *Recommendation:* (a) with (i) uniform weights initially, revisiting (iii) only from static-trial noise. Never tune against GRF or validation outcomes. Deferred until the dataset is available, as the researcher already decided for the pair table (review 6179582349).
+- **P1 — Marker set, mapping and weights.**
+  - The dataset's own marker protocol, mapped to template model markers by anatomical landmark. Model markers are added where the template lacks one.
+  - Weights are **uniform** initially. They may be revisited only with inverse static-trial noise variances, never against GRFs or validation outcomes.
+  - The concrete table is deferred until the dataset is available. The fixture used in the tests is not that table.
 - **P2 — Coordinate locking.**
-  - *Recommendation:* free exactly the 16 approved sagittal coordinates of spec §33, and lock all others at the §33.1 configuration values. `mtp_angle_r/l` is locked at 0 unless the marker set includes a toe-segment marker. This is tied to the open MTP gate (§33.1 gate 3).
-  - *Alternative:* solve all 3D coordinates and then project, which contradicts the approved sagittal configuration.
-- **P3 — Coordinate bounds.**
-  - *Options:* `"none"` (flag out-of-range frames) or `"template_ranges"` (OpenSim's behaviour for clamped coordinates).
-  - *Recommendation:* `"none"`, because spec §33.1 S6(a) says frames outside the template ranges are "flagged and counted, never clamped". Bounding would hide such frames and replace them with a marker misfit (verified above). `"template_ranges"` is kept for OpenSim cross-checks.
-- **P4 — Solver method.**
-  - *Recommendation:* confirm the in-project least-squares reimplementation, verified against OpenSim 4.6, as the IK tool. This follows the S4(ii) pattern: OpenSim offline only, and not a runtime dependency.
-  - *Alternative:* run OpenSim's IK tool at runtime, which needs approval of an `opensim` dependency (a CPython 3.13 wheel only; the project is on 3.11).
+  - The 16 sagittal coordinates are free. All others are locked at their §33.1 values.
+  - `mtp_angle_r/l` is locked at 0 unless the marker set includes toe-segment markers.
+  - Provided as `approved_sagittal_settings(description, toe_segment_markers=False)`, which carries the approval reference.
+- **P3 — Bounds.** `coordinate_bounds = "none"`. Out-of-range frames are flagged, never clamped. `"template_ranges"` is for cross-checks only.
+- **P4 — OpenSim.**
+  - `opensim>=4.6` is a project dependency, and `backend="opensim"` is available.
+  - The researcher asked for a runtime comparison (§8). The production backend is **still open**.
+
+## 8. Runtime: OpenSim vs least squares
+
+`uv run python scripts/bio03_ik_runtime.py` uses synthetic running-like trials on the template (1 mm iid noise), with 54 fixture markers and 14 free coordinates. Times are wall-clock medians of 3 runs on one process. The machine was a Linux x86_64 cloud container with 4 cores; OpenSim was 4.6 (`4.6-2026-06-22-85aaf64`) on CPython 3.11.18. The raw numbers are in `data/models/rajagopal2016/bio03_ik_runtime.json`, and timings depend on the machine.
+
+| Frames | Bounds | OpenSim accuracy | Core ms/frame, least squares | Core ms/frame, OpenSim | End-to-end s, LS / OpenSim | max \|Δq\| between backends (rad) |
+|---|---|---|---|---|---|---|
+| 30 | none | 1e-5 (OpenSim default) | 48.6 | 23.4 | 1.73 / 0.98 | 1.4e-2 |
+| 30 | none | 1e-10 | 45.4 | 37.9 | 1.73 / 1.50 | 2.3e-7 |
+| 200 | none | 1e-5 | 47.5 | 19.6 | 10.79 / 5.20 | 1.5e-2 |
+| 200 | none | 1e-10 | 48.8 | 33.8 | 11.43 / 8.41 | 2.3e-7 |
+| 30 | template_ranges | 1e-10 | 52.3 | 40.6 | 1.59 / 1.23 | 1.1e-7 |
+
+How the columns are measured:
+- **"Core" for OpenSim** is `opensim_ik.solve_frames` alone: model load, `initSystem`, `MarkersReference`, then assemble and track.
+- **"Core" for least squares** is its end-to-end time minus the shared post-processing (residuals, Jacobian rank and diagnostics; about 6–8 ms per frame). The post-processing time is estimated as OpenSim end-to-end minus OpenSim core.
+
+Findings:
+- **Matched accuracy (1e-10):** OpenSim is about **1.2–1.4× faster** per frame (34–41 ms vs 45–52 ms), and the results are identical to 2e-7 rad.
+- **OpenSim's default accuracy (1e-5):** it is about 2.4× faster, but its coordinates differ by up to 0.015 rad. The RMS error against the truth is 0.0045 vs 0.0043 rad (200 frames), and its weighted cost is never lower than the least-squares cost. The default is therefore not adequate for this model and noise level.
+- **Scaling:** both backends scale linearly with the number of frames. A 1,000-frame trial takes about 35–50 s with either backend, at 1e-10.
+- **Least-squares cost:** this is dominated by Python-level kinematics, about 0.7 ms per marker-position evaluation. It has not been optimized; vectorizing `OsimKinematics` could plausibly reverse the ranking, but that has not been tested.
+- **Robustness:** with clamped coordinates at a bound, OpenSim fails at accuracy 1e-10. The least-squares backend has no such failure, and its cold start pre-fits the translations, which OpenSim's does not.
+
+**Recommendation (pending the researcher's decision on the production backend):**
+- Keep **least squares as the default backend**, with **OpenSim at accuracy 1e-10 as the cross-check** in tests.
+- Reason: the speed difference is modest at matched accuracy, the least-squares backend keeps the core tests free of a large binary dependency, and it has no assembly failures at bounds.
+- *Alternative:* OpenSim at 1e-10 as the default, if runtime on long trials matters more.

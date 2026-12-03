@@ -1,6 +1,6 @@
 # Scientific Specification: Running Contact Validation
 
-**Status:** Draft 1.9 — FEniCSx/DOLFINx, Green–Lagrange-rate state-free viscosity, exact unilateral normal contact (Section 26; the regularized penalty of Section 25.3 is retained as verification baseline), moving-belt laboratory/belt frame kinematics (Section 27), a corotational Euler–Bernoulli whole-plate beam with an exact rigid-section slot bond (Section 28), generalized-alpha time integration (Section 29), the shoe-component foot-interface/ground-wrench contract (Section 30), the FE-10 numerical choices (Section 31), exact Coulomb shoe–ground friction (Section 32), the full-body OpenSim body model with its generic scaling template (Section 33), the motion-capture data sources (static force-plate body weighing and C3D import via ezc3d, Section 34), and the interpretation and reporting of the exact-contact impact loss in the shoe energy audit (Section 35) approved for the initial implementation. Friction coefficients (to be measured), treadmill periodicity, and full-system periodic solving remain open.
+**Status:** Draft 1.9 — FEniCSx/DOLFINx, Green–Lagrange-rate state-free viscosity, exact unilateral normal contact (Section 26; the regularized penalty of Section 25.3 is retained as verification baseline), moving-belt laboratory/belt frame kinematics (Section 27), a corotational Euler–Bernoulli whole-plate beam with an exact rigid-section slot bond (Section 28), generalized-alpha time integration (Section 29), the shoe-component foot-interface/ground-wrench contract (Section 30), the FE-10 numerical choices (Section 31), exact Coulomb shoe–ground friction (Section 32), the full-body OpenSim body model with its generic scaling template (Section 33), the motion-capture data sources (static force-plate body weighing and C3D import via ezc3d, Section 34), the interpretation and reporting of the exact-contact impact loss in the shoe energy audit (Section 35), the marker-pair scale factors and inertia rule (Section 36), and the marker-based inverse-kinematics configuration with OpenSim as a dependency (Section 37) approved for the initial implementation. Friction coefficients (to be measured), treadmill periodicity, and full-system periodic solving remain open.
 **Purpose:** Predict ground reaction forces (GRFs) from measured internal human kinematics and an independently parameterized shoe–ground model, then validate against withheld force-plate measurements.
 
 ## 1. Scientific objective and independence
@@ -1146,3 +1146,28 @@ Remaining gates:
 1. **D11 marker set and its marker-pair table** for the intended datasets. Deferred by the researcher until the actual dataset is available (review 6179582349). The fixture table used in verification is not an approved table.
 2. **Static-trial marker residuals (S5):** need marker placement and IK (BIO-03).
 3. **Default-pose `I_eff` norm (S5):** the literature source for comparison is not yet chosen.
+
+## 37. Decision update — marker-based inverse kinematics (v2.6, 2026-12-03)
+
+**Decision authority:** Approved by the researcher in the review of PR #51 (BIO-03, issue #30), review 6180393804: "For decisions P1-P3 take the recommended course of action. For P4, let's add opensim as a dependency and compare the computational efficiency (runtime) of the opensim vs the least squares implementation". This approves the recommendations P1–P3 of `docs/bio03_inverse_kinematics.md` §7. For P4 it approves the `opensim` dependency and asks for a runtime comparison; the comparison is in `docs/bio03_inverse_kinematics.md` §8. The choice of production IK backend was not made in that review and remains open. All earlier approvals are unchanged, including Section 1, Section 33 (the 16 sagittal coordinates and the configuration values), Section 33.1 S6(a) and Section 36.
+
+| Topic | Approved choice | Scope / caveat |
+| --- | --- | --- |
+| IK problem | Per-frame weighted marker least squares, `min_q Σ_i w_i ‖x_i(q) − y_ik‖²`, in the lab frame `L` = model ground. Locked coordinates are held fixed and coupled coordinates are evaluated from the model. This is the marker objective of OpenSim's IK. | The inputs are marker positions only (a `MarkerTrial`). No GRF, moment, COP or force-derived event enters the solve, its settings, its weights or its initial guess (Section 1). Failed frames are flagged, never regularized or filled. |
+| Marker set, mapping and weights (P1) | The intended dataset's own marker protocol, mapped to the template's model markers by anatomical landmark. Model markers are added where the template lacks one. Weights are **uniform** initially. They may be revisited only with inverse marker-noise variances estimated from static trials. | The concrete table is deferred until the dataset is available (as in review 6179582349). Weights must never be tuned against GRFs or validation outcomes. Verification fixtures are not approved tables. |
+| Coordinate locking (P2) | The 16 sagittal coordinates of Section 33 are free. Every other independent coordinate is locked at its Section 33.1 configuration value. `mtp_angle_r/l` is locked at 0 unless the marker set includes toe-segment markers. | Implemented as `inverse_kinematics.approved_sagittal_settings`. This ties to Section 33.1 gate 3 (MTP). |
+| Coordinate bounds (P3) | `coordinate_bounds = "none"`: frames outside the template coordinate ranges are reported (frames below or above the range, and at a bound), never clamped (Section 33.1 S6(a)). | `"template_ranges"` (OpenSim's clamped behaviour) is kept for cross-checks only. |
+| OpenSim dependency (P4) | `opensim>=4.6` (PyPI wheels for CPython 3.11–3.13; 4.6 pinned in `uv.lock`) is a project dependency. Its IK calls are isolated in `biomechanics/opensim_ik.py` and selected with `solve_inverse_kinematics(..., backend="opensim")`. That backend shares the mapping, settings and post-processing with the in-project least-squares backend. | The internal data/API layer does not import OpenSim. Tests of the OpenSim backend skip when it is absent. **Production backend: open** (§8 of the BIO-03 doc gives the comparison and a recommendation). |
+
+Verification (PR #51; `tests/unit/test_bio03_inverse_kinematics.py`; the reference is generated by `scripts/bio03_opensim_ik_reference.py`; timings by `scripts/bio03_ik_runtime.py`):
+- **Recovery:** noise-free synthetic configurations are recovered to ≤ 1e-9 rad or m.
+- **Agreement:** OpenSim 4.6 and the least-squares backend agree to ≤ 5e-7 rad (observed ~2e-7) at OpenSim accuracy 1e-10.
+- **Invariance and signs:** rigid-transformation, source-frame and sign-convention tests pass.
+- **Force channels:** source files that also contain force channels give bit-identical IK.
+- **Dropout:** missing samples are skipped, and segment dropout is reported as `underdetermined`.
+
+Remaining gates:
+1. **Production IK backend** (least squares or OpenSim) and, for OpenSim, its assembly accuracy.
+2. **P1 table:** the concrete marker table for the dataset.
+3. **Static-trial marker residuals (S5 of Section 33.1):** the IK is now available. Marker placement (ScaleTool-style) is not part of any approval.
+4. **Real data:** a small real marker-only example needs approval of the source and the data handling (issue #30).

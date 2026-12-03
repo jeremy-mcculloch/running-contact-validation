@@ -1,6 +1,7 @@
 """BIO-03: OpenSim 4.6 inverse-kinematics reference on synthetic marker trials.
 
-Requires the OpenSim Python bindings (offline only; not a project dependency)
+Requires the OpenSim Python bindings (a project dependency since spec Section 37, P4; the committed
+reference was generated with OpenSim 4.6 on CPython 3.13)
 plus NumPy/SciPy, and imports the project's ``src`` and the verification
 fixture ``tests/unit/ik_fixtures.py`` by path. For each case it
 

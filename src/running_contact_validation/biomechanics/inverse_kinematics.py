@@ -1,10 +1,11 @@
 """Marker-to-model mapping and marker-based inverse kinematics (BIO-03, issue #30).
 
-Pure NumPy/SciPy; OpenSim is **not** a runtime or test dependency (the same
-pattern as the approved scaling tool, spec Sections 33.1 S4(ii) and 36). The
-solver reproduces the marker objective of OpenSim's ``InverseKinematicsSolver``
-and is checked against OpenSim 4.6 results generated offline
-(``scripts/bio03_opensim_ik_reference.py``).
+Pure NumPy/SciPy; this module does not import OpenSim. The default
+``least_squares`` backend reproduces the marker objective of OpenSim's
+``InverseKinematicsSolver`` and is checked against OpenSim 4.6 results
+(``scripts/bio03_opensim_ik_reference.py``). ``backend="opensim"`` runs OpenSim
+itself through the isolated adapter :mod:`.opensim_ik` (``opensim`` dependency
+approved in spec Section 37, P4; production backend still open).
 
 Problem solved, independently at every frame ``k``::
 
@@ -32,12 +33,13 @@ Inputs are **marker positions only**: the trial must be a
 :class:`~.mocap.MarkerTrial`, which cannot hold GRFs, moments, COP or
 force-derived events (spec Section 1). Nothing here reads force data.
 
-Unapproved scientific settings (issue #30 approval gate; spec Section 36 gate 1,
-Section 33.1 gates 3-4): the marker set and its anatomical mapping, marker
-weights, coordinate locking (including ``mtp_angle``) and coordinate bounds.
-They have **no defaults**: :class:`MarkerMapping` and :class:`IKSettings` must
-be given explicitly, carry a provenance description, and report whether an
-approval reference is attached. Frames that fail (not converged, coordinates
+Scientific settings (spec Section 37): coordinate locking (P2) and bounds (P3)
+are approved and provided by :func:`approved_sagittal_settings`. The marker
+mapping follows the approved rule P1 (dataset protocol mapped by anatomical
+landmark, uniform weights initially), but the concrete table is a per-dataset
+input. Nothing has a hidden default: :class:`MarkerMapping` and
+:class:`IKSettings` are given explicitly, carry a provenance description, and
+report whether an approval reference is attached. Frames that fail (not converged, coordinates
 not determined by the present markers, no markers) are **flagged, never
 regularized or filled**.
 """
@@ -62,8 +64,11 @@ from running_contact_validation.biomechanics.mocap import (
 from running_contact_validation.biomechanics.osim_kinematics import OsimKinematics
 
 __all__ = [
+    "APPROVAL_P1_P3",
     "FRAME_STATUSES",
     "REPORT_SCHEMA",
+    "SAGITTAL_COORDINATES",
+    "SECTION_33_CONFIGURATION",
     "CoordinateDiagnostics",
     "CoordinateLock",
     "IKError",
@@ -71,6 +76,7 @@ __all__ = [
     "IKSettings",
     "MarkerCorrespondence",
     "MarkerMapping",
+    "approved_sagittal_settings",
     "solve_inverse_kinematics",
 ]
 
@@ -88,6 +94,26 @@ _NAME_MAPPING_PATH = pathlib.Path(__file__).resolve().parents[3] / "data" / "mod
 
 class IKError(ValueError):
     """Invalid inverse-kinematics input or configuration."""
+
+
+#: Approved coordinate configuration (spec Section 37, P2): the 16 sagittal
+#: coordinates of Section 33 are free and every other coordinate is locked at
+#: its Section 33.1 configuration value.
+SAGITTAL_COORDINATES = (
+    "pelvis_tilt", "pelvis_tx", "pelvis_ty", "lumbar_extension",
+    "hip_flexion_r", "knee_angle_r", "ankle_angle_r", "mtp_angle_r", "arm_flex_r", "elbow_flex_r",
+    "hip_flexion_l", "knee_angle_l", "ankle_angle_l", "mtp_angle_l", "arm_flex_l", "elbow_flex_l",
+)
+SECTION_33_CONFIGURATION = {
+    "pelvis_list": 0.0, "pelvis_rotation": 0.0, "lumbar_bending": 0.0, "lumbar_rotation": 0.0,
+    "pelvis_tz": 0.0,
+    "hip_adduction_r": 0.0, "hip_rotation_r": 0.0, "hip_adduction_l": 0.0, "hip_rotation_l": 0.0,
+    "subtalar_angle_r": 0.0, "subtalar_angle_l": 0.0,
+    "arm_add_r": 0.0, "arm_rot_r": 0.0, "arm_add_l": 0.0, "arm_rot_l": 0.0,
+    "pro_sup_r": 1.48353, "pro_sup_l": 1.48353,
+    "wrist_flex_r": 0.0, "wrist_dev_r": 0.0, "wrist_flex_l": 0.0, "wrist_dev_l": 0.0,
+}
+APPROVAL_P1_P3 = "PR #51 review 6180393804 (spec Section 37: P1-P3)"
 
 
 # ---------------------------------------------------------------------------
@@ -258,6 +284,24 @@ class IKSettings:
                        "ftol": self.ftol, "xtol": self.xtol, "gtol": self.gtol, "max_nfev": self.max_nfev,
                        "rank_rtol": self.rank_rtol},
         }
+
+
+def approved_sagittal_settings(description: str, toe_segment_markers: bool = False) -> IKSettings:
+    """The approved IK coordinate configuration (spec Section 37, P2 and P3).
+
+    The 16 sagittal coordinates are free; every other independent coordinate is
+    locked at its Section 33.1 value; ``mtp_angle_r/l`` are locked at 0 unless
+    the marker set has toe-segment markers (``toe_segment_markers=True``);
+    ``coordinate_bounds = "none"`` (out-of-range frames are flagged, never
+    clamped). The marker set, mapping and weights (P1) are a separate input.
+    """
+    locked = {c: CoordinateLock(v, "spec Section 33.1 configuration (Section 37 P2)")
+              for c, v in SECTION_33_CONFIGURATION.items()}
+    if not toe_segment_markers:
+        for c in ("mtp_angle_r", "mtp_angle_l"):
+            locked[c] = CoordinateLock(0.0, "no toe-segment marker (spec Section 37 P2; Section 33.1 gate 3)")
+    free = tuple(c for c in SAGITTAL_COORDINATES if c not in locked)
+    return IKSettings(free, locked, "none", description, approval_reference=APPROVAL_P1_P3)
 
 
 # ---------------------------------------------------------------------------
@@ -431,8 +475,17 @@ def solve_inverse_kinematics(
     mapping: MarkerMapping,
     settings: IKSettings,
     frames: slice | np.ndarray | None = None,
+    backend: Literal["least_squares", "opensim"] = "least_squares",
+    opensim_accuracy: float = 1e-10,
 ) -> IKResult:
     """Run marker-only IK on ``trial`` (see the module docstring).
+
+    ``backend="least_squares"`` (default) is the in-project solver;
+    ``backend="opensim"`` runs OpenSim 4.6's ``InverseKinematicsSolver`` with the
+    same mapping, weights, locks and bounds (:mod:`.opensim_ik`, assembly
+    accuracy ``opensim_accuracy``). Both share the status, rank, residual and
+    range post-processing; ``iterations`` is 0 for the OpenSim backend (OpenSim
+    does not expose it).
 
     ``model`` is the ``.osim`` XML (bytes or path) or a BIO-02
     :class:`~.scaling.ScaledModel` (its scaled ``osim_xml``). ``trial`` must be
@@ -441,6 +494,8 @@ def solve_inverse_kinematics(
     """
     if not isinstance(trial, MarkerTrial):
         raise IKError("IK input must be a MarkerTrial (marker positions only)")
+    if backend not in ("least_squares", "opensim"):
+        raise IKError(f"backend must be 'least_squares' or 'opensim'; got {backend!r}")
     trial.require_si()
     xml = _model_xml(model)
     kin = OsimKinematics(xml)
@@ -491,6 +546,15 @@ def solve_inverse_kinematics(
     locked_idx = [(indep.index(c), v) for c, v in base.items()]
     x_start = q0.copy()
     cold = True
+    os_solutions: dict[int, tuple[np.ndarray, bool]] = {}
+    if backend == "opensim":
+        from running_contact_validation.biomechanics import opensim_ik
+
+        has = [k for k in range(n) if (~np.isnan(y[k]).any(axis=1)).any()]
+        sols = opensim_ik.solve_frames(
+            xml, free, base, dict(zip(free, (float(v) for v in q0), strict=True)), bounded,
+            model_markers, weights, [float(t) for t in trial.timestamps[sel][has]], y[has], opensim_accuracy)
+        os_solutions = dict(zip(has, sols, strict=True))
 
     for k in range(n):
         present = ~np.isnan(y[k]).any(axis=1)
@@ -517,47 +581,23 @@ def solve_inverse_kinematics(
             _, jm = kin.marker_jacobian(full_q(x), pm, free)
             return (swk[:, :, None] * jm).reshape(-1, len(free))
 
-        if cold:
-            # Cold start (first frame, or after a failed frame): fit the free
-            # translations alone first, so that a distant lab origin does not
-            # drive the rotations into a 2*pi-equivalent or wrong local minimum.
-            # This only changes the starting point, not the objective.
-            tr = [j for j, c in enumerate(free) if kin.motion_types[c] == "translational"]
-            if tr:
-                x_cold = x_start.copy()
-
-                def fun_t(xt: np.ndarray, x0=x_cold, tr=tr) -> np.ndarray:
-                    x = x0.copy()
-                    x[tr] = xt
-                    return fun(x)
-
-                def jac_t(xt: np.ndarray, x0=x_cold, tr=tr) -> np.ndarray:
-                    x = x0.copy()
-                    x[tr] = xt
-                    return jac(x)[:, tr]
-
-                pre = least_squares(fun_t, x_start[tr], jac=jac_t, method="trf",
-                                    bounds=(lo[tr], hi[tr]) if bounded else (-np.inf, np.inf),
-                                    max_nfev=settings.max_nfev)
-                x_start = x_start.copy()
-                x_start[tr] = pre.x
-        sol = least_squares(fun, x_start, jac=jac, method="trf",
-                            bounds=(lo, hi) if bounded else (-np.inf, np.inf),
-                            ftol=settings.ftol, xtol=settings.xtol, gtol=settings.gtol,
-                            max_nfev=settings.max_nfev, x_scale=1.0)
-        x = sol.x
+        if backend == "opensim":
+            x, success = os_solutions[k]
+            nfev = 0
+        else:
+            x, success, nfev = _least_squares_frame(fun, jac, x_start, cold, free, kin, lo, hi, bounded, settings)
         pos, jm = kin.marker_jacobian(full_q(x), pm, free)
         jw = (swk[:, :, None] * jm).reshape(-1, len(free))
         s = np.linalg.svd(jw, compute_uv=False)
         r = int(np.sum(s > settings.rank_rtol * (s[0] if s.size else 0.0))) if s.size else 0
         rank[k] = r
         cond[k] = float(s[0] / s[-1]) if s.size == len(free) and s[-1] > 0 else math.inf
-        iters[k] = int(sol.nfev)
+        iters[k] = int(nfev)
         e = pos - yk
         res_out[k, present] = e
         cost[k] = float(np.sum((swk * e) ** 2))
         q_out[k, free_idx] = x
-        if not sol.success:
+        if not success:
             status.append("not_converged")
             x_start, cold = q0.copy(), True
         elif r < len(free):
@@ -607,3 +647,36 @@ def solve_inverse_kinematics(
         mapping=mapping,
         settings=settings,
     )
+
+
+def _least_squares_frame(fun, jac, x_start, cold, free, kin, lo, hi, bounded, settings):
+    """One frame of the least-squares backend: ``(x, success, nfev)``."""
+    if cold:
+        # Cold start (first frame, or after a failed frame): fit the free
+        # translations alone first, so that a distant lab origin does not
+        # drive the rotations into a 2*pi-equivalent or wrong local minimum.
+        # This only changes the starting point, not the objective.
+        tr = [j for j, c in enumerate(free) if kin.motion_types[c] == "translational"]
+        if tr:
+            x_cold = x_start.copy()
+
+            def fun_t(xt: np.ndarray) -> np.ndarray:
+                x = x_cold.copy()
+                x[tr] = xt
+                return fun(x)
+
+            def jac_t(xt: np.ndarray) -> np.ndarray:
+                x = x_cold.copy()
+                x[tr] = xt
+                return jac(x)[:, tr]
+
+            pre = least_squares(fun_t, x_start[tr], jac=jac_t, method="trf",
+                                bounds=(lo[tr], hi[tr]) if bounded else (-np.inf, np.inf),
+                                max_nfev=settings.max_nfev)
+            x_start = x_start.copy()
+            x_start[tr] = pre.x
+    sol = least_squares(fun, x_start, jac=jac, method="trf",
+                        bounds=(lo, hi) if bounded else (-np.inf, np.inf),
+                        ftol=settings.ftol, xtol=settings.xtol, gtol=settings.gtol,
+                        max_nfev=settings.max_nfev, x_scale=1.0)
+    return sol.x, bool(sol.success), int(sol.nfev)

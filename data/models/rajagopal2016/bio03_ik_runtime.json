@@ -1,0 +1,161 @@
+{
+ "generator": "scripts/bio03_ik_runtime.py",
+ "note": "SYNTHETIC trials and fixture settings; wall-clock medians of 3 runs on one machine (machine dependent).",
+ "opensim_version": "version 4.6-2026-06-22-85aaf64, build date 18:15:35 Jun 22 2026",
+ "python": "3.11.18",
+ "numpy": "2.4.6",
+ "platform": "Linux-6.18.44-fc-v1157-x86_64-with-glibc2.39",
+ "processor": "x86_64",
+ "cases": [
+  {
+   "n_frames": 30,
+   "n_markers": 54,
+   "n_free": 14,
+   "coordinate_bounds": "none",
+   "opensim_accuracy": 1e-05,
+   "status_least_squares": [
+    "converged"
+   ],
+   "status_opensim": [
+    "converged"
+   ],
+   "end_to_end_s": {
+    "least_squares": 1.7336638319999906,
+    "opensim": 0.9755422129999829
+   },
+   "opensim_core_s": 0.7011086469999839,
+   "post_processing_s": 0.274433565999999,
+   "least_squares_core_s": 1.4592302659999916,
+   "per_frame_core_ms": {
+    "least_squares": 48.64100886666639,
+    "opensim": 23.370288233332797
+   },
+   "max_abs_coordinate_difference": 0.013683370670646053,
+   "rms_error_vs_truth": {
+    "least_squares": 0.003759733813778383,
+    "opensim": 0.0038690053881130226
+   },
+   "max_weighted_cost_ratio_ls_over_opensim": 0.99984448746838
+  },
+  {
+   "n_frames": 30,
+   "n_markers": 54,
+   "n_free": 14,
+   "coordinate_bounds": "none",
+   "opensim_accuracy": 1e-10,
+   "status_least_squares": [
+    "converged"
+   ],
+   "status_opensim": [
+    "converged"
+   ],
+   "end_to_end_s": {
+    "least_squares": 1.7277309810000077,
+    "opensim": 1.5016130540000177
+   },
+   "opensim_core_s": 1.1359961299999952,
+   "post_processing_s": 0.36561692400002244,
+   "least_squares_core_s": 1.3621140569999852,
+   "per_frame_core_ms": {
+    "least_squares": 45.40380189999951,
+    "opensim": 37.86653766666651
+   },
+   "max_abs_coordinate_difference": 2.2596817883524523e-07,
+   "rms_error_vs_truth": {
+    "least_squares": 0.003759733813778383,
+    "opensim": 0.003759732127638174
+   },
+   "max_weighted_cost_ratio_ls_over_opensim": 1.0000000000000056
+  },
+  {
+   "n_frames": 200,
+   "n_markers": 54,
+   "n_free": 14,
+   "coordinate_bounds": "none",
+   "opensim_accuracy": 1e-05,
+   "status_least_squares": [
+    "converged"
+   ],
+   "status_opensim": [
+    "converged"
+   ],
+   "end_to_end_s": {
+    "least_squares": 10.793560079999992,
+    "opensim": 5.201521038999999
+   },
+   "opensim_core_s": 3.913993421999976,
+   "post_processing_s": 1.2875276170000234,
+   "least_squares_core_s": 9.506032462999968,
+   "per_frame_core_ms": {
+    "least_squares": 47.53016231499984,
+    "opensim": 19.56996710999988
+   },
+   "max_abs_coordinate_difference": 0.014965161049357939,
+   "rms_error_vs_truth": {
+    "least_squares": 0.004307159743259612,
+    "opensim": 0.004542446800680771
+   },
+   "max_weighted_cost_ratio_ls_over_opensim": 0.999990529415994
+  },
+  {
+   "n_frames": 200,
+   "n_markers": 54,
+   "n_free": 14,
+   "coordinate_bounds": "none",
+   "opensim_accuracy": 1e-10,
+   "status_least_squares": [
+    "converged"
+   ],
+   "status_opensim": [
+    "converged"
+   ],
+   "end_to_end_s": {
+    "least_squares": 11.425414316000001,
+    "opensim": 8.414196946999994
+   },
+   "opensim_core_s": 6.752820179999958,
+   "post_processing_s": 1.6613767670000357,
+   "least_squares_core_s": 9.764037548999966,
+   "per_frame_core_ms": {
+    "least_squares": 48.82018774499983,
+    "opensim": 33.76410089999979
+   },
+   "max_abs_coordinate_difference": 2.2596817883524523e-07,
+   "rms_error_vs_truth": {
+    "least_squares": 0.004307159743259612,
+    "opensim": 0.004307159354206862
+   },
+   "max_weighted_cost_ratio_ls_over_opensim": 1.0000000000000826
+  },
+  {
+   "n_frames": 30,
+   "n_markers": 54,
+   "n_free": 14,
+   "coordinate_bounds": "template_ranges",
+   "opensim_accuracy": 1e-10,
+   "status_least_squares": [
+    "converged"
+   ],
+   "status_opensim": [
+    "converged"
+   ],
+   "end_to_end_s": {
+    "least_squares": 1.5864301660000137,
+    "opensim": 1.2337871059999657
+   },
+   "opensim_core_s": 1.2167029629999888,
+   "post_processing_s": 0.017084142999976848,
+   "least_squares_core_s": 1.569346023000037,
+   "per_frame_core_ms": {
+    "least_squares": 52.31153410000123,
+    "opensim": 40.55676543333296
+   },
+   "max_abs_coordinate_difference": 1.0895220931006477e-07,
+   "rms_error_vs_truth": {
+    "least_squares": 0.003759733803103273,
+    "opensim": 0.0037597332562033757
+   },
+   "max_weighted_cost_ratio_ls_over_opensim": 0.9999999999993802
+  }
+ ]
+}

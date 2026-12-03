@@ -505,3 +505,76 @@ def test_two_pi_equivalent_solution_is_flagged_not_corrected():
     assert np.nanmax(r.residual_norm_m) <= RESIDUAL_TOL_M  # same marker positions...
     d = {x.coordinate: x for x in r.coordinate_diagnostics}["ankle_angle_r"]
     assert d.frames_above_range == (0, 1)  # ...but reported outside the template range
+
+
+# ---------------------------------------------------------------------------
+# Approved configuration (spec Section 37) and the OpenSim backend
+# ---------------------------------------------------------------------------
+
+
+def test_approved_sagittal_settings_match_section_37():
+    st = ik.approved_sagittal_settings("synthetic check")
+    assert st.coordinate_bounds == "none" and st.approved
+    assert set(st.free_coordinates) == set(ik.SAGITTAL_COORDINATES) - {"mtp_angle_r", "mtp_angle_l"}
+    assert st.free_coordinates == fx.FREE
+    assert {k: v.value for k, v in st.locked_coordinates.items()} == fx.LOCKED
+    assert set(st.free_coordinates) | set(st.locked_coordinates) == set(KIN.independent_coordinates)
+    toe = ik.approved_sagittal_settings("synthetic check", toe_segment_markers=True)
+    assert "mtp_angle_r" in toe.free_coordinates and len(toe.free_coordinates) == 16
+    # the approved settings work as-is on the template (mapping P1 is still an input)
+    r = ik.solve_inverse_kinematics(make_trial(synth(POSES[:3])), TEMPLATE_XML, mapping(), st)
+    assert set(r.status) == {"converged"} and max_q_error(r, POSES[:3]) <= RECOVERY_TOL
+    assert r.report()["scientific_settings_approved"] is False  # the fixture mapping is not approved
+
+
+def test_internal_layer_does_not_import_opensim():
+    import subprocess
+    import sys
+
+    code = ("import sys; import running_contact_validation.biomechanics.inverse_kinematics; "
+            "print('opensim' in sys.modules)")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+    assert out.stdout.strip() == "False"
+
+
+@pytest.mark.parametrize("label", ["template_noise_dropout", "scaled_noise"])
+def test_opensim_backend_matches_least_squares_and_reference(label):
+    pytest.importorskip("opensim")
+    case = next(c for c in REF["cases"] if c["label"] == label)
+    xml, trial, mp, _ = ref_inputs(case)
+    r_os = ik.solve_inverse_kinematics(trial, xml, mp, settings("none"), backend="opensim")
+    r_ls = ik.solve_inverse_kinematics(trial, xml, mp, settings("none"))
+    assert r_os.status == r_ls.status and set(r_os.status) == {"converged"}
+    assert np.all(r_os.iterations == 0)
+    np.testing.assert_allclose(r_os.coordinates, r_ls.coordinates, rtol=0, atol=5e-7)
+    for k, q in enumerate(case["opensim_coordinates"]):
+        for c in fx.FREE:
+            assert abs(r_os.as_mapping(k)[c] - q[c]) <= 5e-7, (k, c)
+    assert np.all(r_ls.weighted_cost_m2 <= r_os.weighted_cost_m2 * (1 + 1e-9) + 1e-15)
+
+
+def test_opensim_backend_bounds_and_failure_reporting():
+    pytest.importorskip("opensim")
+    case = next(c for c in REF["cases"] if c["label"] == "template_knee_beyond_range")
+    xml, trial, mp, _ = ref_inputs(case)
+    # unclamped ("none"): the true knee angle beyond the range is recovered and flagged
+    r = ik.solve_inverse_kinematics(trial, xml, mp, settings("none"), backend="opensim")
+    assert set(r.status) == {"converged"}
+    assert max(abs(r.coordinate("knee_angle_r")[k] - p["knee_angle_r"]) for k, p in
+               enumerate(case["true_coordinates"])) <= 1e-7
+    d = {x.coordinate: x for x in r.coordinate_diagnostics}["knee_angle_r"]
+    assert d.frames_above_range == tuple(range(len(case["true_coordinates"])))
+    # clamped at accuracy 1e-10 OpenSim's assembler cannot converge: reported, not retried
+    rb = ik.solve_inverse_kinematics(trial, xml, mp, settings("template_ranges"), backend="opensim")
+    assert "not_converged" in rb.status and not rb.valid.all()
+    rb7 = ik.solve_inverse_kinematics(trial, xml, mp, settings("template_ranges"), backend="opensim",
+                                      opensim_accuracy=1e-7)
+    assert set(rb7.status) == {"converged"}
+    for k, q in enumerate(case["opensim_coordinates"]):
+        assert abs(rb7.as_mapping(k)["knee_angle_r"] - q["knee_angle_r"]) <= 1e-6
+
+
+def test_backend_name_is_checked():
+    with pytest.raises(ik.IKError, match="backend"):
+        ik.solve_inverse_kinematics(make_trial(synth(POSES[:1])), TEMPLATE_XML, mapping(), settings(),
+                                    backend="ipopt")  # type: ignore[arg-type]
