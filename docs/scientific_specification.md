@@ -1,6 +1,6 @@
 # Scientific Specification: Running Contact Validation
 
-**Status:** Draft 1.9 — FEniCSx/DOLFINx, Green–Lagrange-rate state-free viscosity, exact unilateral normal contact (Section 26; the regularized penalty of Section 25.3 is retained as verification baseline), moving-belt laboratory/belt frame kinematics (Section 27), a corotational Euler–Bernoulli whole-plate beam with an exact rigid-section slot bond (Section 28), generalized-alpha time integration (Section 29), the shoe-component foot-interface/ground-wrench contract (Section 30), the FE-10 numerical choices (Section 31), exact Coulomb shoe–ground friction (Section 32), and the full-body OpenSim body model with its generic scaling template (Section 33) approved for the initial implementation. Friction coefficients (to be measured), treadmill periodicity, and full-system periodic solving remain open.
+**Status:** Draft 1.9 — FEniCSx/DOLFINx, Green–Lagrange-rate state-free viscosity, exact unilateral normal contact (Section 26; the regularized penalty of Section 25.3 is retained as verification baseline), moving-belt laboratory/belt frame kinematics (Section 27), a corotational Euler–Bernoulli whole-plate beam with an exact rigid-section slot bond (Section 28), generalized-alpha time integration (Section 29), the shoe-component foot-interface/ground-wrench contract (Section 30), the FE-10 numerical choices (Section 31), exact Coulomb shoe–ground friction (Section 32), the full-body OpenSim body model with its generic scaling template (Section 33), and the motion-capture data sources (static force-plate body weighing and C3D import via ezc3d, Section 34) approved for the initial implementation. Friction coefficients (to be measured), treadmill periodicity, and full-system periodic solving remain open.
 **Purpose:** Predict ground reaction forces (GRFs) from measured internal human kinematics and an independently parameterized shoe–ground model, then validate against withheld force-plate measurements.
 
 ## 1. Scientific objective and independence
@@ -1072,3 +1072,20 @@ Remaining gates (D11 and D12):
 3. **MTP coordinate:** no marker lies on the toes. Whether `mtp_angle` is prescribed, fixed, or tied to the shoe forefoot is open (D11/D13).
 4. **Marker set and mapping** for the intended datasets (D11).
 5. **Foot–shoe registration (D12):** the attachment body or bodies, the transform, and the out-of-plane projection rule.
+
+## 34. Decision update — motion-capture data sources (v2.3, 2026-12-03)
+
+**Decision authority:** The researcher approved both items. They first asked for them in the PR #46 review (BIO-01, issue #28), review 6175788768: "Can you approve force plates as a source of body weight, allow ezc3d as a dependency and support C3D reading". They then confirmed directly: "please approve both of these requests". This section resolves open questions Q1 and Q2 of `docs/mocap_input_schema.md` §7. All earlier approvals, including Section 1 and Section 33.1 (S3(i), S5), are unchanged.
+
+| Topic | Approved choice | Scope / caveat |
+| --- | --- | --- |
+| Body-mass source | Static standing force-plate weighing may supply the measured `m_subject` of Section 33.1 S3(i), as `m = W / g`. `W` is the static vertical force and `g` = 9.80665 m/s² (Section 3). Anthropometry source label: `force_plate_static`. | Masses only; the label is rejected for heights and lengths. It applies only to a static standing weighing. Ground reactions, moments, COP and events from running trials remain validation-only (Section 1). They must never enter scaling, IK, initialization or periodic fitting. |
+| C3D import | Lab data may be read directly from C3D with the `ezc3d` package (`ezc3d>=1.7.2`, from PyPI wheels, pinned in `uv.lock`). Its use is limited to the reader `read_c3d` in `biomechanics/mocap_adapters.py`, which produces the neutral `LabExport`. | The C3D reader follows the routing rules listed after this table. TRC import remains supported. |
+
+The C3D reader must:
+- Import only marker points into the prediction input.
+- Give points from the `FORCES`, `MOMENTS`, `ANGLES`, `POWERS`, `SCALARS` and `REACTIONS` type groups non-marker kinds.
+- Class unlisted points whose labels look force-like as force channels, which never reach the prediction side.
+- Treat negative-residual and NaN samples as missing.
+- Copy analog (force-plate) channels only to the validation-only record.
+- Never read the `EVENT` section.
