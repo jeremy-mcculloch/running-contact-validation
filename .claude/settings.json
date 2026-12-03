@@ -6,7 +6,7 @@
       "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)",
       "Bash(git add:*)", "Bash(git commit:*)", "Bash(git fetch:*)",
       "Bash(git push -u origin claude/:*)", "Bash(git push origin claude/:*)",
-      "Bash(uv run:*)", "Bash(uv sync:*)",
+      "Bash(uv run:*)", "Bash(uv sync:*)", "Bash(uv add:*)",
       "Bash(docker compose:*)", "Bash(docker info:*)", "Bash(dockerd:*)"
     ],
     "deny": [
