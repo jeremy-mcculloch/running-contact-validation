@@ -7,12 +7,11 @@ Writes ``data/models/rajagopal2016/bio02_synthetic_scaling_report.json``:
   assumptions, derived quantities, residuals, S5 checks);
 * ``default_pose``: human-only COM and ``I_eff`` at the default pose (BIO-00
   evaluator), also normalized as ``I_eff / (m H^2)``. No anthropometric norm
-  is asserted (see ``docs/bio02_scaling.md`` section 6);
-* ``inertia_rule_sensitivity``: the jump of the OpenSim rule at equal factors
-  and, for every reference case, the OpenSim rule
-  (used) against the affine-stretch alternative (proposal only, not used):
-  per-body relative tensor difference and the ``I_eff`` difference over the
-  reference poses.
+  is asserted (see ``docs/bio02_scaling.md`` section 7);
+* ``inertia_rule_sensitivity``: the jump of OpenSim's rule at equal factors
+  and, for every reference case, the approved affine-stretch rule (used, spec
+  Section 36) against OpenSim's cylinder rule (cross-check): per-body relative
+  tensor difference and the ``I_eff`` difference over the reference poses.
 
 Usage::
 
@@ -44,22 +43,17 @@ HEIGHT_M = 1.75
 EXAMPLE = "nonuniform_mirrored"
 
 
-def _model(case: dict) -> sc.ScaledModel:
+def _model(case: dict, inertia_rule: str = "affine") -> sc.ScaledModel:
     a = SubjectAnthropometry("SYN01", case["mass_kg"], HEIGHT_M, "synthetic", "synthetic")
     ss = sc.ScaleFactorSet.from_mapping(case["factors"], "synthetic", f"reference case {case['label']}",
                                         [tuple(x) for x in case["declared_asymmetries"]])
-    return sc.scale_model(a, ss)
+    return sc.scale_model(a, ss, inertia_rule=inertia_rule)
 
 
-def _with_affine(model: tools.OsimModel, scaled: sc.ScaledModel) -> tools.OsimModel:
-    bodies = {}
-    for name, b in model.bodies.items():
-        seg = scaled.segments[name]
-        i = sc.affine_stretch_inertia(seg.template_inertia_kg_m2, seg.geometry_factors)
-        i = i * seg.mass_kg / seg.template_mass_kg
-        bodies[name] = tools.Body(name, b.mass, b.mass_center, i)
-    out = tools.OsimModel(**{**model.__dict__, "bodies": bodies})
-    return out
+def _with_inertias(model: tools.OsimModel, other: sc.ScaledModel) -> tools.OsimModel:
+    bodies = {name: tools.Body(name, b.mass, b.mass_center, np.array(other.segments[name].inertia_kg_m2))
+              for name, b in model.bodies.items()}
+    return tools.OsimModel(**{**model.__dict__, "bodies": bodies})
 
 
 def build() -> dict:
@@ -71,18 +65,18 @@ def build() -> dict:
         for case in ref["cases"]:
             scaled = _model(case)
             om = tools.load_osim(scaled.write_osim(pathlib.Path(tmp) / f"{case['label']}.osim"))
-            alt = _with_affine(om, scaled)
+            alt = _with_inertias(om, _model(case, "opensim"))
             per_body = {}
             for name, seg in scaled.segments.items():
                 ia = alt.bodies[name].inertia
-                per_body[name] = float(np.linalg.norm(seg.inertia_kg_m2 - ia) / np.linalg.norm(ia))
+                per_body[name] = float(np.linalg.norm(ia - seg.inertia_kg_m2) / np.linalg.norm(seg.inertia_kg_m2))
             ieff = []
             for q in poses:
                 qi = {k: v for k, v in q.items() if k not in om.dependent_coordinates}
                 ks = tools.kinematic_state(om, qi)
                 a = tools.sagittal_inertia_closed_form(om, ks)
                 b = tools.sagittal_inertia_closed_form(alt, ks)
-                ieff.append({"opensim_rule_kg_m2": a, "affine_rule_kg_m2": b, "relative_difference": (a - b) / b})
+                ieff.append({"affine_rule_kg_m2": a, "opensim_rule_kg_m2": b, "relative_difference": (b - a) / a})
             sens[case["label"]] = {
                 "max_relative_body_inertia_difference": max(per_body.values()),
                 "per_body_relative_inertia_difference": per_body,
@@ -120,8 +114,8 @@ def build() -> dict:
         "height_m": HEIGHT_M,
         **example,
         "inertia_rule_sensitivity": {
-            "note": "OpenSim rule (used, spec 33.1 S3(i)) vs affine-stretch rule (proposal only, not used). "
-                    "Identical for equal factors.",
+            "note": "Affine-stretch rule (used, spec Section 36) vs OpenSim cylinder rule (cross-check only); "
+                    "relative differences are (OpenSim - affine) / affine. Identical for equal factors.",
             "cases": sens,
             "opensim_rule_jump_at_identity": {
                 "note": "max relative change of a diagonal moment when one factor moves from 1 to 1 + 1e-6 "

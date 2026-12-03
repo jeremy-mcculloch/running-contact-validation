@@ -15,13 +15,15 @@ Phase 1B model uses (spec Section 33.1, S4(ii)):
 * body COMs, scaled component-wise by the body's own factors;
 * masses by the approved S3(i) rule ``m_i = m_subject m_i,template /
   m_template`` (OpenSim's ``preserve_mass_distribution``);
-* inertias by OpenSim's ``Body::scaleInertialProperties`` with
-  ``scaleMass = false`` followed by ``Body::scaleMass(m_subject /
-  m_template)``. For a body with equal factors this is exactly ``I_i =
-  (m_i / m_i,template) s^2 I_i,template``. For unequal factors OpenSim
-  replaces the diagonal by that of an equivalent solid cylinder (see
-  :func:`opensim_scale_inertia`); this is reproduced exactly and is flagged
-  for review in ``docs/bio02_scaling.md`` section 5.
+* inertias by the approved **affine-stretch rule** (spec Section 36, PR #50
+  review 6179447034): with ``J = tr(I)/2 1 - I`` the template's second-moment
+  tensor about the COM and ``S = diag(s)``, ``I_i = (m_i / m_i,template)
+  (tr(J') 1 - J')`` with ``J' = S J S`` (:func:`affine_stretch_inertia`).
+  For equal factors this is exactly ``(m_i / m_i,template) s^2
+  I_i,template``, identical to OpenSim. OpenSim's own rule for unequal factors
+  (a discontinuous cylinder approximation, :func:`opensim_scale_inertia`) is
+  kept, selectable with ``inertia_rule="opensim"``, only as the cross-check
+  against OpenSim-generated models.
 
 The geometric scale factors themselves are an **input** to this module. The
 approved way to obtain them from a subject is S2(i), marker pairs from a
@@ -222,7 +224,7 @@ class ScaledSegment:
     geometry_factors: tuple[float, float, float]
     factor_source: str
     factor_description: str
-    inertia_rule: str  # "uniform" or "opensim_cylinder"
+    inertia_rule: str  # "uniform", "affine" or (cross-check only) "opensim_cylinder"
     frame: str
 
     @property
@@ -255,6 +257,15 @@ class ScaledModel:
     translation_multipliers: dict[str, dict[str, float]]
     checks: tuple[CheckResult, ...]
     osim_xml: bytes
+    inertia_rule: str = "affine"
+
+    @property
+    def inertia_rule_description(self) -> str:
+        if self.inertia_rule == "opensim":
+            return ("CROSS-CHECK ONLY: OpenSim 4.6 Body::scaleInertialProperties(scaleMass=false) then "
+                    "scaleMass(m_subject/m_template); unequal factors use OpenSim's cylinder approximation")
+        return ("affine stretch (spec Section 36): I = (m_i/m_i,template)(tr(J') 1 - J'), J' = S J S, "
+                "J = tr(I_template)/2 1 - I_template; equal factors: I = (m_i/m_i,template) s^2 I_template")
 
     @property
     def total_mass_kg(self) -> float:
@@ -324,11 +335,7 @@ class ScaledModel:
                 "template_sha256": self.template_sha256,
                 "template_total_mass_kg": self.template_total_mass_kg,
                 "mass_rule": "S3(i): m_i = m_subject * m_i,template / m_template (OpenSim preserve_mass_distribution)",
-                "inertia_rule": (
-                    "OpenSim 4.6 Body::scaleInertialProperties(scaleMass=false) then scaleMass(m_subject/m_template); "
-                    "equal factors: I = (m_i/m_i,template) s^2 I_template; unequal factors: OpenSim cylinder "
-                    "approximation (docs/bio02_scaling.md section 5)"
-                ),
+                "inertia_rule": self.inertia_rule_description,
                 "com_rule": "COM scaled component-wise by the body's own factors",
                 "geometry_rule": "joint frames and markers scaled by their parent body's factors; CustomJoint "
                 "translation functions multiplied by a.s_parent (ground parent not scaled)",
@@ -503,8 +510,13 @@ def scale_model(
     scale_set: ScaleFactorSet,
     template_path: str | pathlib.Path = TEMPLATE_PATH,
     expected_sha256: str | None = TEMPLATE_SHA256,
+    inertia_rule: str = "affine",
 ) -> ScaledModel:
-    """Scale the approved template to a subject (spec Section 33.1, S3(i) and S4(ii)).
+    """Scale the approved template to a subject (spec Sections 33.1 and 36).
+
+    ``inertia_rule`` is ``"affine"`` (approved, spec Section 36) or
+    ``"opensim"`` (OpenSim 4.6's cylinder rule; for cross-checks against
+    OpenSim-scaled models only). The two agree when a body's factors are equal.
 
     ``anthropometry.body_mass_kg`` is ``m_subject``; ``anthropometry.height_m``
     (stature) is required and recorded in the report. ``scale_set`` must give
@@ -514,6 +526,8 @@ def scale_model(
     Raises :class:`ScalingError` if the inputs are incomplete or if any
     acceptance check fails; the failing checks are in the message.
     """
+    if inertia_rule not in ("affine", "opensim"):
+        raise ScalingError(f"inertia_rule must be 'affine' or 'opensim', got {inertia_rule!r}")
     if anthropometry.height_m is None:
         raise ScalingError("stature (height_m) is a required scaling input")
     tpath = pathlib.Path(template_path)
@@ -550,7 +564,12 @@ def scale_model(
         com_t = _floats(b.findtext("mass_center"))
         ixx, iyy, izz, ixy, ixz, iyz = _floats(b.findtext("inertia"))
         i_t = np.array([[ixx, ixy, ixz], [ixy, iyy, iyz], [ixz, iyz, izz]])
-        i_geom, rule = opensim_scale_inertia(i_t, m_t, s)
+        if inertia_rule == "opensim":
+            i_geom, rule = opensim_scale_inertia(i_t, m_t, s)
+        elif fac[name].is_uniform:
+            i_geom, rule = i_t * (s[0] * s[0]), "uniform"
+        else:
+            i_geom, rule = affine_stretch_inertia(i_t, s), "affine"
         mass = m_t * mass_factor
         inertia = i_geom * mass_factor
         com = com_t * s
@@ -644,6 +663,7 @@ def scale_model(
         translation_multipliers=multipliers,
         checks=(),
         osim_xml=xml,
+        inertia_rule=inertia_rule,
     )
     checks = acceptance_checks(provisional)
     result = dataclasses.replace(provisional, checks=checks)
@@ -731,18 +751,19 @@ def acceptance_checks(model: ScaledModel) -> tuple[CheckResult, ...]:
 
 
 # ---------------------------------------------------------------------------
-# Sensitivity alternative (NOT approved; for the S3 inertia-rule question only)
+# Approved inertia rule for unequal factors (spec Section 36)
 # ---------------------------------------------------------------------------
 
 
 def affine_stretch_inertia(inertia: np.ndarray, factors: Iterable[float]) -> np.ndarray:
     """Inertia of the template body after an affine stretch ``x -> diag(s) x`` at unchanged mass.
 
-    PROPOSAL ONLY, not approved and not used by :func:`scale_model`. With the
-    second-moment tensor ``J = tr(I)/2 * 1 - I`` about the COM, a stretch gives
-    ``J' = S J S`` and ``I' = tr(J') 1 - J'``. It equals OpenSim's rule for
-    equal factors and is reported as a sensitivity for unequal factors
-    (``docs/bio02_scaling.md`` section 5).
+    Approved in PR #50 review 6179447034 (spec Section 36) and used by
+    :func:`scale_model`. With the second-moment tensor ``J = tr(I)/2 * 1 - I``
+    about the COM, a stretch gives ``J' = S J S`` and ``I' = tr(J') 1 - J'``.
+    It is exact for the template's mass distribution stretched by ``S``,
+    continuous in ``s``, equal to OpenSim's rule for equal factors, and it
+    preserves positive (semi-)definiteness and the triangle inequality.
     """
     i = np.asarray(inertia, dtype=float)
     s = np.diag([float(x) for x in factors])

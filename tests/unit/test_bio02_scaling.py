@@ -44,11 +44,11 @@ def subject(mass: float = 70.0, height: float = 1.75) -> SubjectAnthropometry:
     return SubjectAnthropometry("SYN01", mass, height, "synthetic", "synthetic")
 
 
-def case_model(label: str) -> sc.ScaledModel:
+def case_model(label: str, inertia_rule: str = "affine") -> sc.ScaledModel:
     c = CASES[label]
     ss = sc.ScaleFactorSet.from_mapping(c["factors"], "synthetic", f"reference case {label}",
                                         [tuple(x) for x in c["declared_asymmetries"]])
-    return sc.scale_model(subject(c["mass_kg"]), ss)
+    return sc.scale_model(subject(c["mass_kg"]), ss, inertia_rule=inertia_rule)
 
 
 def load_scaled(model: sc.ScaledModel, tmp_path: pathlib.Path) -> tools.OsimModel:
@@ -89,7 +89,8 @@ def test_reference_provenance():
 
 @pytest.mark.parametrize("label", sorted(CASES))
 def test_scaled_properties_match_opensim(label):
-    model = case_model(label)
+    """With the cross-check rule ``inertia_rule="opensim"`` everything matches OpenSim."""
+    model = case_model(label, "opensim")
     ref = CASES[label]["opensim"]
     assert set(ref["bodies"]) == set(model.segments)
     for name, b in ref["bodies"].items():
@@ -115,7 +116,7 @@ def test_scaled_properties_match_opensim(label):
 @pytest.mark.parametrize("label", sorted(CASES))
 def test_scaled_osim_kinematics_match_opensim(label, tmp_path):
     """The written .osim, read by the independent BIO-00 evaluator, reproduces OpenSim."""
-    model = case_model(label)
+    model = case_model(label, "opensim")
     scaled = load_scaled(model, tmp_path)
     ev = CASES[label]["evaluation"]
     assert scaled.total_mass == pytest.approx(ev["total_mass_kg"], rel=1e-14)
@@ -199,7 +200,9 @@ def test_per_segment_nonuniform_factors_scale_each_quantity_by_its_own_body():
     for name, b in TEMPLATE.bodies.items():
         np.testing.assert_allclose(model.segments[name].com_m, np.array(factors[name]) * b.mass_center, rtol=1e-15)
         assert model.segments[name].mass_kg == pytest.approx(77.0 * b.mass / M_TEMPLATE, rel=1e-14)
-        assert model.segments[name].inertia_rule == "opensim_cylinder"
+        assert model.segments[name].inertia_rule == "affine"
+        expected = (77.0 / M_TEMPLATE) * sc.affine_stretch_inertia(b.inertia, factors[name])
+        np.testing.assert_allclose(model.segments[name].inertia_kg_m2, expected, rtol=1e-14)
     for jt in TEMPLATE.joints:
         for fr in (jt.parent_frame, jt.child_frame):
             s = np.ones(3) if fr.parent == "ground" else np.array(factors[fr.parent])
@@ -379,3 +382,48 @@ def test_opensim_rule_is_discontinuous_at_equal_factors():
         assert (got[axis, axis] - b.inertia[axis, axis]) / b.inertia[axis, axis] == pytest.approx(jump, abs=0.001)
         affine = sc.affine_stretch_inertia(b.inertia, eps)
         np.testing.assert_allclose(affine, b.inertia, rtol=3e-6)
+
+
+@pytest.mark.parametrize("label", sorted(CASES))
+def test_approved_affine_rule_equals_opensim_for_equal_factors_and_differs_otherwise(label, tmp_path):
+    """Default rule (spec Section 36): geometry and masses identical to OpenSim in every case;
+    inertias identical wherever a body's factors are equal, affine elsewhere."""
+    model = case_model(label)
+    assert model.inertia_rule == "affine"
+    assert model.report()["literature_assumptions"]["inertia_rule"].startswith("affine stretch")
+    ref = CASES[label]["opensim"]
+    for name, b in ref["bodies"].items():
+        seg = model.segments[name]
+        assert seg.mass_kg == pytest.approx(b["mass_kg"], rel=1e-14)
+        np.testing.assert_allclose(seg.com_m, b["com_m"], rtol=0, atol=1e-15)
+        ref_i = np.array(b["inertia_kg_m2"])
+        if seg.inertia_rule == "uniform":
+            np.testing.assert_allclose(inertia6(seg.inertia_kg_m2), ref_i, rtol=0, atol=1e-14 * np.max(np.abs(ref_i)))
+        else:
+            assert seg.inertia_rule == "affine"
+            k = seg.mass_kg / seg.template_mass_kg
+            np.testing.assert_allclose(
+                seg.inertia_kg_m2, k * sc.affine_stretch_inertia(seg.template_inertia_kg_m2, seg.geometry_factors),
+                rtol=1e-14)
+    assert model.all_checks_passed
+    scaled = load_scaled(model, tmp_path)
+    for pose in CASES[label]["evaluation"]["poses"]:
+        ks = tools.kinematic_state(scaled, independent(scaled, pose["q"]))
+        for mk in scaled.markers:
+            x = ks.p[mk["body"]] + ks.R[mk["body"]] @ np.array(mk["location_m"])
+            np.testing.assert_allclose(x, pose["markers_O_m"][mk["name"]], rtol=0, atol=1e-13)
+
+
+def test_affine_rule_is_continuous_at_equal_factors():
+    for b in TEMPLATE.bodies.values():
+        near = sc.scale_model(subject(M_TEMPLATE), sc.ScaleFactorSet.from_mapping(
+            {n: ((1.0, 1.0, 1.0 + 1e-9) if n == b.name else (1.0, 1.0, 1.0)) for n in BODIES}
+            | ({} if not b.name.endswith(("_r", "_l")) else
+               {b.name[:-2] + ("_l" if b.name.endswith("_r") else "_r"): (1.0, 1.0, 1.0 + 1e-9)}),
+            "synthetic", "continuity"))
+        np.testing.assert_allclose(near.segments[b.name].inertia_kg_m2, b.inertia, rtol=1e-8)
+
+
+def test_invalid_inertia_rule_rejected():
+    with pytest.raises(sc.ScalingError, match="inertia_rule"):
+        sc.scale_model(subject(), sc.ScaleFactorSet.uniform(BODIES, 1.0, "synthetic", "x"), inertia_rule="cylinder")

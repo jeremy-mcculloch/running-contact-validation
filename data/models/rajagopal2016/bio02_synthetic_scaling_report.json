@@ -34,7 +34,7 @@
    "template_sha256": "3f5c5f23e486073f2ad2aa4a4967ffe2fcdd582b1e355512bc54f70c36376bf4",
    "template_total_mass_kg": 75.337,
    "mass_rule": "S3(i): m_i = m_subject * m_i,template / m_template (OpenSim preserve_mass_distribution)",
-   "inertia_rule": "OpenSim 4.6 Body::scaleInertialProperties(scaleMass=false) then scaleMass(m_subject/m_template); equal factors: I = (m_i/m_i,template) s^2 I_template; unequal factors: OpenSim cylinder approximation (docs/bio02_scaling.md section 5)",
+   "inertia_rule": "affine stretch (spec Section 36): I = (m_i/m_i,template)(tr(J') 1 - J'), J' = S J S, J = tr(I_template)/2 1 - I_template; equal factors: I = (m_i/m_i,template) s^2 I_template",
    "com_rule": "COM scaled component-wise by the body's own factors",
    "geometry_rule": "joint frames and markers scaled by their parent body's factors; CustomJoint translation functions multiplied by a.s_parent (ground parent not scaled)",
    "unscaled_components": "wrap objects, muscle paths and parameters, display-mesh scale factors (not part of the Phase 1B model, spec Section 33)"
@@ -66,7 +66,7 @@
       0.0,
       0.0
      ],
-     "inertia_rule": "opensim_cylinder",
+     "inertia_rule": "affine",
      "template_inertia_kg_m2": [
       0.1028,
       0.0871,
@@ -76,17 +76,17 @@
       0.0
      ],
      "inertia_kg_m2": [
-      0.10075515168560759,
-      0.10075515168560759,
-      0.04591021338894686,
+      0.09692269960663645,
+      0.08735229901292473,
+      0.045214660923830474,
       0.0,
       0.0,
       0.0
      ],
      "principal_moments_kg_m2": [
-      0.04591021338894686,
-      0.10075515168560759,
-      0.10075515168560759
+      0.045214660923830474,
+      0.08735229901292473,
+      0.09692269960663645
      ]
     },
     {
@@ -114,7 +114,7 @@
       -0.1916855135919507,
       0.0
      ],
-     "inertia_rule": "opensim_cylinder",
+     "inertia_rule": "affine",
      "template_inertia_kg_m2": [
       0.1339,
       0.0351,
@@ -124,17 +124,17 @@
       0.0
      ],
      "inertia_kg_m2": [
-      0.1412931299751826,
-      0.030468272255559013,
-      0.1412931299751826,
+      0.14291349736658515,
+      0.03011246278901897,
+      0.14722611216396142,
       0.0,
       0.0,
       0.0
      ],
      "principal_moments_kg_m2": [
-      0.030468272255559013,
-      0.1412931299751826,
-      0.1412931299751826
+      0.03011246278901897,
+      0.14291349736658515,
+      0.14722611216396142
      ]
     },
     {
@@ -162,7 +162,7 @@
       -0.17645246066132134,
       0.0
      ],
-     "inertia_rule": "opensim_cylinder",
+     "inertia_rule": "affine",
      "template_inertia_kg_m2": [
       0.0504,
       0.0051,
@@ -172,17 +172,17 @@
       0.0
      ],
      "inertia_kg_m2": [
-      0.03834525362856488,
-      0.0038445514687755217,
-      0.03834525362856488,
+      0.03825285699716636,
+      0.00388237430252744,
+      0.03900830662612754,
       0.0,
       0.0,
       0.0
      ],
      "principal_moments_kg_m2": [
-      0.0038445514687755217,
-      0.03834525362856488,
-      0.03834525362856488
+      0.00388237430252744,
+      0.03825285699716636,
+      0.03900830662612754
      ]
     },
     {
@@ -210,7 +210,7 @@
       0.02485820863014655,
       0.0
      ],
-     "inertia_rule": "opensim_cylinder",
+     "inertia_rule": "affine",
      "template_inertia_kg_m2": [
       2.87e-06,
       1.311e-05,
@@ -220,17 +220,17 @@
       0.0
      ],
      "inertia_kg_m2": [
-      2.6472781624846145e-06,
-      1.5160992195930578e-05,
-      1.5160992195930578e-05,
+      2.700155616849859e-06,
+      1.5453306216078684e-05,
+      1.4921555630147725e-05,
       0.0,
       0.0,
       0.0
      ],
      "principal_moments_kg_m2": [
-      2.6472781624846145e-06,
-      1.5160992195930578e-05,
-      1.5160992195930578e-05
+      2.700155616849859e-06,
+      1.4921555630147725e-05,
+      1.5453306216078684e-05
      ]
     },
     {
@@ -258,7 +258,7 @@
       0.0,
       0.0
      ],
-     "inertia_rule": "opensim_cylinder",
+     "inertia_rule": "affine",
      "template_inertia_kg_m2": [
       0.001,
       0.001,
@@ -268,17 +268,17 @@
       0.0
      ],
      "inertia_kg_m2": [
-      0.0009501101461208893,
-      0.0009081295348860311,
-      0.0009081295348860311,
+      0.0009761521026597749,
+      0.0010331367151685364,
+      0.0008091643111424111,
       0.0,
       0.0,
       0.0
      ],
      "principal_moments_kg_m2": [
-      0.0009081295348860311,
-      0.0009081295348860311,
-      0.0009501101461208893
+      0.0008091643111424111,
+      0.0009761521026597749,
+      0.0010331367151685364
      ]
     },
     {
@@ -306,7 +306,7 @@
       0.03535336860923761,
       0.0
      ],
-     "inertia_rule": "opensim_cylinder",
+     "inertia_rule": "affine",
      "template_inertia_kg_m2": [
       0.0014,
       0.0039,
@@ -316,17 +316,17 @@
       0.0
      ],
      "inertia_kg_m2": [
-      0.001211471684102839,
-      0.0027180451014359314,
-      0.0027180451014359314,
+      0.001326394483426558,
+      0.002557962377128778,
+      0.0031250699537783352,
       0.0,
       0.0,
       0.0
      ],
      "principal_moments_kg_m2": [
-      0.001211471684102839,
-      0.0027180451014359314,
-      0.0027180451014359314
+      0.001326394483426558,
+      0.002557962377128778,
+      0.0031250699537783352
      ]
     },
     {
@@ -354,7 +354,7 @@
       0.0066281921580998325,
       -0.019559046369094817
      ],
-     "inertia_rule": "opensim_cylinder",
+     "inertia_rule": "affine",
      "template_inertia_kg_m2": [
       0.0001,
       0.0011,
@@ -364,17 +364,17 @@
       0.0
      ],
      "inertia_kg_m2": [
-      0.00010521560910650502,
-      0.0011169277359735573,
-      0.0011169277359735573,
+      0.00010645007239276203,
+      0.0011200881023168618,
+      0.0010136380299240997,
       0.0,
       0.0,
       0.0
      ],
      "principal_moments_kg_m2": [
-      0.00010521560910650502,
-      0.0011169277359735573,
-      0.0011169277359735573
+      0.00010645007239276203,
+      0.0010136380299240997,
+      0.0011200881023168618
      ]
     },
     {
@@ -402,7 +402,7 @@
       -0.1916855135919507,
       0.0
      ],
-     "inertia_rule": "opensim_cylinder",
+     "inertia_rule": "affine",
      "template_inertia_kg_m2": [
       0.1339,
       0.0351,
@@ -412,17 +412,17 @@
       0.0
      ],
      "inertia_kg_m2": [
-      0.1412931299751826,
-      0.030468272255559013,
-      0.1412931299751826,
+      0.14291349736658515,
+      0.03011246278901897,
+      0.14722611216396142,
       0.0,
       0.0,
       0.0
      ],
      "principal_moments_kg_m2": [
-      0.030468272255559013,
-      0.1412931299751826,
-      0.1412931299751826
+      0.03011246278901897,
+      0.14291349736658515,
+      0.14722611216396142
      ]
     },
     {
@@ -450,7 +450,7 @@
       -0.17645246066132134,
       0.0
      ],
-     "inertia_rule": "opensim_cylinder",
+     "inertia_rule": "affine",
      "template_inertia_kg_m2": [
       0.0504,
       0.0051,
@@ -460,17 +460,17 @@
       0.0
      ],
      "inertia_kg_m2": [
-      0.03834525362856488,
-      0.0038445514687755217,
-      0.03834525362856488,
+      0.03825285699716636,
+      0.00388237430252744,
+      0.03900830662612754,
       0.0,
       0.0,
       0.0
      ],
      "principal_moments_kg_m2": [
-      0.0038445514687755217,
-      0.03834525362856488,
-      0.03834525362856488
+      0.00388237430252744,
+      0.03825285699716636,
+      0.03900830662612754
      ]
     },
     {
@@ -498,7 +498,7 @@
       0.02485820863014655,
       0.0
      ],
-     "inertia_rule": "opensim_cylinder",
+     "inertia_rule": "affine",
      "template_inertia_kg_m2": [
       2.87e-06,
       1.311e-05,
@@ -508,17 +508,17 @@
       0.0
      ],
      "inertia_kg_m2": [
-      2.6472781624846145e-06,
-      1.5160992195930578e-05,
-      1.5160992195930578e-05,
+      2.700155616849859e-06,
+      1.5453306216078684e-05,
+      1.4921555630147725e-05,
       0.0,
       0.0,
       0.0
      ],
      "principal_moments_kg_m2": [
-      2.6472781624846145e-06,
-      1.5160992195930578e-05,
-      1.5160992195930578e-05
+      2.700155616849859e-06,
+      1.4921555630147725e-05,
+      1.5453306216078684e-05
      ]
     },
     {
@@ -546,7 +546,7 @@
       0.0,
       0.0
      ],
-     "inertia_rule": "opensim_cylinder",
+     "inertia_rule": "affine",
      "template_inertia_kg_m2": [
       0.001,
       0.001,
@@ -556,17 +556,17 @@
       0.0
      ],
      "inertia_kg_m2": [
-      0.0009501101461208893,
-      0.0009081295348860311,
-      0.0009081295348860311,
+      0.0009761521026597749,
+      0.0010331367151685364,
+      0.0008091643111424111,
       0.0,
       0.0,
       0.0
      ],
      "principal_moments_kg_m2": [
-      0.0009081295348860311,
-      0.0009081295348860311,
-      0.0009501101461208893
+      0.0008091643111424111,
+      0.0009761521026597749,
+      0.0010331367151685364
      ]
     },
     {
@@ -594,7 +594,7 @@
       0.03535336860923761,
       0.0
      ],
-     "inertia_rule": "opensim_cylinder",
+     "inertia_rule": "affine",
      "template_inertia_kg_m2": [
       0.0014,
       0.0039,
@@ -604,17 +604,17 @@
       0.0
      ],
      "inertia_kg_m2": [
-      0.001211471684102839,
-      0.0027180451014359314,
-      0.0027180451014359314,
+      0.001326394483426558,
+      0.002557962377128778,
+      0.0031250699537783352,
       0.0,
       0.0,
       0.0
      ],
      "principal_moments_kg_m2": [
-      0.001211471684102839,
-      0.0027180451014359314,
-      0.0027180451014359314
+      0.001326394483426558,
+      0.002557962377128778,
+      0.0031250699537783352
      ]
     },
     {
@@ -642,7 +642,7 @@
       0.0066281921580998325,
       0.019559046369094817
      ],
-     "inertia_rule": "opensim_cylinder",
+     "inertia_rule": "affine",
      "template_inertia_kg_m2": [
       0.0001,
       0.0011,
@@ -652,17 +652,17 @@
       0.0
      ],
      "inertia_kg_m2": [
-      0.00010521560910650502,
-      0.0011169277359735573,
-      0.0011169277359735573,
+      0.00010645007239276203,
+      0.0011200881023168618,
+      0.0010136380299240997,
       0.0,
       0.0,
       0.0
      ],
      "principal_moments_kg_m2": [
-      0.00010521560910650502,
-      0.0011169277359735573,
-      0.0011169277359735573
+      0.00010645007239276203,
+      0.0010136380299240997,
+      0.0011200881023168618
      ]
     },
     {
@@ -690,7 +690,7 @@
       0.2756186389977247,
       0.0
      ],
-     "inertia_rule": "opensim_cylinder",
+     "inertia_rule": "affine",
      "template_inertia_kg_m2": [
       1.4745,
       0.7555,
@@ -700,17 +700,17 @@
       0.0
      ],
      "inertia_kg_m2": [
-      1.050828507405783,
-      0.7149600795459023,
-      1.050828507405783,
+      1.0795075546837272,
+      0.718395976051999,
+      0.9983382000759469,
       0.0,
       0.0,
       0.0
      ],
      "principal_moments_kg_m2": [
-      0.7149600795459023,
-      1.050828507405783,
-      1.050828507405783
+      0.718395976051999,
+      0.9983382000759469,
+      1.0795075546837272
      ]
     },
     {
@@ -738,7 +738,7 @@
       -0.15169769647812337,
       0.0
      ],
-     "inertia_rule": "opensim_cylinder",
+     "inertia_rule": "affine",
      "template_inertia_kg_m2": [
       0.011946,
       0.004121,
@@ -748,17 +748,17 @@
       0.0
      ],
      "inertia_kg_m2": [
-      0.008955821474320547,
-      0.003584125389896452,
-      0.008955821474320547,
+      0.009222929053799563,
+      0.00336465334256682,
+      0.009529439014496039,
       0.0,
       0.0,
       0.0
      ],
      "principal_moments_kg_m2": [
-      0.003584125389896452,
-      0.008955821474320547,
-      0.008955821474320547
+      0.00336465334256682,
+      0.009222929053799563,
+      0.009529439014496039
      ]
     },
     {
@@ -786,7 +786,7 @@
       -0.12767555623609114,
       0.0
      ],
-     "inertia_rule": "opensim_cylinder",
+     "inertia_rule": "affine",
      "template_inertia_kg_m2": [
       0.002962,
       0.000618,
@@ -796,17 +796,17 @@
       0.0
      ],
      "inertia_kg_m2": [
-      0.0027560642055144634,
-      0.00043807320040299046,
-      0.0027560642055144634,
+      0.002779073967185744,
+      0.0004503295052417415,
+      0.002985338614846108,
       0.0,
       0.0,
       0.0
      ],
      "principal_moments_kg_m2": [
-      0.00043807320040299046,
-      0.0027560642055144634,
-      0.0027560642055144634
+      0.0004503295052417415,
+      0.002779073967185744,
+      0.002985338614846108
      ]
     },
     {
@@ -834,7 +834,7 @@
       -0.1250278780420341,
       0.0
      ],
-     "inertia_rule": "opensim_cylinder",
+     "inertia_rule": "affine",
      "template_inertia_kg_m2": [
       0.002962,
       0.000618,
@@ -844,17 +844,17 @@
       0.0
      ],
      "inertia_kg_m2": [
-      0.002741611583365689,
-      0.0006174328234331524,
-      0.002741611583365689,
+      0.0027136519910021238,
+      0.0006460516434820427,
+      0.003028365905346153,
       0.0,
       0.0,
       0.0
      ],
      "principal_moments_kg_m2": [
-      0.0006174328234331524,
-      0.002741611583365689,
-      0.002741611583365689
+      0.0006460516434820427,
+      0.0027136519910021238,
+      0.003028365905346153
      ]
     },
     {
@@ -882,7 +882,7 @@
       -0.06028999403914402,
       0.0
      ],
-     "inertia_rule": "opensim_cylinder",
+     "inertia_rule": "affine",
      "template_inertia_kg_m2": [
       0.000892,
       0.000547,
@@ -892,17 +892,17 @@
       0.0
      ],
      "inertia_kg_m2": [
-      0.0007306268919236771,
-      0.0006349182301892639,
-      0.0007306268919236771,
+      0.0006185247341768013,
+      0.000651160143037825,
+      0.0011582420441996516,
       0.0,
       0.0,
       0.0
      ],
      "principal_moments_kg_m2": [
-      0.0006349182301892639,
-      0.0007306268919236771,
-      0.0007306268919236771
+      0.0006185247341768013,
+      0.000651160143037825,
+      0.0011582420441996516
      ]
     },
     {
@@ -930,7 +930,7 @@
       -0.15169769647812337,
       0.0
      ],
-     "inertia_rule": "opensim_cylinder",
+     "inertia_rule": "affine",
      "template_inertia_kg_m2": [
       0.011946,
       0.004121,
@@ -940,17 +940,17 @@
       0.0
      ],
      "inertia_kg_m2": [
-      0.008955821474320547,
-      0.003584125389896452,
-      0.008955821474320547,
+      0.009222929053799563,
+      0.00336465334256682,
+      0.009529439014496039,
       0.0,
       0.0,
       0.0
      ],
      "principal_moments_kg_m2": [
-      0.003584125389896452,
-      0.008955821474320547,
-      0.008955821474320547
+      0.00336465334256682,
+      0.009222929053799563,
+      0.009529439014496039
      ]
     },
     {
@@ -978,7 +978,7 @@
       -0.12767555623609114,
       0.0
      ],
-     "inertia_rule": "opensim_cylinder",
+     "inertia_rule": "affine",
      "template_inertia_kg_m2": [
       0.002962,
       0.000618,
@@ -988,17 +988,17 @@
       0.0
      ],
      "inertia_kg_m2": [
-      0.0027560642055144634,
-      0.00043807320040299046,
-      0.0027560642055144634,
+      0.002779073967185744,
+      0.0004503295052417415,
+      0.002985338614846108,
       0.0,
       0.0,
       0.0
      ],
      "principal_moments_kg_m2": [
-      0.00043807320040299046,
-      0.0027560642055144634,
-      0.0027560642055144634
+      0.0004503295052417415,
+      0.002779073967185744,
+      0.002985338614846108
      ]
     },
     {
@@ -1026,7 +1026,7 @@
       -0.1250278780420341,
       0.0
      ],
-     "inertia_rule": "opensim_cylinder",
+     "inertia_rule": "affine",
      "template_inertia_kg_m2": [
       0.002962,
       0.000618,
@@ -1036,17 +1036,17 @@
       0.0
      ],
      "inertia_kg_m2": [
-      0.002741611583365689,
-      0.0006174328234331524,
-      0.002741611583365689,
+      0.0027136519910021238,
+      0.0006460516434820427,
+      0.003028365905346153,
       0.0,
       0.0,
       0.0
      ],
      "principal_moments_kg_m2": [
-      0.0006174328234331524,
-      0.002741611583365689,
-      0.002741611583365689
+      0.0006460516434820427,
+      0.0027136519910021238,
+      0.003028365905346153
      ]
     },
     {
@@ -1074,7 +1074,7 @@
       -0.06028999403914402,
       0.0
      ],
-     "inertia_rule": "opensim_cylinder",
+     "inertia_rule": "affine",
      "template_inertia_kg_m2": [
       0.000892,
       0.000547,
@@ -1084,17 +1084,17 @@
       0.0
      ],
      "inertia_kg_m2": [
-      0.0007306268919236771,
-      0.0006349182301892639,
-      0.0007306268919236771,
+      0.0006185247341768013,
+      0.000651160143037825,
+      0.0011582420441996516,
       0.0,
       0.0,
       0.0
      ],
      "principal_moments_kg_m2": [
-      0.0006349182301892639,
-      0.0007306268919236771,
-      0.0007306268919236771
+      0.0006185247341768013,
+      0.000651160143037825,
+      0.0011582420441996516
      ]
     }
    ],
@@ -1568,14 +1568,14 @@
    {
     "name": "inertia_positive_definite[pelvis]",
     "passed": true,
-    "value": 0.4556612006520846,
+    "value": 0.46650228591790643,
     "tolerance": 1e-09,
     "detail": "min/max principal moment"
    },
    {
     "name": "inertia_triangle[pelvis]",
     "passed": true,
-    "value": -0.45566120065208454,
+    "value": -0.36775967317028946,
     "tolerance": 1e-12,
     "detail": "max_a (I_a - I_b - I_c) / I_max over principal moments"
    },
@@ -1589,14 +1589,14 @@
    {
     "name": "inertia_positive_definite[femur_r]",
     "passed": true,
-    "value": 0.21563873813900652,
+    "value": 0.20453207889836553,
     "tolerance": 1e-09,
     "detail": "min/max principal moment"
    },
    {
     "name": "inertia_triangle[femur_r]",
     "passed": true,
-    "value": -0.2156387381390065,
+    "value": -0.17523962028495435,
     "tolerance": 1e-12,
     "detail": "max_a (I_a - I_b - I_c) / I_max over principal moments"
    },
@@ -1610,14 +1610,14 @@
    {
     "name": "inertia_positive_definite[tibia_r]",
     "passed": true,
-    "value": 0.10026146928160007,
+    "value": 0.0995268607719323,
     "tolerance": 1e-09,
     "detail": "min/max principal moment"
    },
    {
     "name": "inertia_triangle[tibia_r]",
     "passed": true,
-    "value": -0.10026146928160003,
+    "value": -0.0801604823181908,
     "tolerance": 1e-12,
     "detail": "max_a (I_a - I_b - I_c) / I_max over principal moments"
    },
@@ -1631,14 +1631,14 @@
    {
     "name": "inertia_positive_definite[patella_r]",
     "passed": true,
-    "value": 0.1746111420857522,
+    "value": 0.1747299625785213,
     "tolerance": 1e-09,
     "detail": "min/max principal moment"
    },
    {
     "name": "inertia_triangle[patella_r]",
     "passed": true,
-    "value": -0.17461114208575224,
+    "value": -0.14031981251123735,
     "tolerance": 1e-12,
     "detail": "max_a (I_a - I_b - I_c) / I_max over principal moments"
    },
@@ -1652,14 +1652,14 @@
    {
     "name": "inertia_positive_definite[talus_r]",
     "passed": true,
-    "value": 0.95581500586405,
+    "value": 0.7832112626163048,
     "tolerance": 1e-09,
     "detail": "min/max principal moment"
    },
    {
     "name": "inertia_triangle[talus_r]",
     "passed": true,
-    "value": -0.9116300117280999,
+    "value": -0.7280543684007454,
     "tolerance": 1e-12,
     "detail": "max_a (I_a - I_b - I_c) / I_max over principal moments"
    },
@@ -1673,14 +1673,14 @@
    {
     "name": "inertia_positive_definite[calcn_r]",
     "passed": true,
-    "value": 0.44571434206990307,
+    "value": 0.42443673359148126,
     "tolerance": 1e-09,
     "detail": "min/max principal moment"
    },
    {
     "name": "inertia_triangle[calcn_r]",
     "passed": true,
-    "value": -0.44571434206990307,
+    "value": -0.2429663713156219,
     "tolerance": 1e-12,
     "detail": "max_a (I_a - I_b - I_c) / I_max over principal moments"
    },
@@ -1694,14 +1694,14 @@
    {
     "name": "inertia_positive_definite[toes_r]",
     "passed": true,
-    "value": 0.09420090997632452,
+    "value": 0.09503723160041956,
     "tolerance": 1e-09,
     "detail": "min/max principal moment"
    },
    {
     "name": "inertia_triangle[toes_r]",
     "passed": true,
-    "value": -0.0942009099763246,
+    "value": 0.0,
     "tolerance": 1e-12,
     "detail": "max_a (I_a - I_b - I_c) / I_max over principal moments"
    },
@@ -1715,14 +1715,14 @@
    {
     "name": "inertia_positive_definite[femur_l]",
     "passed": true,
-    "value": 0.21563873813900652,
+    "value": 0.20453207889836553,
     "tolerance": 1e-09,
     "detail": "min/max principal moment"
    },
    {
     "name": "inertia_triangle[femur_l]",
     "passed": true,
-    "value": -0.2156387381390065,
+    "value": -0.17523962028495435,
     "tolerance": 1e-12,
     "detail": "max_a (I_a - I_b - I_c) / I_max over principal moments"
    },
@@ -1736,14 +1736,14 @@
    {
     "name": "inertia_positive_definite[tibia_l]",
     "passed": true,
-    "value": 0.10026146928160007,
+    "value": 0.0995268607719323,
     "tolerance": 1e-09,
     "detail": "min/max principal moment"
    },
    {
     "name": "inertia_triangle[tibia_l]",
     "passed": true,
-    "value": -0.10026146928160003,
+    "value": -0.0801604823181908,
     "tolerance": 1e-12,
     "detail": "max_a (I_a - I_b - I_c) / I_max over principal moments"
    },
@@ -1757,14 +1757,14 @@
    {
     "name": "inertia_positive_definite[patella_l]",
     "passed": true,
-    "value": 0.1746111420857522,
+    "value": 0.1747299625785213,
     "tolerance": 1e-09,
     "detail": "min/max principal moment"
    },
    {
     "name": "inertia_triangle[patella_l]",
     "passed": true,
-    "value": -0.17461114208575224,
+    "value": -0.14031981251123735,
     "tolerance": 1e-12,
     "detail": "max_a (I_a - I_b - I_c) / I_max over principal moments"
    },
@@ -1778,14 +1778,14 @@
    {
     "name": "inertia_positive_definite[talus_l]",
     "passed": true,
-    "value": 0.95581500586405,
+    "value": 0.7832112626163048,
     "tolerance": 1e-09,
     "detail": "min/max principal moment"
    },
    {
     "name": "inertia_triangle[talus_l]",
     "passed": true,
-    "value": -0.9116300117280999,
+    "value": -0.7280543684007454,
     "tolerance": 1e-12,
     "detail": "max_a (I_a - I_b - I_c) / I_max over principal moments"
    },
@@ -1799,14 +1799,14 @@
    {
     "name": "inertia_positive_definite[calcn_l]",
     "passed": true,
-    "value": 0.44571434206990307,
+    "value": 0.42443673359148126,
     "tolerance": 1e-09,
     "detail": "min/max principal moment"
    },
    {
     "name": "inertia_triangle[calcn_l]",
     "passed": true,
-    "value": -0.44571434206990307,
+    "value": -0.2429663713156219,
     "tolerance": 1e-12,
     "detail": "max_a (I_a - I_b - I_c) / I_max over principal moments"
    },
@@ -1820,14 +1820,14 @@
    {
     "name": "inertia_positive_definite[toes_l]",
     "passed": true,
-    "value": 0.09420090997632452,
+    "value": 0.09503723160041956,
     "tolerance": 1e-09,
     "detail": "min/max principal moment"
    },
    {
     "name": "inertia_triangle[toes_l]",
     "passed": true,
-    "value": -0.0942009099763246,
+    "value": 0.0,
     "tolerance": 1e-12,
     "detail": "max_a (I_a - I_b - I_c) / I_max over principal moments"
    },
@@ -1841,14 +1841,14 @@
    {
     "name": "inertia_positive_definite[torso]",
     "passed": true,
-    "value": 0.6803775064220033,
+    "value": 0.6654848990496169,
     "tolerance": 1e-09,
     "detail": "min/max principal moment"
    },
    {
     "name": "inertia_triangle[torso]",
     "passed": true,
-    "value": -0.6803775064220033,
+    "value": -0.590293804503214,
     "tolerance": 1e-12,
     "detail": "max_a (I_a - I_b - I_c) / I_max over principal moments"
    },
@@ -1862,14 +1862,14 @@
    {
     "name": "inertia_positive_definite[humerus_r]",
     "passed": true,
-    "value": 0.4002006292971991,
+    "value": 0.3530798966705763,
     "tolerance": 1e-09,
     "detail": "min/max principal moment"
    },
    {
     "name": "inertia_triangle[humerus_r]",
     "passed": true,
-    "value": -0.4002006292971991,
+    "value": -0.32091536314135005,
     "tolerance": 1e-12,
     "detail": "max_a (I_a - I_b - I_c) / I_max over principal moments"
    },
@@ -1883,14 +1883,14 @@
    {
     "name": "inertia_positive_definite[ulna_r]",
     "passed": true,
-    "value": 0.15894883708676777,
+    "value": 0.1508470439508101,
     "tolerance": 1e-09,
     "detail": "min/max principal moment"
    },
    {
     "name": "inertia_triangle[ulna_r]",
     "passed": true,
-    "value": -0.15894883708676774,
+    "value": -0.08175449725121342,
     "tolerance": 1e-12,
     "detail": "max_a (I_a - I_b - I_c) / I_max over principal moments"
    },
@@ -1904,14 +1904,14 @@
    {
     "name": "inertia_positive_definite[radius_r]",
     "passed": true,
-    "value": 0.22520798612733187,
+    "value": 0.21333341599888234,
     "tolerance": 1e-09,
     "detail": "min/max principal moment"
    },
    {
     "name": "inertia_triangle[radius_r]",
     "passed": true,
-    "value": -0.22520798612733195,
+    "value": -0.10941139198307692,
     "tolerance": 1e-12,
     "detail": "max_a (I_a - I_b - I_c) / I_max over principal moments"
    },
@@ -1925,14 +1925,14 @@
    {
     "name": "inertia_positive_definite[hand_r]",
     "passed": true,
-    "value": 0.8690047371751939,
+    "value": 0.5340202743237521,
     "tolerance": 1e-09,
     "detail": "min/max principal moment"
    },
    {
     "name": "inertia_triangle[hand_r]",
     "passed": true,
-    "value": -0.8690047371751939,
+    "value": -0.09621722296567296,
     "tolerance": 1e-12,
     "detail": "max_a (I_a - I_b - I_c) / I_max over principal moments"
    },
@@ -1946,14 +1946,14 @@
    {
     "name": "inertia_positive_definite[humerus_l]",
     "passed": true,
-    "value": 0.4002006292971991,
+    "value": 0.3530798966705763,
     "tolerance": 1e-09,
     "detail": "min/max principal moment"
    },
    {
     "name": "inertia_triangle[humerus_l]",
     "passed": true,
-    "value": -0.4002006292971991,
+    "value": -0.32091536314135005,
     "tolerance": 1e-12,
     "detail": "max_a (I_a - I_b - I_c) / I_max over principal moments"
    },
@@ -1967,14 +1967,14 @@
    {
     "name": "inertia_positive_definite[ulna_l]",
     "passed": true,
-    "value": 0.15894883708676777,
+    "value": 0.1508470439508101,
     "tolerance": 1e-09,
     "detail": "min/max principal moment"
    },
    {
     "name": "inertia_triangle[ulna_l]",
     "passed": true,
-    "value": -0.15894883708676774,
+    "value": -0.08175449725121342,
     "tolerance": 1e-12,
     "detail": "max_a (I_a - I_b - I_c) / I_max over principal moments"
    },
@@ -1988,14 +1988,14 @@
    {
     "name": "inertia_positive_definite[radius_l]",
     "passed": true,
-    "value": 0.22520798612733187,
+    "value": 0.21333341599888234,
     "tolerance": 1e-09,
     "detail": "min/max principal moment"
    },
    {
     "name": "inertia_triangle[radius_l]",
     "passed": true,
-    "value": -0.22520798612733195,
+    "value": -0.10941139198307692,
     "tolerance": 1e-12,
     "detail": "max_a (I_a - I_b - I_c) / I_max over principal moments"
    },
@@ -2009,14 +2009,14 @@
    {
     "name": "inertia_positive_definite[hand_l]",
     "passed": true,
-    "value": 0.8690047371751939,
+    "value": 0.5340202743237521,
     "tolerance": 1e-09,
     "detail": "min/max principal moment"
    },
    {
     "name": "inertia_triangle[hand_l]",
     "passed": true,
-    "value": -0.8690047371751939,
+    "value": -0.09621722296567296,
     "tolerance": 1e-12,
     "detail": "max_a (I_a - I_b - I_c) / I_max over principal moments"
    },
@@ -2169,226 +2169,226 @@
    0.9018828326296885,
    1.2969895147490148e-18
   ],
-  "I_eff_kg_m2": 11.10228395623438,
-  "I_eff_over_m_H2": 0.056467843887008096,
-  "radius_of_gyration_over_H": 0.23762963596110673,
+  "I_eff_kg_m2": 11.065733750631605,
+  "I_eff_over_m_H2": 0.0562819441827534,
+  "radius_of_gyration_over_H": 0.23723815920452893,
   "note": "default (OpenSim default-coordinate) pose, not a standing posture; human-only"
  },
  "inertia_rule_sensitivity": {
-  "note": "OpenSim rule (used, spec 33.1 S3(i)) vs affine-stretch rule (proposal only, not used). Identical for equal factors.",
+  "note": "Affine-stretch rule (used, spec Section 36) vs OpenSim cylinder rule (cross-check only); relative differences are (OpenSim - affine) / affine. Identical for equal factors.",
   "cases": {
    "identity_template_mass": {
-    "max_relative_body_inertia_difference": 2.209105402277073e-16,
+    "max_relative_body_inertia_difference": 0.0,
     "per_body_relative_inertia_difference": {
-     "pelvis": 1.9508695186785357e-16,
-     "femur_r": 3.5092096136375254e-17,
+     "pelvis": 0.0,
+     "femur_r": 0.0,
      "tibia_r": 0.0,
-     "patella_r": 1.4454483047900765e-16,
+     "patella_r": 0.0,
      "talus_r": 0.0,
-     "calcn_r": 3.7198770142104083e-17,
-     "toes_r": 2.7287581992744235e-17,
-     "femur_l": 3.5092096136375254e-17,
+     "calcn_r": 0.0,
+     "toes_r": 0.0,
+     "femur_l": 0.0,
      "tibia_l": 0.0,
-     "patella_l": 1.4454483047900765e-16,
+     "patella_l": 0.0,
      "talus_l": 0.0,
-     "calcn_l": 3.7198770142104083e-17,
-     "toes_l": 2.7287581992744235e-17,
-     "torso": 1.5212124721359724e-16,
-     "humerus_r": 1.630710449158514e-16,
-     "ulna_r": 1.8546728055173078e-16,
-     "radius_r": 1.8546728055173078e-16,
-     "hand_r": 2.209105402277073e-16,
-     "humerus_l": 1.630710449158514e-16,
-     "ulna_l": 1.8546728055173078e-16,
-     "radius_l": 1.8546728055173078e-16,
-     "hand_l": 2.209105402277073e-16
+     "calcn_l": 0.0,
+     "toes_l": 0.0,
+     "torso": 0.0,
+     "humerus_r": 0.0,
+     "ulna_r": 0.0,
+     "radius_r": 0.0,
+     "hand_r": 0.0,
+     "humerus_l": 0.0,
+     "ulna_l": 0.0,
+     "radius_l": 0.0,
+     "hand_l": 0.0
     },
     "I_eff_over_reference_poses": [
      {
-      "opensim_rule_kg_m2": 13.756790846885238,
       "affine_rule_kg_m2": 13.756790846885238,
+      "opensim_rule_kg_m2": 13.756790846885238,
       "relative_difference": 0.0
      },
      {
-      "opensim_rule_kg_m2": 6.476639193396846,
       "affine_rule_kg_m2": 6.476639193396846,
+      "opensim_rule_kg_m2": 6.476639193396846,
       "relative_difference": 0.0
      },
      {
-      "opensim_rule_kg_m2": 4.47917289204245,
       "affine_rule_kg_m2": 4.47917289204245,
+      "opensim_rule_kg_m2": 4.47917289204245,
       "relative_difference": 0.0
      },
      {
-      "opensim_rule_kg_m2": 8.265157716936837,
       "affine_rule_kg_m2": 8.265157716936837,
+      "opensim_rule_kg_m2": 8.265157716936837,
       "relative_difference": 0.0
      },
      {
-      "opensim_rule_kg_m2": 11.599025723705576,
       "affine_rule_kg_m2": 11.599025723705576,
+      "opensim_rule_kg_m2": 11.599025723705576,
       "relative_difference": 0.0
      }
     ]
    },
    "uniform_global_1p07": {
-    "max_relative_body_inertia_difference": 2.9836834552952743e-16,
+    "max_relative_body_inertia_difference": 0.0,
     "per_body_relative_inertia_difference": {
-     "pelvis": 2.9836834552952743e-16,
-     "femur_r": 2.9688930062057716e-16,
-     "tibia_r": 6.798908812838122e-17,
-     "patella_r": 2.4380372013569735e-16,
-     "talus_r": 2.0383698905341804e-16,
-     "calcn_r": 2.0980824872009001e-16,
-     "toes_r": 3.420160736994909e-17,
-     "femur_l": 2.9688930062057716e-16,
-     "tibia_l": 6.798908812838122e-17,
-     "patella_l": 2.4380372013569735e-16,
-     "talus_l": 2.0383698905341804e-16,
-     "calcn_l": 2.0980824872009001e-16,
-     "toes_l": 3.420160736994909e-17,
+     "pelvis": 0.0,
+     "femur_r": 0.0,
+     "tibia_r": 0.0,
+     "patella_r": 0.0,
+     "talus_r": 0.0,
+     "calcn_r": 0.0,
+     "toes_r": 0.0,
+     "femur_l": 0.0,
+     "tibia_l": 0.0,
+     "patella_l": 0.0,
+     "talus_l": 0.0,
+     "calcn_l": 0.0,
+     "toes_l": 0.0,
      "torso": 0.0,
-     "humerus_r": 8.850319586958208e-17,
-     "ulna_r": 2.957294169449264e-16,
-     "radius_r": 2.957294169449264e-16,
-     "hand_r": 2.4716843179631326e-16,
-     "humerus_l": 8.850319586958208e-17,
-     "ulna_l": 2.957294169449264e-16,
-     "radius_l": 2.957294169449264e-16,
-     "hand_l": 2.4716843179631326e-16
+     "humerus_r": 0.0,
+     "ulna_r": 0.0,
+     "radius_r": 0.0,
+     "hand_r": 0.0,
+     "humerus_l": 0.0,
+     "ulna_l": 0.0,
+     "radius_l": 0.0,
+     "hand_l": 0.0
     },
     "I_eff_over_reference_poses": [
      {
-      "opensim_rule_kg_m2": 14.634382691664438,
       "affine_rule_kg_m2": 14.634382691664438,
+      "opensim_rule_kg_m2": 14.634382691664438,
       "relative_difference": 0.0
      },
      {
-      "opensim_rule_kg_m2": 6.8898057379030675,
       "affine_rule_kg_m2": 6.8898057379030675,
+      "opensim_rule_kg_m2": 6.8898057379030675,
       "relative_difference": 0.0
      },
      {
+      "affine_rule_kg_m2": 4.764914359304963,
       "opensim_rule_kg_m2": 4.764914359304963,
-      "affine_rule_kg_m2": 4.764914359304964,
-      "relative_difference": -1.8639966067085406e-16
-     },
-     {
-      "opensim_rule_kg_m2": 8.792419858880349,
-      "affine_rule_kg_m2": 8.792419858880349,
       "relative_difference": 0.0
      },
      {
+      "affine_rule_kg_m2": 8.792419858880349,
+      "opensim_rule_kg_m2": 8.792419858880349,
+      "relative_difference": 0.0
+     },
+     {
+      "affine_rule_kg_m2": 12.338966491563724,
       "opensim_rule_kg_m2": 12.338966491563724,
-      "affine_rule_kg_m2": 12.338966491563726,
-      "relative_difference": -1.439631788136197e-16
+      "relative_difference": 0.0
      }
     ]
    },
    "uniform_per_segment_mirrored": {
-    "max_relative_body_inertia_difference": 4.2934600635941283e-16,
+    "max_relative_body_inertia_difference": 0.0,
     "per_body_relative_inertia_difference": {
-     "pelvis": 2.3242086591547903e-16,
-     "femur_r": 2.1829913690484732e-16,
-     "tibia_r": 1.5435320749217617e-16,
-     "patella_r": 2.344341514611499e-16,
+     "pelvis": 0.0,
+     "femur_r": 0.0,
+     "tibia_r": 0.0,
+     "patella_r": 0.0,
      "talus_r": 0.0,
-     "calcn_r": 1.1639761634156847e-16,
-     "toes_r": 1.2699754163507877e-16,
-     "femur_l": 2.1829913690484732e-16,
-     "tibia_l": 1.5435320749217617e-16,
-     "patella_l": 2.344341514611499e-16,
+     "calcn_r": 0.0,
+     "toes_r": 0.0,
+     "femur_l": 0.0,
+     "tibia_l": 0.0,
+     "patella_l": 0.0,
      "talus_l": 0.0,
-     "calcn_l": 1.1639761634156847e-16,
-     "toes_l": 1.2699754163507877e-16,
-     "torso": 1.4483248828318562e-16,
-     "humerus_r": 1.3171508549726737e-16,
-     "ulna_r": 2.4923979939361733e-16,
-     "radius_r": 3.3077299981681146e-16,
-     "hand_r": 4.2934600635941283e-16,
-     "humerus_l": 1.3171508549726737e-16,
-     "ulna_l": 2.4923979939361733e-16,
-     "radius_l": 3.3077299981681146e-16,
-     "hand_l": 4.2934600635941283e-16
+     "calcn_l": 0.0,
+     "toes_l": 0.0,
+     "torso": 0.0,
+     "humerus_r": 0.0,
+     "ulna_r": 0.0,
+     "radius_r": 0.0,
+     "hand_r": 0.0,
+     "humerus_l": 0.0,
+     "ulna_l": 0.0,
+     "radius_l": 0.0,
+     "hand_l": 0.0
     },
     "I_eff_over_reference_poses": [
      {
+      "affine_rule_kg_m2": 16.501074488105484,
       "opensim_rule_kg_m2": 16.501074488105484,
-      "affine_rule_kg_m2": 16.501074488105488,
-      "relative_difference": -2.1530195996396553e-16
+      "relative_difference": 0.0
      },
      {
+      "affine_rule_kg_m2": 7.583506040584546,
       "opensim_rule_kg_m2": 7.583506040584546,
-      "affine_rule_kg_m2": 7.583506040584547,
-      "relative_difference": -1.1711976161776265e-16
+      "relative_difference": 0.0
      },
      {
-      "opensim_rule_kg_m2": 5.297765724536811,
       "affine_rule_kg_m2": 5.297765724536811,
+      "opensim_rule_kg_m2": 5.297765724536811,
       "relative_difference": 0.0
      },
      {
-      "opensim_rule_kg_m2": 9.713680828553386,
       "affine_rule_kg_m2": 9.713680828553386,
+      "opensim_rule_kg_m2": 9.713680828553386,
       "relative_difference": 0.0
      },
      {
+      "affine_rule_kg_m2": 13.961260693622174,
       "opensim_rule_kg_m2": 13.961260693622174,
-      "affine_rule_kg_m2": 13.961260693622176,
-      "relative_difference": -1.2723470167788867e-16
+      "relative_difference": 0.0
      }
     ]
    },
    "nonuniform_mirrored": {
-    "max_relative_body_inertia_difference": 0.3018222616603387,
+    "max_relative_body_inertia_difference": 0.3018222616603388,
     "per_body_relative_inertia_difference": {
-     "pelvis": 0.10107451219602259,
-     "femur_r": 0.029706581663654353,
+     "pelvis": 0.10107451219602254,
+     "femur_r": 0.029706581663654384,
      "tibia_r": 0.01224209540063051,
      "patella_r": 0.01762264588069804,
      "talus_r": 0.0987760218932582,
      "calcn_r": 0.10638688039759443,
      "toes_r": 0.06824206603497013,
-     "femur_l": 0.029706581663654353,
+     "femur_l": 0.029706581663654384,
      "tibia_l": 0.01224209540063051,
      "patella_l": 0.01762264588069804,
      "talus_l": 0.0987760218932582,
      "calcn_l": 0.10638688039759443,
      "toes_l": 0.06824206603497013,
-     "torso": 0.036610396928874106,
-     "humerus_r": 0.048950909005321744,
-     "ulna_r": 0.05623363375677413,
-     "radius_r": 0.07032058627046359,
-     "hand_r": 0.3018222616603387,
-     "humerus_l": 0.048950909005321744,
-     "ulna_l": 0.05623363375677413,
-     "radius_l": 0.07032058627046359,
-     "hand_l": 0.3018222616603387
+     "torso": 0.03661039692887417,
+     "humerus_r": 0.04895090900532185,
+     "ulna_r": 0.056233633756774024,
+     "radius_r": 0.0703205862704636,
+     "hand_r": 0.3018222616603388,
+     "humerus_l": 0.04895090900532185,
+     "ulna_l": 0.056233633756774024,
+     "radius_l": 0.0703205862704636,
+     "hand_l": 0.3018222616603388
     },
     "I_eff_over_reference_poses": [
      {
-      "opensim_rule_kg_m2": 11.10228395623438,
       "affine_rule_kg_m2": 11.065733750631605,
+      "opensim_rule_kg_m2": 11.10228395623438,
       "relative_difference": 0.0033030078643171384
      },
      {
+      "affine_rule_kg_m2": 5.583267138577516,
       "opensim_rule_kg_m2": 5.568539734855323,
-      "affine_rule_kg_m2": 5.583267138577515,
-      "relative_difference": -0.0026377752231186405
+      "relative_difference": -0.0026377752231187992
      },
      {
-      "opensim_rule_kg_m2": 3.9464596610781895,
       "affine_rule_kg_m2": 3.9559842619758725,
+      "opensim_rule_kg_m2": 3.9464596610781895,
       "relative_difference": -0.0024076437788773802
      },
      {
-      "opensim_rule_kg_m2": 6.715622657503368,
       "affine_rule_kg_m2": 6.665767612832879,
+      "opensim_rule_kg_m2": 6.715622657503368,
       "relative_difference": 0.007479265339899956
      },
      {
-      "opensim_rule_kg_m2": 9.34966874349493,
       "affine_rule_kg_m2": 9.332404341567397,
+      "opensim_rule_kg_m2": 9.34966874349493,
       "relative_difference": 0.0018499414829934678
      }
     ]
@@ -2396,53 +2396,53 @@
    "nonuniform_asymmetric": {
     "max_relative_body_inertia_difference": 0.2887382074399501,
     "per_body_relative_inertia_difference": {
-     "pelvis": 0.11936882097957265,
+     "pelvis": 0.11936882097957267,
      "femur_r": 0.04215868685726385,
      "tibia_r": 0.017503758463807983,
      "patella_r": 0.0050377105419996335,
-     "talus_r": 0.016019360004180454,
+     "talus_r": 0.016019360004180378,
      "calcn_r": 0.04047210929818973,
      "toes_r": 0.0828980341863142,
-     "femur_l": 0.07137750842822474,
+     "femur_l": 0.07137750842822486,
      "tibia_l": 0.010090116416387152,
-     "patella_l": 0.0012829876160762692,
+     "patella_l": 0.0012829876160762687,
      "talus_l": 0.02605207181893573,
-     "calcn_l": 0.08692790154025966,
-     "toes_l": 0.06320382959619258,
+     "calcn_l": 0.08692790154025963,
+     "toes_l": 0.06320382959619272,
      "torso": 0.019365627660704224,
-     "humerus_r": 0.06256658548762212,
+     "humerus_r": 0.06256658548762213,
      "ulna_r": 0.045637051872716716,
      "radius_r": 0.08772331781654094,
      "hand_r": 0.2887382074399501,
      "humerus_l": 0.1401459827356489,
-     "ulna_l": 0.06839850799631689,
-     "radius_l": 0.0414159721920448,
+     "ulna_l": 0.06839850799631675,
+     "radius_l": 0.04141597219204481,
      "hand_l": 0.2715873976315869
     },
     "I_eff_over_reference_poses": [
      {
-      "opensim_rule_kg_m2": 19.597162793637892,
       "affine_rule_kg_m2": 19.574903790819754,
+      "opensim_rule_kg_m2": 19.597162793637892,
       "relative_difference": 0.001137119398184612
      },
      {
-      "opensim_rule_kg_m2": 9.014207119290326,
       "affine_rule_kg_m2": 9.015064231164088,
+      "opensim_rule_kg_m2": 9.014207119290326,
       "relative_difference": -9.507551491410942e-05
      },
      {
-      "opensim_rule_kg_m2": 6.092734010594683,
       "affine_rule_kg_m2": 6.097482781693134,
+      "opensim_rule_kg_m2": 6.092734010594683,
       "relative_difference": -0.0007788084474315545
      },
      {
-      "opensim_rule_kg_m2": 11.501573517787717,
       "affine_rule_kg_m2": 11.438426560372427,
+      "opensim_rule_kg_m2": 11.501573517787717,
       "relative_difference": 0.005520598229310469
      },
      {
-      "opensim_rule_kg_m2": 16.299407778509817,
       "affine_rule_kg_m2": 16.2744456673039,
+      "opensim_rule_kg_m2": 16.299407778509817,
       "relative_difference": 0.0015338225163678523
      }
     ]

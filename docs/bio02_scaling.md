@@ -1,6 +1,6 @@
 # Subject anthropometry and full-body model scaling (BIO-02)
 
-**Status:** implementation of issue #29 under spec Section 33.1 (S1(b), S3(i), S4(ii), S5) and Section 36. S2(i), marker-pair scale factors, was approved in review 6179401077 (spec §36); it is implemented in §6. The inertia rule for unequal factors (§5) awaits clarification of that review's "S1b". Until then it stays OpenSim's, exactly as OpenSim applies it.
+**Status:** implementation of issue #29 under spec Section 33.1 (S1(b), S3(i), S4(ii), S5) and Section 36. Two decisions were approved in PR #50 and recorded in spec §36: S2(i), marker-pair scale factors (review 6179401077), implemented in §6; and the affine-stretch inertia rule for unequal factors (review 6179447034), described in §5.
 
 Code: `src/running_contact_validation/biomechanics/scaling.py`, `marker_scaling.py` (S2(i)) and `osim_kinematics.py` (template marker positions).
 Tests: `tests/unit/test_bio02_scaling.py` and `tests/unit/test_bio02_marker_scaling.py`.
@@ -36,7 +36,7 @@ For body `b` with template mass `m_b,t`, COM `c_b,t` and inertia `I_b,t` (about 
 - **COM:** `c_b = S_b c_b,t` (in `B_b`).
 - **Inertia:** `I_b = (m_b / m_b,t) · G(I_b,t, m_b,t, s_b)`, where `G` is `Body::scaleInertialProperties(s_b, scaleMass=false)`:
   - **Equal factors** (SimTK `isNumericallyEqual`): `G = s² I_b,t`, so `I_b = (m_b/m_b,t) s² I_b,t`.
-  - **Unequal factors:** a cylinder approximation; see §5.
+  - **Unequal factors:** the approved affine stretch, `G = tr(J')1 − J'` with `J' = S J S` and `J = tr(I)/2·1 − I` (§5). OpenSim's cylinder rule is available as `inertia_rule="opensim"`, for cross-checks only.
 - **Joint frames:** each `PhysicalOffsetFrame` translation `t` on body `p` becomes `S_p t`. Frames on ground are not scaled.
 - **CustomJoint translation functions:** each translation-axis function `f` becomes the `MultiplierFunction` `(a · s_p) f`, where `a` is the unit axis and `p` is the joint's parent body. An existing multiplier is multiplied instead. Joints whose parent is ground (`ground_pelvis`) are not scaled. This also scales the knee and patella splines.
 - **Markers:** location `S_p x` on parent body `p`.
@@ -67,7 +67,9 @@ For body `b` with template mass `m_b,t`, COM `c_b,t` and inertia `I_b,t` (about 
 | Triangle inequality, `I_a ≤ I_b + I_c` | relative 1e-12 | |
 | Left/right mirror (mass, COM, inertia, joint frames under z → −z) | 1e-12 (absolute, SI) | The template is exactly mirror-symmetric. Checked for every pair not declared asymmetric. |
 
-## 5. Decision needed: the inertia rule for unequal factors (S3(i) "as in OpenSim")
+## 5. The inertia rule for unequal factors: affine stretch (approved, spec §36)
+
+**Decision:** option (b), approved in review 6179447034, is the default of `scale_model`. Option (a), OpenSim's rule, is kept as `inertia_rule="opensim"`, used only to cross-check against OpenSim-scaled models. With it, the whole scaled model matches OpenSim 4.6 to round-off. The analysis that led to the decision follows.
 
 Spec §33.1 says: "Inertias scale with the mass factor and the squared segment dimension factors, as in OpenSim." For equal factors, both readings give `(m_b/m_b,t) s² I_b,t`. For unequal factors, OpenSim 4.6 does something else, and this implementation reproduces it exactly (it is verified against OpenSim to ≤ 4e-16 relative):
 
@@ -88,17 +90,17 @@ Consequences (`bio02_synthetic_scaling_report.json`, test `test_opensim_rule_is_
 
 **Options:**
 
-- **(a) OpenSim's rule exactly (implemented now).** It is the literal "as in OpenSim" and matches OpenSim-scaled models bit for bit. It is discontinuous and discards template anisotropy whenever a segment's factors are unequal.
+- **(a) OpenSim's rule exactly** (cross-check only). It is the literal "as in OpenSim" and matches OpenSim-scaled models bit for bit. It is discontinuous and discards template anisotropy whenever a segment's factors are unequal.
 - **(b) Affine stretch.** `J = tr(I)/2 · 1 − I`, `J' = S J S`, `I' = (m_b/m_b,t)(tr(J') 1 − J')`.
   - This is exact for the template's mass distribution stretched by `S`, and it is continuous.
   - It equals (a) for equal factors.
   - It is exact for a stretched solid cylinder (tested).
   - It preserves positive definiteness and the triangle inequality.
   - Scaled models would then differ from OpenSim's for unequal factors.
-  - It is implemented only as `affine_stretch_inertia`, for the sensitivity report. It is not used by `scale_model`.
+  - **Chosen.** It is the default in `scale_model` (`affine_stretch_inertia`).
 - **(c) Equal per-segment factors only.** The rule question disappears, but the medio-lateral rule and the non-uniform segment geometry are lost.
 
-**Recommendation:** (b), because the modelled quantity (`I_eff`, `h` and the momentum balance of spec §5) should not jump when a factor crosses equality. Keep (a) as the cross-check against OpenSim. This is a change to how an approved assumption is read, so it needs approval. The code is unchanged until then.
+**Reason for the choice:** the modelled quantities (`I_eff`, `h` and the momentum balance of spec §5) should not jump when a factor crosses equality.
 
 ## 6. S2(i): marker-pair scale factors (approved, spec §36)
 
@@ -131,13 +133,13 @@ The fixture shows a property of the method: with oblique or cross-body pairs, th
 ## 7. Other open items
 
 - **Marker-pair table (D11).** S2(i) needs the dataset's marker set and a pair table. The table in the tests is a verification fixture only.
-- **Anthropometric norm for the default-pose `I_eff` (S5).** The report gives `I_eff`, `I_eff/(m H²)` and the radius of gyration `/H`. For the synthetic subject these are 0.0565 and 0.238. No literature norm or pass band is asserted: the source to compare against (for example a de Leva-based whole-body sum, with posture differences) needs to be chosen.
+- **Anthropometric norm for the default-pose `I_eff` (S5).** The report gives `I_eff`, `I_eff/(m H²)` and the radius of gyration `/H`. For the synthetic subject (affine rule) these are 0.0563 and 0.237. No literature norm or pass band is asserted: the source to compare against (for example a de Leva-based whole-body sum, with posture differences) needs to be chosen.
 - **Tolerances in §4** are proposed values.
 
 ## 8. Verification and reproduction
 
 ```bash
-uv run pytest tests/unit/test_bio02_scaling.py tests/unit/test_bio02_marker_scaling.py -v   # 50 tests, no OpenSim needed
+uv run pytest tests/unit/test_bio02_scaling.py tests/unit/test_bio02_marker_scaling.py -v   # 57 tests, no OpenSim needed
 uv run python scripts/bio02_scaling_report.py --check    # report file is current
 # Offline OpenSim reference (scratch env, not in the lock file):
 uv venv -p 3.13 /tmp/osimenv && uv pip install -p /tmp/osimenv/bin/python opensim==4.6 numpy
@@ -150,7 +152,7 @@ uv venv -p 3.13 /tmp/osimenv && uv pip install -p /tmp/osimenv/bin/python opensi
 - **Scaled properties:**
   - Masses agree to ≤ 1e-14 relative.
   - COMs, joint frames and markers agree to ≤ 1e-15 m (observed: 0).
-  - Inertias agree to ≤ 1e-14 relative (observed ≤ 4e-16).
+  - Inertias agree to ≤ 1e-14 relative (observed ≤ 4e-16) with `inertia_rule="opensim"`. With the default affine rule they are identical to OpenSim's wherever a body's factors are equal, and equal to the affine formula elsewhere.
   - The set of translation multipliers is identical, with values ≤ 1e-15 apart.
 - **Kinematics.** The written `.osim` is read by the independent BIO-00 evaluator and evaluated at 5 synthetic poses. It reproduces OpenSim's marker and body positions (≤ 1e-13 m), rotations, COM and `I_eff` (≤ 1e-12 relative).
 

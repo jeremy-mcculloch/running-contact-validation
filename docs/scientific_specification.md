@@ -1113,9 +1113,9 @@ Remaining gates:
 2. **PETSc backend:** the energy diagnostics are implemented in the serial production backend; the distributed backend (FE-12) reports the ledger terms but not yet the extra diagnostics.
 3. **Periodic shooting:** the non-smooth impact transients add to Section 26 gate 2.
 
-## 36. Decision update — marker-pair geometric scale factors (v2.5, 2026-12-03)
+## 36. Decision update — marker-pair scale factors and the inertia scaling rule (v2.5, 2026-12-03)
 
-**Decision authority:** Approved by the researcher in the review of PR #50 (BIO-02, issue #29), review 6179401077: "Ok let's approve S1b and S2i". This resolves S2 of Section 33.1, which was gate 1 of the Section 33.1 remaining gates, with option (i). The "S1b" item of the same review is ambiguous. In the PR's numbering it could mean the affine inertia rule, decision 1 option (b). It could also mean the Rajagopal 2016 template, S1(b), which is already approved in Section 33.1. Clarification was requested on the PR. Until it is given, the inertia rule stays OpenSim's own (Section 33.1, S3(i): "as in OpenSim"). All earlier approvals, including Sections 1, 33.1 and 34, are unchanged.
+**Decision authority:** Approved by the researcher in the review of PR #50 (BIO-02, issue #29), review 6179401077: "Ok let's approve S1b and S2i". This resolves S2 of Section 33.1, which was gate 1 of the Section 33.1 remaining gates, with option (i). The same review's "S1b" was clarified in review 6179447034: "I meant in this pr's numbering, decision 1 option b (affine stretch)". This approves the affine-stretch inertia rule for unequal factors. It supersedes the "as in OpenSim" wording of Section 33.1 S3(i) for that case only; the equal-factor case is unchanged. All other earlier approvals, including Sections 1, 33.1 (mass rule S3(i), S4(ii), S5) and 34, are unchanged.
 
 | Topic | Approved choice | Scope / caveat |
 | --- | --- | --- |
@@ -1123,8 +1123,9 @@ Remaining gates:
 | No implicit defaults | Every template body axis gets a factor, either from a measurement or explicitly with a written reason. Each `(body, axis)` is set at most once. Missing samples are skipped and counted, never filled. | This differs from OpenSim, which leaves uncovered bodies at 1 without saying so. |
 | Left/right | Factors are not symmetrized. Bilateral measurements, with pairs from both sides averaged into one factor applied to both sides, give mirror-symmetric factors. Per-side measurements need a declared asymmetry with a reason (S5). | — |
 | Scaling tool (S4(ii)) | `biomechanics/marker_scaling.py`, with position-level template kinematics in `biomechanics/osim_kinematics.py`. OpenSim is used offline only. | — |
+| Inertia scaling for unequal factors (decision 1, option (b); review 6179447034) | **Affine stretch.** With the template second-moment tensor about the COM, `J = tr(I_t)/2 · 1 − I_t`, and `S = diag(s_b)`: `J' = S J S` and `I_b = (m_b / m_b,t)(tr(J') 1 − J')`. Equal factors give `(m_b/m_b,t) s² I_t`, identical to OpenSim. The masses (S3(i)), COMs, joint frames, translation functions and markers are scaled as in OpenSim (Section 33.1). | Rationale: the rule is exact for the template mass distribution stretched by `S`, and continuous in the factors. OpenSim 4.6's cylinder rule discards the template's third diagonal moment and jumps at equal factors: torso `I_zz` +3%, pelvis `I_yy` +18% for a 1e-6 change in one factor. Scaled inertias therefore differ from OpenSim-scaled models whenever a body's factors are unequal. The OpenSim rule remains available as `scale_model(..., inertia_rule="opensim")`, for cross-checks only. |
 
-Rationale: (i) matches the scaling lineage of the approved Stingel model. Its factors are per segment and per axis, with medio-lateral factors different from 1, consistent with ScaleTool marker-pair scaling (PR #50 discussion). It is more subject-specific than anthropometric lengths.
+Rationale for S2(i): it matches the scaling lineage of the approved Stingel model. Its factors are per segment and per axis, with medio-lateral factors different from 1, consistent with ScaleTool marker-pair scaling (PR #50 discussion). It is more subject-specific than anthropometric lengths.
 
 Verification (PR #50; `tests/unit/test_bio02_marker_scaling.py`; references generated offline with OpenSim 4.6 by `scripts/bio02_opensim_marker_scaling_reference.py` and `scripts/bio02_opensim_scaling_reference.py`):
 - **OpenSim ScaleTool agreement.** On a synthetic static trial (template scaled by known factors, 0.5 mm jitter, 21 frames) with an illustrative bilateral pair table, the factors match OpenSim 4.6 `ModelScaler::processModel` to ≤ 1e-14 relative.
@@ -1134,8 +1135,14 @@ Verification (PR #50; `tests/unit/test_bio02_marker_scaling.py`; references gene
   - Global uniform scaling is recovered by cross-body pairs.
   - The factors do not depend on the lab frame.
 - **Rules.** The handling of missing samples, the no-default and single-assignment rules, and the asymmetry rules are tested.
+- **Inertia rule** (`tests/unit/test_bio02_scaling.py`):
+  - The affine rule equals OpenSim for equal factors, and it is exact for a stretched solid cylinder.
+  - It is continuous at equal factors.
+  - Every scaled inertia is symmetric positive definite and satisfies the triangle inequality.
+  - With `inertia_rule="opensim"`, the whole scaled model matches OpenSim 4.6 to round-off.
+  - The `I_eff` difference between the two rules on the synthetic non-uniform cases is −0.26% to +0.75%.
 
 Remaining gates:
 1. **D11 marker set and its marker-pair table** for the intended datasets. The fixture table used in verification is not an approved table.
-2. **Inertia rule for unequal factors:** awaiting clarification of "S1b" (see above). `docs/bio02_scaling.md` §5 gives the options.
-3. **Static-trial marker residuals (S5):** need marker placement and IK (BIO-03).
+2. **Static-trial marker residuals (S5):** need marker placement and IK (BIO-03).
+3. **Default-pose `I_eff` norm (S5):** the literature source for comparison is not yet chosen.
