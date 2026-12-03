@@ -1,15 +1,16 @@
 """BIO-00: Rajagopal 2016 generic template in the approved Stingel configuration.
 
-Approved in the PR #44 review (spec Section 33): the generic template for
+Approved in the PR #44 reviews (spec Section 33.1): the generic template for
 subject scaling is Rajagopal 2016 (S1(b)), configured to the approved Stingel
-sagittal coordinate set. This module pins that file, fetches it (its license
-is not stated in its repository, so it is **not** committed), defines the
-coordinate configuration, and checks it joint by joint against the Stingel
-model. It does not scale, fit or modify either model.
+sagittal coordinate set. The file is committed verbatim
+(``data/models/rajagopal2016/Rajagopal2016.osim``; MIT per the researcher) and
+pinned by commit and SHA-256. This module defines the coordinate configuration
+and checks it joint by joint against the Stingel model. It does not scale, fit
+or modify either model.
 
 Usage, from the repository root::
 
-    uv run python scripts/bio00_template.py fetch     # download + SHA-256 check
+    uv run python scripts/bio00_template.py fetch     # verify SHA-256 (re-download only if missing)
     uv run python scripts/bio00_template.py compare   # write template_equivalence.json
 
 All derived quantities are in the OpenSim ground frame (x forward, y up, z
@@ -36,7 +37,11 @@ RAJAGOPAL_COMMIT = "d9b05d470b1a481c222372c85b75772faf8f7792"
 RAJAGOPAL_PATH = "Models/Rajagopal/Rajagopal2016.osim"
 RAJAGOPAL_URL = f"https://raw.githubusercontent.com/opensim-org/opensim-models/{RAJAGOPAL_COMMIT}/{RAJAGOPAL_PATH}"
 RAJAGOPAL_SHA256 = "3f5c5f23e486073f2ad2aa4a4967ffe2fcdd582b1e355512bc54f70c36376bf4"
-RAJAGOPAL_LOCAL = ROOT / "data" / "external" / "rajagopal2016" / "Rajagopal2016.osim"
+RAJAGOPAL_LOCAL = ROOT / "data" / "models" / "rajagopal2016" / "Rajagopal2016.osim"
+RAJAGOPAL_LICENSE = (
+    "MIT, as stated by the researcher (PR #44 review 6162194960); the opensim-models "
+    "repository itself contains no LICENSE file. Committed verbatim with its SHA-256."
+)
 STINGEL_MODEL = ROOT / "data" / "models" / "stingel2026" / "strong_mk15_rv1_dgf_kneedampremoved.osim"
 OUT = ROOT / "data" / "models" / "rajagopal2016" / "template_equivalence.json"
 
@@ -61,7 +66,7 @@ FOREARM_BODIES = ("radius_r", "hand_r", "radius_l", "hand_l")
 
 
 def fetch(dest: pathlib.Path = RAJAGOPAL_LOCAL) -> pathlib.Path:
-    """Download the pinned Rajagopal 2016 file and verify its SHA-256."""
+    """Verify the committed Rajagopal 2016 file (re-download the pinned revision if missing)."""
     if dest.exists() and hashlib.sha256(dest.read_bytes()).hexdigest() == RAJAGOPAL_SHA256:
         return dest
     with urllib.request.urlopen(RAJAGOPAL_URL, timeout=60) as resp:
@@ -183,7 +188,7 @@ def compare(stingel: tools.OsimModel, template: tools.OsimModel) -> dict:
         "template": {"source": "https://github.com/opensim-org/opensim-models", "commit": RAJAGOPAL_COMMIT,
                      "path": RAJAGOPAL_PATH, "sha256": RAJAGOPAL_SHA256, "model_name": template.name,
                      "opensim_document_version": template.opensim_document_version,
-                     "license": "Not stated in the opensim-models repository (no LICENSE file); file not committed."},
+                     "license": RAJAGOPAL_LICENSE},
         "stingel_sha256": stingel.sha256,
         "frame": "OpenSim ground O (x forward, y up, z right); SI",
         "configuration_fixed_coordinates_rad_or_m": STINGEL_CONFIGURATION,

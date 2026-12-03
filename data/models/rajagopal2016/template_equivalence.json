@@ -7,7 +7,7 @@
   "sha256": "3f5c5f23e486073f2ad2aa4a4967ffe2fcdd582b1e355512bc54f70c36376bf4",
   "model_name": "Rajagopal2016",
   "opensim_document_version": "40000",
-  "license": "Not stated in the opensim-models repository (no LICENSE file); file not committed."
+  "license": "MIT, as stated by the researcher (PR #44 review 6162194960); the opensim-models repository itself contains no LICENSE file. Committed verbatim with its SHA-256."
  },
  "stingel_sha256": "efa4a7b4df7e92f69c988db1e54db5b57d56ea420b7b4e5038247007e1b99f4f",
  "frame": "OpenSim ground O (x forward, y up, z right); SI",

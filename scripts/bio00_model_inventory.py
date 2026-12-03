@@ -2,10 +2,12 @@
 
 Usage, from the repository root::
 
-    uv run python scripts/bio00_model_inventory.py          # (re)write inventory.json
-    uv run python scripts/bio00_model_inventory.py --check  # fail if it is stale
+    uv run python scripts/bio00_model_inventory.py          # (re)write both inventories
+    uv run python scripts/bio00_model_inventory.py --check  # fail if either is stale
 
-Writes ``data/models/stingel2026/inventory.json``: provenance, bodies (mass,
+Writes ``data/models/stingel2026/inventory.json`` (the Stingel model) and
+``data/models/rajagopal2016/inventory.json`` (the approved Rajagopal 2016
+template, held in the approved Stingel configuration): provenance, bodies (mass,
 COM, inertia about the COM in the body frame), joints and offset frames,
 coordinates, constraints, markers, contact geometry, actuators/forces, and
 independent mass/inertia bookkeeping checks. Default-pose quantities are
@@ -73,7 +75,7 @@ def _r(x, nd: int = 12):
     return x
 
 
-def build_inventory(model: tools.OsimModel) -> dict:
+def build_inventory(model: tools.OsimModel, provenance: dict | None = None) -> dict:
     parent_joint = {j.child_body: j for j in model.joints}
     children: dict[str, list[str]] = {}
     for j in model.joints:
@@ -137,7 +139,10 @@ def build_inventory(model: tools.OsimModel) -> dict:
             "sagittal": name not in OUT_OF_PLANE,
             "dependent": name in dep,
         }
-        if name in dep:
+        if name in model.fixed:
+            entry["fixed_in_approved_configuration"] = _r(model.fixed[name])
+            entry["role"] = "fixed by the approved coordinate configuration"
+        elif name in dep:
             entry["coupled_to"] = dep[name].independent
             entry["coupler_function"] = dep[name].function.to_json()
             entry["role"] = "internal (dependent; evaluated from constraint)"
@@ -205,8 +210,11 @@ def build_inventory(model: tools.OsimModel) -> dict:
         "muscles": sum(1 for f in model.forces if f["type"].endswith("Muscle")),
         "coordinate_actuators": sum(1 for c in model.components if c["type"] == "ActivationCoordinateActuator"),
     }
+    if model.fixed:
+        counts["coordinates_fixed_by_configuration"] = len(model.fixed)
+        counts["independent_degrees_of_freedom_in_file"] = len(model.coordinates) - len(model.dependent_coordinates)
 
-    prov = dict(PROVENANCE)
+    prov = dict(PROVENANCE if provenance is None else provenance)
     prov["opensim_document_version"] = model.opensim_document_version
     return {
         "schema": "bio00-model-inventory/1",
@@ -233,22 +241,48 @@ def build_inventory(model: tools.OsimModel) -> dict:
         "forces": model.forces,
         "components": model.components,
         "mass_checks": checks,
+        **({"configuration_fixed_coordinates": model.fixed} if model.fixed else {}),
     }
+
+
+def template_inventory() -> dict:
+    import bio00_template as template
+
+    prov = {
+        "source_repository": "https://github.com/opensim-org/opensim-models",
+        "source_commit": template.RAJAGOPAL_COMMIT,
+        "source_path": template.RAJAGOPAL_PATH,
+        "license": template.RAJAGOPAL_LICENSE,
+        "opensim_document_version": None,
+        "model_status": "Generic (unscaled) Rajagopal 2016 model; approved generic scaling template (spec Section 33.1).",
+        "configuration": "Approved Stingel sagittal configuration (scripts/bio00_template.py STINGEL_CONFIGURATION).",
+        "associated_paper": "Rajagopal et al. (2016), Full-body musculoskeletal model for muscle-driven simulation of human gait, IEEE TBME",
+    }
+    return build_inventory(template.configured_template(), prov)
+
+
+TARGETS = {
+    MODEL_DIR / "inventory.json": lambda: build_inventory(tools.load_osim(MODEL)),
+    ROOT / "data" / "models" / "rajagopal2016" / "inventory.json": template_inventory,
+}
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true", help="exit 1 if inventory.json is out of date")
     args = ap.parse_args()
-    inv = build_inventory(tools.load_osim(MODEL))
-    text = json.dumps(inv, indent=1) + "\n"
-    if args.check:
-        ok = OUT.exists() and OUT.read_text() == text
-        print("inventory.json up to date" if ok else "inventory.json is STALE")
-        return 0 if ok else 1
-    OUT.write_text(text)
-    print(f"wrote {OUT.relative_to(ROOT)}")
-    return 0
+    status = 0
+    for out, build in TARGETS.items():
+        text = json.dumps(build(), indent=1) + "\n"
+        rel = out.relative_to(ROOT)
+        if args.check:
+            ok = out.exists() and out.read_text() == text
+            print(f"{rel} up to date" if ok else f"{rel} is STALE")
+            status |= 0 if ok else 1
+        else:
+            out.write_text(text)
+            print(f"wrote {rel}")
+    return status
 
 
 if __name__ == "__main__":

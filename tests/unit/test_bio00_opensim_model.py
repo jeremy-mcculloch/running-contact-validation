@@ -138,8 +138,8 @@ def test_inventory_json_is_current(model):
 
 
 def test_name_mapping_covers_model_exactly_once(model):
-    mp = json.loads((MODEL_DIR / "proposed_name_mapping.json").read_text())
-    assert "PROPOSAL" in mp["status"]
+    mp = json.loads((MODEL_DIR / "name_mapping.json").read_text())
+    assert mp["status"].startswith("APPROVED")
     assert mp["model_sha256"] == SHA256
     bodies = [s["model_body"] for s in mp["segments"]]
     coords = [c["model_coordinate"] for c in mp["coordinates"]]

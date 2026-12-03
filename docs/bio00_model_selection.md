@@ -7,7 +7,9 @@
 
 Review 6161244208 then chose S6 option (a): the template's knee and coordinate ranges are used unchanged, and out-of-range frames are flagged (§9.3).
 
-Still open: S2 geometric scale factors, the MTP coordinate, markers, and foot–shoe registration (D12).
+Review 6162194960 approved the standardized identifiers (`name_mapping.json`) and stated that the Rajagopal 2016 model is MIT-licensed, so it is now committed.
+
+Still open, all owned by later issues: S2 geometric scale factors (BIO-02), the marker set (BIO-03), the MTP coordinate (BIO-03/04), out-of-range counts (BIO-04/05), and foot–shoe registration (D12, BIO-06).
 
 **Scope boundary.** Nothing here is a production OpenSim adapter, scaling pipeline, inverse kinematics, filtering step or specification change. The scripts are read-only evaluation tools. They do not modify, rescale or fit the model. No GRF, moment, COP, force-derived event, inverse-dynamics or muscle data was used. Every motion used for verification is synthetic.
 
@@ -242,7 +244,7 @@ Other findings:
 | Inertia | Subject-scaled, 73.48 kg; toes_l COM not mirrored | Generic 75.337 kg; mirrored | Generic 75.165 kg |
 | Foot/toe | talus, calcn, toes; oblique ankle and MTP; subtalar welded | Same frames; subtalar free | Same lineage; subtalar free |
 | Markers | 123 (Rajagopal set + lab set); none on toes | 66; none on toes | 83 (Hamner/nmbl_running names); none on toes |
-| Scaling/licensing | CC0; no generic file in repo | Repository has no license file; SimTK project terms not readable here | As Rajagopal |
+| Scaling/licensing | CC0; no generic file in repo | No license file in the repository; MIT per the researcher (review 6162194960) | As Rajagopal |
 | COM/H effort | Same evaluator; fewest coordinates to lock | Same evaluator; 21 extra coordinates to lock or prescribe | Same evaluator; similar locking |
 | Path to 3D | Needs the locked 3D coordinates restored (hip, subtalar, pelvis_tz) | Best (native 3D) | Good (native 3D) |
 
@@ -261,6 +263,8 @@ The Haralabidis et al. sprinting model is distributed on SimTK and **could not b
 - **S5, acceptance checks.** As listed in §9.1.
 - **`toes_l`/torso, option (d).** Resolved by the mirror-symmetric template.
 - **S6, option (a).** Rajagopal 2016 knee and coordinate ranges used unchanged; frames outside them are flagged, never clamped (review 6161244208).
+- **Standardized identifiers.** `data/models/stingel2026/name_mapping.json` (review 6162194960).
+- **Template license.** MIT per the researcher; the template is committed (review 6162194960).
 
 **Still open:**
 
@@ -268,8 +272,6 @@ The Haralabidis et al. sprinting model is distributed on SimTK and **could not b
 2. **MTP coordinate (D11/D13).** Prescribe from data (no toe markers exist), fix at a constant, or tie to the shoe forefoot.
 3. **Marker set and mapping (D11).** The Van Hooren definitions are needed, and `nmbl_running` needs a mapping.
 4. **Foot–shoe registration (D12).** Choose the attachment body or bodies (`calcn` alone, or `calcn` + `toes`), the transform, and the rule for projecting the foot's out-of-plane motion onto the 2D shoe.
-5. **Standardized identifiers.** Accept or amend `data/models/stingel2026/proposed_name_mapping.json` (marked PROPOSAL).
-6. **Template license.** Confirm the Rajagopal 2016 distribution terms before committing the file or its parameter tables.
 
 ### 9.1 Subject-specific scaling: the decisions BIO-02 needs
 
@@ -367,7 +369,7 @@ I recommend **(d)** if S1(b) is chosen, and otherwise **(b)** together with (c).
 
 ### 9.3 The approved template: Rajagopal 2016 in the Stingel configuration
 
-**File.** `opensim-models@d9b05d4`, `Models/Rajagopal/Rajagopal2016.osim`, SHA-256 `3f5c5f23e486073f2ad2aa4a4967ffe2fcdd582b1e355512bc54f70c36376bf4`. It has 22 bodies, 39 coordinates (37 independent) and a total mass of 75.337 kg. The repository states no license, so the file is **not committed**. `uv run python scripts/bio00_template.py fetch` downloads it to `data/external/` (git-ignored) and refuses a SHA mismatch. CI fetches it the same way.
+**File.** `opensim-models@d9b05d4`, `Models/Rajagopal/Rajagopal2016.osim`, SHA-256 `3f5c5f23e486073f2ad2aa4a4967ffe2fcdd582b1e355512bc54f70c36376bf4`. It has 22 bodies, 39 coordinates (37 independent) and a total mass of 75.337 kg. It is committed verbatim as `data/models/rajagopal2016/Rajagopal2016.osim` (MIT, as stated by the researcher in review 6162194960; the source repository itself has no LICENSE file). `uv run python scripts/bio00_template.py fetch` verifies its SHA-256. Its full inventory, in the approved configuration, is `data/models/rajagopal2016/inventory.json`.
 
 **Configuration.** `STINGEL_CONFIGURATION` in `scripts/bio00_template.py` fixes these coordinates, so that exactly the approved 16 sagittal coordinates remain free:
 
@@ -414,7 +416,7 @@ From the repository root (no OpenSim needed):
 
 ```bash
 uv run pytest tests/unit/test_bio00_opensim_model.py -v     # 20 tests (Stingel)
-uv run python scripts/bio00_template.py fetch               # pinned Rajagopal 2016 template
+uv run python scripts/bio00_template.py fetch               # verify the committed template's SHA-256
 uv run pytest tests/unit/test_bio00_template.py -v          # 7 tests (template)
 uv run python scripts/bio00_template.py compare             # regenerates template_equivalence.json
 uv run python scripts/bio00_model_inventory.py --check     # inventory.json is current
@@ -431,7 +433,7 @@ uv venv -p 3.13 /tmp/osimenv && uv pip install -p /tmp/osimenv/bin/python opensi
 
 Files:
 
-- `data/models/stingel2026/`: the model (verbatim), the CC0 license, `inventory.json`, `proposed_name_mapping.json`, `opensim_reference_states.json` and `planarity_study.json`.
+- `data/models/stingel2026/`: the model (verbatim), the CC0 license, `inventory.json`, `name_mapping.json` (approved), `opensim_reference_states.json` and `planarity_study.json`.
 - `scripts/bio00_osim_tools.py`: the reader and evaluator.
 - `scripts/bio00_model_inventory.py`, `scripts/bio00_planarity_study.py` and `scripts/bio00_opensim_reference.py`.
 

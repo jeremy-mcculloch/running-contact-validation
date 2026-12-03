@@ -4,6 +4,4 @@
 .pytest_cache/
 __pycache__/
 
-# Third-party models fetched by pinned SHA-256 (license not verified; not committed)
-data/external/
 opensim.log

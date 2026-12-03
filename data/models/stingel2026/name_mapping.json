@@ -1,6 +1,6 @@
 {
  "schema": "bio00-name-mapping/1",
- "status": "PROPOSAL for researcher review (decision D11). Not approved; identifiers may change.",
+ "status": "APPROVED by the researcher in PR #44 review 6162194960 (\"Please mark the proposal as approved\"); recorded in spec Section 33.1.",
  "model_file": "data/models/stingel2026/strong_mk15_rv1_dgf_kneedampremoved.osim",
  "model_sha256": "efa4a7b4df7e92f69c988db1e54db5b57d56ea420b7b4e5038247007e1b99f4f",
  "frames": {

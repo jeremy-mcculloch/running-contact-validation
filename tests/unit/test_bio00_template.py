@@ -1,18 +1,16 @@
-"""BIO-00 verification of the approved generic template (spec Section 33, S1(b)).
+"""BIO-00 verification of the approved generic template (spec Section 33.1, S1(b)).
 
 Rajagopal 2016, configured to the approved Stingel sagittal coordinate set,
 is checked joint by joint against the Stingel model and against OpenSim 4.6
 (``data/models/rajagopal2016/opensim_reference_states.json``). The template
-``.osim`` is fetched by pinned SHA-256 (``scripts/bio00_template.py fetch``)
-and is not committed, because its repository states no license. Tests that need it
-skip when it is absent, unless ``RCV_REQUIRE_RAJAGOPAL=1`` (set in CI) makes
-them fail instead. All states are synthetic; all quantities are human-only.
+``.osim`` is committed verbatim (MIT per the researcher) and pinned by SHA-256.
+All states are synthetic; all quantities are human-only.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
-import os
 import pathlib
 import sys
 
@@ -37,10 +35,6 @@ def stingel() -> tools.OsimModel:
 
 @pytest.fixture(scope="module")
 def full_template() -> tools.OsimModel:
-    if not template.RAJAGOPAL_LOCAL.exists():
-        if os.environ.get("RCV_REQUIRE_RAJAGOPAL") == "1":
-            pytest.fail("Rajagopal 2016 template missing; run scripts/bio00_template.py fetch")
-        pytest.skip("Rajagopal 2016 template not fetched (scripts/bio00_template.py fetch)")
     return template.load_template()
 
 
@@ -81,6 +75,7 @@ def test_configured_stingel_matches_unconfigured_at_zero_out_of_plane(stingel):
 
 
 def test_committed_summary_pins_the_template_and_configuration(stingel):
+    assert hashlib.sha256(template.RAJAGOPAL_LOCAL.read_bytes()).hexdigest() == template.RAJAGOPAL_SHA256
     assert EQUIV["template"]["sha256"] == template.RAJAGOPAL_SHA256 == REFERENCE["model_sha256"]
     assert EQUIV["template"]["commit"] == template.RAJAGOPAL_COMMIT
     assert EQUIV["stingel_sha256"] == stingel.sha256
@@ -110,7 +105,7 @@ def test_summary_records_equivalence_and_known_differences():
 
 
 # --------------------------------------------------------------------------
-# Template file (fetched by pinned SHA-256)
+# Template file (committed, pinned by SHA-256)
 # --------------------------------------------------------------------------
 
 
@@ -147,6 +142,18 @@ def test_template_kinematics_match_opensim(full_template):
             np.testing.assert_allclose(x, st["position_O_m"], rtol=0, atol=1e-12)
             np.testing.assert_allclose(jac @ u, st["velocity_O_m_s"], rtol=0, atol=1e-11)
     assert seen == {True, False}  # both configured and full-model states were checked
+
+
+def test_template_inventory_is_current():
+    import bio00_model_inventory as inventory
+
+    out = ROOT / "data" / "models" / "rajagopal2016" / "inventory.json"
+    inv = inventory.template_inventory()
+    assert out.read_text() == json.dumps(inv, indent=1) + "\n"
+    assert inv["counts"]["independent_degrees_of_freedom"] == 16
+    assert inv["counts"]["independent_degrees_of_freedom_in_file"] == 37
+    assert inv["counts"]["coordinates_fixed_by_configuration"] == 21
+    assert inv["mass_checks"]["total_mass_kg"] == pytest.approx(75.337, abs=1e-9)
 
 
 def test_template_mass_bookkeeping(full_template):
