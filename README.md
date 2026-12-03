@@ -357,7 +357,18 @@ Limitations:
   - treadmill invariance;
   - failure flagging;
   - a stored demonstration reference.
-- Limitations: 2D plane strain with an effective width; level ground (frictionless by default, Coulomb optional, Section 32); P1 only; serial (no PETSc/SNES port yet); illustrative parameters only.
+- Limitations: 2D plane strain with an effective width; level ground (frictionless by default, Coulomb optional, Section 32); P1 only; serial (the distributed port is `dynamics/fe_backend_petsc.py`, FE-12, below); illustrative parameters only.
+
+## Distributed PETSc shoe backend (FE-12)
+
+**Status: implementation for review (issue #40, PR #45).** `dynamics/fe_backend_petsc.py` provides `DistributedShoeFEBackend`, an MPI-parallel port of the FE-10 backend, including the FE-11 exact Coulomb friction (Section 32 gate 3). It solves the same discrete problem with the same Newton/active-set iteration, with distributed DOLFINx/PETSc assembly and a parallel direct solver (MUMPS). The FE-09 outputs are replicated and do not depend on the partition. Per the researcher's decision in the PR #45 review, the serial `ShoeFEBackend` remains the default backend and the regression reference; the distributed backend is opt-in. Full description, audit, results and limitations: `docs/distributed_shoe_backend.md`.
+
+- Run: `docker compose run --rm fe mpirun -n 3 python3 scripts/fe12_distributed_study.py regress demo_full x_stripes demo.npz`.
+- Verification: `tests/benchmarks/test_shoe_fe_petsc.py` (FE container; it starts `mpirun -n 2/3` subprocesses). It covers:
+  - one rank and 2–3 ranks against the serial backend, frictionless and with Coulomb friction, under three partitions that cross the material interface, slot faces, contact and attachment boundaries;
+  - the FE-10 demonstration reference values on 1 and 3 ranks;
+  - the FE-10 balance tolerances;
+  - collective failure handling.
 
 ## Tangential friction: candidate laws and model selection (FE-11)
 
