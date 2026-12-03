@@ -25,6 +25,7 @@ from dataclasses import asdict
 import numpy as np
 from shoe_fe_problems import SHOE, SHOE_NO_PLATE, compression_motion, demo_case
 
+from running_contact_validation.contact.friction_candidates import FrictionLaw
 from running_contact_validation.contact.ground_motion import GroundMotion
 from running_contact_validation.contact.normal_penalty import NormalPenaltyParameters
 from running_contact_validation.dynamics.fe_backend import (
@@ -91,6 +92,53 @@ def _penalty():
     return d, m, {}
 
 
+MU = 0.6  # synthetic friction coefficient (as tests/benchmarks/test_shoe_friction.py)
+
+
+def _heel_friction():
+    # heel strike with Coulomb friction: stick, slip and open nodes
+    d, m = demo_case(1, 2e-4, t_end=0.04, friction=FrictionLaw.coulomb(MU))
+    return d, m, {}
+
+
+def _friction_belt():
+    # Coulomb friction against a 2 m/s treadmill belt (belt-relative slip)
+    d, m = demo_case(
+        1,
+        4e-4,
+        t_end=0.03,
+        friction=FrictionLaw.coulomb(MU),
+        ground=GroundMotion.treadmill(2.0),
+    )
+    return d, m, {}
+
+
+def _gross_slide():
+    # compression then steady sliding: f_x = -mu f_y at every slipping node
+    from test_shoe_friction import shear_after_compression
+
+    d = illustrative_definition(
+        SHOE_NO_PLATE, 1, gravity=(0.0, 0.0), friction=FrictionLaw.coulomb(MU)
+    )
+    m = shear_after_compression(
+        depth=3e-3, displacement=None, speed=0.2, dt=5e-4, duration=0.04
+    )
+    return d, m, {}
+
+
+def _stick_shear():
+    # sub-threshold shear (mu = 2): the closed nodes stay stuck
+    from test_shoe_friction import shear_after_compression
+
+    d = illustrative_definition(
+        SHOE_NO_PLATE, 1, gravity=(0.0, 0.0), friction=FrictionLaw.coulomb(2.0)
+    )
+    m = shear_after_compression(depth=3e-3, displacement=2e-4, speed=None, dt=5e-4)
+    return d, m, {}
+
+
+FRICTION_CASES = ("heel_friction", "friction_belt", "gross_slide", "stick_shear")
+
 CASES: dict[str, Callable] = {
     "heel_plate": _heel_plate,
     "heel_plate_n4": _heel_plate_n4,
@@ -99,6 +147,10 @@ CASES: dict[str, Callable] = {
     "treadmill": _treadmill,
     "prescribed_rates": _prescribed_rates,
     "penalty": _penalty,
+    "heel_friction": _heel_friction,
+    "friction_belt": _friction_belt,
+    "gross_slide": _gross_slide,
+    "stick_shear": _stick_shear,
 }
 
 
@@ -129,6 +181,8 @@ COMPARED = (
     "stored_energy",
     "contact_stored_energy",
     "viscous_dissipation",
+    "contact_dissipation",
+    "ground_drive_work",
     "linear_momentum",
     "angular_momentum",
     "center_of_mass",

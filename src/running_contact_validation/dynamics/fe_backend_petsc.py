@@ -55,6 +55,19 @@ form because the tie multipliers and the Newmark update live in the same
 monolithic Newton loop. FE-12 keeps that iteration unchanged so the serial and
 distributed solutions agree to round-off.
 
+Coulomb friction (Section 32)
+-----------------------------
+The exact Coulomb stick/slip/open law of FE-11 is ported unchanged (spec
+Section 32 gate 3; researcher's decision in the PR #45 review). The
+Alart-Curnier classification, the reversed-slip and set-cycle safeguards, the
+stick targets ``u_x,n + (v_g . t) dt`` and the reactions are computed on
+replicated per-node arrays, exactly as in FE-10. Stick nodes join the
+eliminated set. On slip nodes the ``x`` row is replaced by
+``R_x + mu sigma R_y`` (a nonsymmetric row combination). The ``x`` and ``y``
+rows of one node belong to the same dof block, so they have the same owner,
+and the combination is a rank-local row operation. ``D_f`` is returned as
+``contact_dissipation``. ``mu = 0`` runs the frictionless path.
+
 Output ordering
 ---------------
 All FE-09 outputs (nodal displacement and velocity in reference-node order,
@@ -74,10 +87,8 @@ are outside this mechanism, see *Restrictions*.
 
 Restrictions
 ------------
-* Coulomb friction (spec Section 32) is not ported. A definition with
-  ``mu > 0`` is refused. Issue #40 excludes friction, but Section 32 gate 3
-  requires the friction rows in the PETSc port. This conflict is open.
-* The serial FE-10 backend remains the regression reference.
+* The serial FE-10 backend remains the regression reference and the
+  default backend (researcher's decision in the PR #45 review).
 * Displacement degree 1 only; exact contact needs level ground (as FE-10).
 
 Units: m, s, kg, Pa, Pa s, N, N m, J, W.
@@ -300,12 +311,14 @@ class DistributedShoeFEBackend:
         n = rm.n_nodes
         cfg = d.contact
         fl = cfg.friction
-        if fl is not None and fl.kind == "coulomb" and fl.mu > 0.0:
-            raise InterfaceValidationError(
-                "DistributedShoeFEBackend: Coulomb friction (Section 32) is not "
-                "ported to the distributed solver (open decision, issue #40); "
-                "use the serial ShoeFEBackend"
-            )
+        # Section 32: exact Coulomb at the exact-contact nodes (as FE-10/FE-11);
+        # mu = 0 or frictionless runs exactly the frictionless path
+        self.mu = (
+            float(fl.mu)
+            if fl is not None and fl.kind == "coulomb" and fl.mu > 0.0
+            else 0.0
+        )
+        self.v_gt = float(cfg.ground.tangential_velocity)
         el = basix.ufl.element("Lagrange", "triangle", 1, shape=(2,))
         if s.partitioner == "default":
             part = None
@@ -544,7 +557,9 @@ class DistributedShoeFEBackend:
             "beam_mass": "linear-interpolation consistent mass + rotary inertia",
             "contact_method": cfg.method,
             "contact_candidates": int(rm.contact_nodes.size),
-            "friction": "frictionless",
+            "friction": "frictionless"
+            if self.mu == 0.0
+            else f"Coulomb mu={self.mu:g} (exact stick/slip/open; provenance: {fl.provenance})",
             "attachment_nodes": int(rm.attachment_nodes.size),
             "mass_operator_total": self.mass_total,
             "partition_cells_per_rank": [p[0] for p in parts],
@@ -998,6 +1013,7 @@ class DistributedShoeFEBackend:
         changes: int,
         msg: str,
         converged: bool = True,
+        contact_dissipation: float = 0.0,
     ) -> ShoeStepResult:
         Mv = self._M(v)
         x = self.Xz + z
@@ -1030,7 +1046,7 @@ class DistributedShoeFEBackend:
             stored_energy=V,
             contact_stored_energy=Vc,
             viscous_dissipation=visc,
-            contact_dissipation=0.0,
+            contact_dissipation=contact_dissipation,
             linear_momentum=p,
             angular_momentum=L,
             center_of_mass=xG,
@@ -1144,6 +1160,9 @@ class DistributedShoeFEBackend:
         self.fhat_g = fp.copy()
         self.lam_c = np.zeros(self.bd.size)
         self.active = np.zeros(self.bd.size, dtype=bool)
+        self.lam_tc = np.zeros(self.bd.size)  # tangential (friction) reactions
+        self.stick = np.zeros(self.bd.size, dtype=bool)
+        self.slip_sign = np.zeros(self.bd.size)  # +-1 on slipping nodes
         self.lam_t = np.zeros(self.nt)
         nc = self.cx.size
         zc = np.zeros(nc)
@@ -1245,6 +1264,27 @@ class DistributedShoeFEBackend:
         lam_c = self.lam_c.copy()
         act = self.active.copy()
         lam_t = self.lam_t.copy()
+        # Coulomb friction (Section 32), replicated per contact node; see the
+        # FE-10/FE-11 backend for the Alart-Curnier rule and its safeguards
+        mu = self.mu if bd.size else 0.0
+        cx = self.cx
+        x_stick = cx.get(z0) + self.v_gt * dt  # stick target: Delta s = 0
+        lam_tc = self.lam_tc.copy()
+        stick = self.stick.copy()
+        slip = np.zeros(bd.size, dtype=bool)
+        sig = self.slip_sign.copy()
+        r_t = None
+        seen: set[bytes] = set()
+
+        def classify(zcx, zbd_, lam_c_, lam_tc_, act_, cpen_, r_t_):
+            ds = zcx - x_stick
+            xi = lam_c_ - cpen_ * (zbd_ - lo)
+            tau = lam_tc_ - r_t_ * ds
+            st = act_ & (np.abs(tau) <= mu * np.maximum(xi, 0.0))
+            sl = act_ & ~st
+            # slip direction sigma = -sign(tau): lambda_t = -mu sigma lambda_n
+            sg = np.where(sl, np.where(tau >= 0.0, -1.0, 1.0), 0.0)
+            return st, sl, sg
 
         n_change = 0
         converged = False
@@ -1291,33 +1331,62 @@ class DistributedShoeFEBackend:
                     if it > 1:
                         n_change += int(np.count_nonzero(new_act != act))
                     act = new_act
-                    fixed = np.union1d(Pset.idx, bd.idx[act])
-                else:
-                    fixed = Pset.idx
                 zPcur = Pset.get(z1)
-                dzP = zP - zPcur
+                keys_l = [Pset.idx]
+                vals_l = [zP - zPcur]
                 if bd.size:
-                    dzc = lo[act] - zbd[act]
-                    order = np.argsort(np.concatenate([Pset.idx, bd.idx[act]]))
-                    dz_fixed_all = np.concatenate([dzP, dzc])[order]
-                    keys = np.concatenate([Pset.idx, bd.idx[act]])[order]
-                    fixed, first = np.unique(keys, return_index=True)
-                    dz_fixed = dz_fixed_all[first]
+                    keys_l.append(bd.idx[act])
+                    vals_l.append(lo[act] - zbd[act])
+                Tloc = None
+                if mu:
+                    if r_t is None:
+                        r_t = cpen
+                    zcx = cx.get(z1)
+                    st_n, sl_n, sg_n = classify(zcx, zbd, lam_c, lam_tc, act, cpen, r_t)
+                    if it > 1:
+                        n_change += int(np.count_nonzero(st_n != stick))
+                        n_change += int(np.count_nonzero(sg_n != sig))
+                        # a reversed slip direction: try stick for those nodes
+                        flip = sl_n & (sg_n * sig < 0.0)
+                        st_n, sl_n = st_n | flip, sl_n & ~flip
+                        sg_n = np.where(flip, 0.0, sg_n)
+                    stick, slip, sig = st_n, sl_n, sg_n
+                    key = np.concatenate([act, stick, sig]).tobytes()
+                    if key in seen:
+                        r_t *= 0.1  # exact semismooth cycle: reduce the augmentation
+                    seen.add(key)
+                    keys_l.append(cx.idx[stick])
+                    vals_l.append(x_stick[stick] - zcx[stick])
+                    # slip rows: R_x + mu sigma R_y = 0 (lambda_t = -mu sigma lambda_n).
+                    # x and y rows of a node have the same owner: rank-local.
+                    own_sl = slip & cx.own
+                    lx = cx.idx[own_sl] - self.z_lo
+                    ly = bd.idx[own_sl] - self.z_lo
+                    Tloc = sp.identity(nz, format="csr") + sp.csr_matrix(
+                        (mu * sig[own_sl], (lx, ly)), shape=(nz, nz)
+                    )
+                keys = np.concatenate(keys_l)
+                vals = np.concatenate(vals_l)
+                order = np.argsort(keys, kind="stable")
+                fixed, first = np.unique(keys[order], return_index=True)
+                dz_fixed = vals[order][first]
+                if Tloc is not None:
+                    Jm = sp.csr_matrix(Tloc @ Jz)
+                    Rm = Tloc @ R
+                    diag_m = np.abs(self._ldiag(Jm))
                 else:
-                    order = np.argsort(Pset.idx)
-                    fixed = Pset.idx[order]
-                    dz_fixed = dzP[order]
+                    Jm, Rm, diag_m = Jz, R, diag_loc
                 # free-diagonal scale (FE-10: mean |J_ff| diagonal)
                 is_fixed = np.zeros(nz, dtype=bool)
                 ownf = (fixed >= self.z_lo) & (fixed < self.z_hi)
                 is_fixed[fixed[ownf] - self.z_lo] = True
-                scale = self._sum(float(np.sum(diag_loc[~is_fixed]))) / self._sum(
+                scale = self._sum(float(np.sum(diag_m[~is_fixed]))) / self._sum(
                     float(np.count_nonzero(~is_fixed))
                 )
                 tie_scale = scale if tie is not None else 1.0
-                A = self._system(Jz, tie, tie_scale)
+                A = self._system(Jm, tie, tie_scale)
                 rhs = np.zeros(self.nsol)
-                rhs[:nz] = -R
+                rhs[:nz] = -Rm
                 if tie is not None and self.is_last:
                     rhs[nz:] = -tie_scale * tie[2]
                 sol = self._solve(A, rhs, fixed, dz_fixed, scale)
@@ -1336,7 +1405,7 @@ class DistributedShoeFEBackend:
                     raise _StepFailed("non-finite Newton increment")
                 z_new = z1 + dz
                 with self._collective("residual norm"):
-                    rfree = (R * row_scale)[~is_fixed]
+                    rfree = (Rm * row_scale)[~is_fixed]
                     r_loc = float(np.max(np.abs(rfree))) if rfree.size else 0.0
                 r_free = self._max(r_loc)
                 g_norm = 0.0 if tie is None else float(np.max(np.abs(tie[2])))
@@ -1355,6 +1424,13 @@ class DistributedShoeFEBackend:
                         and np.all(zbd_new[~act] >= lo[~act] - s.utol)
                     )
                     lam_c = lam_new
+                    if mu:
+                        Rcx_lin = cx.get(R + Jdz)
+                        lam_tc = np.where(
+                            stick,
+                            Rcx_lin,
+                            np.where(slip, -mu * sig * lam_new, 0.0),
+                        )
                 z1, lam_t = z_new, lam_t_new
                 zmax = max(1.0, self._max(np.max(np.abs(z1 * inc_scale), initial=0.0)))
                 du_n = self._max(np.max(np.abs(dz * inc_scale), initial=0.0))
@@ -1363,6 +1439,13 @@ class DistributedShoeFEBackend:
                     same_set = not np.any(
                         ((lam_c - cpen * (zbd_new - lo)) > 0.0) != act
                     )
+                    if mu and same_set:
+                        st2, _, sg2 = classify(
+                            cx.get(z1), zbd_new, lam_c, lam_tc, act, cpen, r_t
+                        )
+                        same_set = bool(
+                            np.array_equal(st2, stick) and np.array_equal(sg2, sig)
+                        )
                 if (
                     it > 1
                     and same_set
@@ -1391,10 +1474,22 @@ class DistributedShoeFEBackend:
         F_A = np.zeros(nz)
         F_A[Pset.loc] = R[Pset.loc]
         F_g = self._penalty_force(zf)
+        D_f = 0.0
         if bd.size:
             lam_final = np.where(act, bd.get(R), 0.0)
             bd.put(F_g, lam_final)
             self.lam_c = lam_final
+            if mu:
+                Rcx = cx.get(R)
+                lam_tc = np.where(
+                    stick, Rcx, np.where(slip, -mu * sig * lam_final, 0.0)
+                )
+                cx.put(F_g, lam_tc)
+                ds = cx.get(z1) - x_stick
+                D_f = float(
+                    np.sum(mu * np.maximum(lam_final[slip], 0.0) * np.abs(ds[slip]))
+                )
+                self.lam_tc, self.stick, self.slip_sign = lam_tc, stick, sig
         else:
             self.lam_c = lam_c
         raw = (self.cx.get(F_g), self.cy.get(F_g))
@@ -1410,6 +1505,11 @@ class DistributedShoeFEBackend:
         self.z, self.v, self.a, self.t = z1, v1, a1, t1
         self.active, self.lam_t = act, lam_t
         msg = f"converged in {it} iterations; atol used {atol_used:.3e} N"
+        if mu:
+            msg += (
+                f"; stick {int(np.count_nonzero(self.stick))}, "
+                f"slip {int(np.count_nonzero(slip))}"
+            )
         return self._result(
             z1,
             v1,
@@ -1421,13 +1521,17 @@ class DistributedShoeFEBackend:
             it,
             n_change,
             msg,
+            contact_dissipation=D_f,
         )
 
     # -------------------------------------------------------- extra outputs
 
     def contact_status(self) -> npt.NDArray[np.int64]:
-        """Per contact node: 0 open, 1 closed (frictionless)."""
-        return np.where(self.active, 1, 0).astype(np.int64)
+        """Per contact node: 0 open, 1 stick (or closed frictionless), 2 slip (Section 32)."""
+        st = np.where(self.active, 1, 0).astype(np.int64)
+        if self.mu:
+            st[self.active & ~self.stick] = 2
+        return st
 
     def beam_state(self) -> FloatArray | None:
         """Current beam dofs ``q`` (node-major ``(u_x, u_y, theta)``) or ``None``."""

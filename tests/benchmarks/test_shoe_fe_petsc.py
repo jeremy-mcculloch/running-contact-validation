@@ -11,7 +11,9 @@ It uses distributed assembly and a parallel direct solver. This module checks
   (displacement, velocity, ground/attachment resultants, moments, energies,
   momenta, active sets, diagnostics) on cases with the plate and tie, without
   the plate, a treadmill belt, ``attachment_rates="prescribed"`` and the
-  penalty baseline;
+  penalty baseline, and with exact Coulomb friction (Section 32): heel
+  strike with stick/slip/open nodes, gross sliding, sub-threshold stick and a
+  moving belt;
 * 2- and 3-rank runs (``mpirun`` subprocesses) agree with the serial reference
   under three partitions. The stripe partitions put rank boundaries across
   the foam material interface, the plate slot faces, the attachment boundary
@@ -78,10 +80,8 @@ from running_contact_validation.dynamics.fe_backend_petsc import (
 )
 from running_contact_validation.dynamics.shoe_component import simulate
 from running_contact_validation.dynamics.shoe_interface import (
-    InterfaceValidationError,
     shoe_mass_properties,
 )
-from running_contact_validation.dynamics.synthetic_shoe import illustrative_definition
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts" / "fe12_distributed_study.py"
@@ -99,6 +99,8 @@ ENERGY_KEYS = (
     "stored_energy",
     "contact_stored_energy",
     "viscous_dissipation",
+    "contact_dissipation",
+    "ground_drive_work",
     "algorithmic_dissipation",
     "unattributed_contact_loss",
     "ground_work",
@@ -195,6 +197,31 @@ def assert_balances(
         assert np.allclose(Fs + Fb, 0.0, atol=1e-9 * max(1.0, np.abs(Fs).max()))
 
 
+def assert_friction_law(case: str, got: dict) -> None:
+    """FE-11 Coulomb checks on a distributed run (Section 32)."""
+    Df = np.asarray(got["contact_dissipation"])
+    if case not in dp.FRICTION_CASES:
+        assert np.all(Df == 0.0)
+        return
+    assert np.all(np.diff(Df) >= -1e-15)  # D_f nondecreasing
+    if case == "gross_slide":
+        # total (impulse-consistent) force once the averaging tail has decayed
+        Fx, Fy = got["ground_force"][-20:, 0], got["ground_force"][-20:, 1]
+        assert np.all(Fy > 10.0)
+        assert np.allclose(Fx, -dp.MU * Fy, rtol=1e-6)
+        assert np.all(got["contact_status"][got["contact_status"] > 0] == 2)
+        assert Df[-1] > 0.0
+    if case == "stick_shear":
+        n0 = round(0.06 / 5e-4)  # start of the shear phase
+        assert np.max(np.diff(Df[n0:])) < 1e-15  # stick: no frictional loss
+        assert np.all(got["contact_status"] <= 1)
+        Fx, Fy = got["ground_force"][-1]
+        assert 1.0 < abs(Fx) < 2.0 * Fy
+    if case in ("heel_friction", "friction_belt"):
+        assert Df[-1] > 0.0
+        assert np.max(np.abs(got["ground_force"][:, 0])) > 1.0
+
+
 def _petsc_arrays(case: str, **kw) -> dict[str, np.ndarray]:
     r, b = dp.run_case(case, "petsc", **kw)
     assert r.status.completed, r.status.message
@@ -207,7 +234,17 @@ def _petsc_arrays(case: str, **kw) -> dict[str, np.ndarray]:
 
 
 @pytest.mark.parametrize(
-    "case", ["heel_plate", "no_plate", "treadmill", "prescribed_rates", "penalty"]
+    "case",
+    [
+        "heel_plate",
+        "no_plate",
+        "treadmill",
+        "prescribed_rates",
+        "penalty",
+        "heel_friction",
+        "gross_slide",
+        "stick_shear",
+    ],
 )
 def test_one_rank_petsc_matches_serial(case):
     got = _petsc_arrays(case)
@@ -222,6 +259,7 @@ def test_one_rank_petsc_matches_serial(case):
         assert np.max(got["contact_stored_energy"]) > 0.0
     else:
         assert np.max(np.sum(got["active_contact"], axis=1)) > 0
+    assert_friction_law(case, got)
 
 
 @pytest.fixture(scope="module")
@@ -267,13 +305,15 @@ def test_unconverged_step_is_flagged_not_accepted():
     assert r.time.size == r.status.steps_completed + 1
 
 
-def test_friction_is_refused_until_ported():
-    d = illustrative_definition(
-        friction=FrictionLaw.coulomb(0.6, provenance="synthetic test")
-    )
-    _, m = demo_case(1, 2e-4, t_end=0.002)
-    with pytest.raises(InterfaceValidationError, match="friction"):
-        simulate(d, m, DistributedShoeFEBackend())
+def test_zero_friction_runs_the_frictionless_path_bitwise():
+    d0, m = demo_case(1, 4e-4, t_end=0.02)
+    ref = simulate(d0, m, DistributedShoeFEBackend(), raise_on_failure=True)
+    for fl in (FrictionLaw.frictionless(), FrictionLaw.coulomb(0.0)):
+        d, _ = demo_case(1, 4e-4, t_end=0.02, friction=fl)
+        r = simulate(d, m, DistributedShoeFEBackend(), raise_on_failure=True)
+        assert np.array_equal(r.ground_force, ref.ground_force)
+        assert np.array_equal(r.attachment_force, ref.attachment_force)
+        assert np.all(r.contact_dissipation == 0.0)
 
 
 def test_settings_are_validated():
@@ -330,6 +370,11 @@ MULTI = [
     (2, "x_stripes", "penalty"),
     (3, "x_stripes", "treadmill"),
     (3, "default", "heel_plate_n4"),
+    (3, "x_stripes", "heel_friction"),
+    (2, "y_stripes", "heel_friction"),
+    (3, "x_stripes", "gross_slide"),
+    (2, "default", "stick_shear"),
+    (3, "default", "friction_belt"),
 ]
 
 
@@ -344,6 +389,7 @@ def test_multi_rank_matches_serial(tmp_path, ranks, partitioner, case):
     assert cells.size == ranks and np.all(cells > 0)
     assert_matches(got, serial_reference(case))
     assert_balances(got, exact_contact=case != "penalty")
+    assert_friction_law(case, got)
     # the partition really crosses the interfaces under test
     contact, attach = (
         got["partition_contact_nodes_per_rank"],
