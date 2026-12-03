@@ -390,3 +390,7 @@ Limitations:
   - the frictionless limit against the FE-08 exact-contact integrator;
   - dt and mesh refinement on a synthetic heel-to-toe sole.
 - All coefficients are synthetic and carry `FrictionLaw.provenance`.
+
+## Subject scaling of the full-body template (BIO-02)
+
+**Status: implementation for review (issue #29).** `biomechanics/scaling.py` scales the approved Rajagopal 2016 template (spec Section 33.1) to a subject, without OpenSim. It uses the measured body mass with the S3(i) mass distribution and reproduces OpenSim 4.6's scaling of inertias, COMs, joint frames, translation functions and markers (verified against committed offline OpenSim output). The result is a typed set of segment masses, COMs and inertias, a scaled `.osim`, S5 checks and a provenance report. The geometric scale factors are explicit inputs until decision S2 is made. The inertia rule for unequal factors needs review. Details: `docs/bio02_scaling.md`.
