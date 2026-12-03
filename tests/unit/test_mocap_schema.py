@@ -503,7 +503,22 @@ def test_anthropometry_rules():
     with pytest.raises(MocapSchemaError):
         anthropometry(body_mass_kg=0.0)
     with pytest.raises(MocapSchemaError):
-        anthropometry(mass_source="force_plate")
+        anthropometry(mass_source="force_plate")  # dynamic / unspecified: refused
+
+
+def test_static_force_plate_weighing_accepted_for_mass_only():
+    # Spec Section 34: static standing force-plate weighing may give m_subject.
+    a = anthropometry(mass_source="force_plate_static")
+    assert a.mass_source == "force_plate_static"
+    m = AnthropometricMeasurement("body_mass_repeat", 70.1, "kg", "force_plate_static")
+    assert m.source == "force_plate_static"
+    with pytest.raises(MocapSchemaError, match="masses only"):
+        anthropometry(height_source="force_plate_static")
+    with pytest.raises(MocapSchemaError, match="masses only"):
+        AnthropometricMeasurement("leg_length_r", 0.9, "m", "force_plate_static")
+
+
+def test_anthropometry_rules_height_and_subject():
     with pytest.raises(MocapSchemaError):
         anthropometry(height_source=None)
     a = anthropometry(height_m=None, height_source=None, measurements=())

@@ -1,13 +1,13 @@
 # Motion-capture input schema (BIO-01)
 
-**Status:** implementation of issue #28. It defines how motion-capture data are stored and ingested. It adds no physics. Two items need the researcher's confirmation: open questions Q1 and Q2 below.
+**Status:** implementation of issue #28. It defines how motion-capture data are stored and ingested. It adds no physics. The two data-source questions raised during review (§7) were approved in spec Section 34.
 
 Code:
 - `src/running_contact_validation/biomechanics/mocap.py`: the schema.
 - `src/running_contact_validation/biomechanics/mocap_adapters.py`: the lab-export adapter boundary and the TRC reader/writer.
 - `src/running_contact_validation/validation/force_data.py`: the validation-only force record.
 
-Tests: `tests/unit/test_mocap_schema.py`, `tests/unit/test_mocap_boundary.py`.
+Tests: `tests/unit/test_mocap_schema.py`, `tests/unit/test_mocap_boundary.py`, `tests/unit/test_mocap_c3d.py`.
 
 ## 1. Scope
 
@@ -16,7 +16,7 @@ Tests: `tests/unit/test_mocap_schema.py`, `tests/unit/test_mocap_boundary.py`.
 | Versioned schema for marker labels, raw 3D positions, units, timestamps, sampling rate, missing-sample flags, trial metadata, subject anthropometry and the source coordinate frame | Filtering, interpolation, gap filling, resampling (BIO-04, D13) |
 | Explicit unit conversion and exact re-expression in the project frame `L` | OpenSim IK and marker-to-model mapping (BIO-03; marker set open, spec §33 gate 4) |
 | Adapter boundary for lab exports; a dependency-free TRC reader | Model scaling (BIO-02) |
-| Separation of force/COP channels into a validation-only object | A C3D reader (needs an unapproved dependency, see §6) |
+| Separation of force/COP channels into a validation-only object; a C3D reader via `ezc3d` (spec §34) | |
 
 Raw marker samples are never modified. `in_units` and `in_project_frame` return new objects and leave the original unchanged.
 
@@ -53,7 +53,7 @@ Arrays are read-only copies. Prediction-side consumers call `require_si()`. It r
 - `body_mass_kg`: the measured `m_subject` of spec §33.1 S3(i).
 - `height_m`: optional.
 - Additional `AnthropometricMeasurement`s, in `m` or `kg` only (convert explicitly before construction).
-- Every value states a source from `ANTHROPOMETRY_SOURCES`: `scale`, `stadiometer`, `anthropometer`, `tape`, `caliper`, `static_marker_trial`, `self_report`, `literature`, `synthetic`.
+- Every value states a source from `ANTHROPOMETRY_SOURCES`: `scale`, `force_plate_static` (masses only: static standing weighing, `m = W/g`, spec §34), `stadiometer`, `anthropometer`, `tape`, `caliper`, `static_marker_trial`, `self_report`, `literature`, `synthetic`.
 
 Unknown fields are rejected, so no extra channel can enter through the metadata.
 
@@ -103,15 +103,20 @@ lab file ──reader──► LabExport ─┬─► marker_trial_from_export �
 
 **Readers.**
 - **TRC:** `read_trc` and `write_trc`, plain text with no dependency. `write_trc` uses the shortest round-trip float repr, so a TRC round trip is exact.
-- **C3D:** not implemented. It needs either a new dependency (e.g. `ezc3d`) or an in-house binary parser, and neither is approved. A C3D reader would only have to fill a `LabExport`. It must:
-  - map the `POINT` type groups `FORCES`, `MOMENTS`, `POWERS` and `ANGLES` to non-marker kinds;
-  - represent negative-residual samples as missing;
-  - skip `EVENT` data.
+- **C3D:** `read_c3d(path, marker_unit=None, point_kinds=None)`, via `ezc3d` (approved in spec §34; imported only inside this function). It works as follows:
+  - **Marker units** come from `POINT:UNITS`. If the file declares none, they must be passed as `marker_unit`; no default is assumed. If both are given and they disagree, the file is rejected.
+  - **Non-marker kinds.** Points listed in the `POINT` parameters `ANGLES`, `POWERS` and `SCALARS` become `model_output`. Those in `FORCES` and `REACTIONS` become `force`, and those in `MOMENTS` become `moment`. Their units come from the matching `*_UNITS` parameter.
+  - **Unlisted force-like points.** Unlisted points whose labels look force-like (e.g. `LCOP`) become `force`. They therefore never reach the prediction input.
+  - **Overrides.** `point_kinds` overrides the classification per label. Even so, a force-like label forced to `marker` is still refused by the schema.
+  - **Missing samples.** Samples that are NaN or have a negative residual are missing.
+  - **Values and timestamps.** Stored C3D floats are copied exactly into float64. Timestamps are `(first_frame + k)/POINT:RATE`, with ezc3d's zero-based first frame.
+  - **Analog channels** are returned as opaque `AnalogChannels`.
+  - **Events.** `EVENT` data is never read.
 
-## 7. Open questions for the researcher
+## 7. Resolved data-source questions (spec Section 34)
 
-- **Q1. Force-plate body weighing.** Is static force-plate weighing an acceptable source for `m_subject`? It is not a GRF used for prediction in the dynamic sense, but it is force-plate data. The schema currently **rejects** it: `ANTHROPOMETRY_SOURCES` has no force-plate entry. This is the conservative reading of spec §1 and §33.1 S5.
-- **Q2. Data format for lab files.** Should lab data be imported from C3D directly (requires approving a dependency such as `ezc3d`, or an in-house binary parser) or through an intermediate format such as TRC exported by the lab software? Both fit the `LabExport` boundary. This repeats an item that the Phase 1B tracker (#26) lists as not yet approved.
+- **Q1. Force-plate body weighing: approved.** It is approved for masses only, from a static standing trial. The source label is `force_plate_static`, and the label is rejected for heights and lengths. Force data from running trials stay validation-only.
+- **Q2. C3D import: approved.** Files are read directly with `ezc3d` (see §6). TRC import remains supported.
 
 ## 8. Known limitations
 

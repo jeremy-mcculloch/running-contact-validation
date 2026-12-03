@@ -66,6 +66,7 @@ __all__ = [
     "DEFAULT_TIMING_RTOL",
     "DIRECTIONS",
     "LENGTH_UNITS",
+    "MASS_ONLY_SOURCES",
     "PROHIBITED_CHANNEL_TOKENS",
     "PROJECT_FRAME",
     "SCHEMA_VERSION",
@@ -121,10 +122,12 @@ TRIAL_MODES = ("overground", "treadmill")
 #: speed from force-plate data.
 SPEED_SOURCES = ("treadmill_setting", "timing_gates", "marker_derived", "synthetic")
 
-#: Accepted provenance of anthropometric measurements. Force-plate weighing is
-#: deliberately absent (see ``docs/mocap_input_schema.md``, open question Q1).
+#: Accepted provenance of anthropometric measurements. ``"force_plate_static"``
+#: (body weight from a static standing force-plate trial, ``m = W / g``) is
+#: accepted for masses only (spec Section 34); dynamic-trial force data never are.
 ANTHROPOMETRY_SOURCES = (
     "scale",
+    "force_plate_static",
     "stadiometer",
     "anthropometer",
     "tape",
@@ -444,15 +447,21 @@ class AnthropometricMeasurement:
         if v is None or v <= 0:
             raise MocapSchemaError(f"measurement {self.name!r} must be positive")
         object.__setattr__(self, "value", v)
-        _check_source(self.source, f"measurement {self.name!r}")
+        _check_source(self.source, f"measurement {self.name!r}", mass=self.unit == "kg")
 
 
-def _check_source(source: str, what: str) -> None:
+#: Sources accepted only for masses (spec Section 34).
+MASS_ONLY_SOURCES = ("force_plate_static",)
+
+
+def _check_source(source: str, what: str, *, mass: bool = False) -> None:
     if source not in ANTHROPOMETRY_SOURCES:
         raise MocapSchemaError(
-            f"{what}: source must be one of {ANTHROPOMETRY_SOURCES} (force-plate "
-            f"derived values are not accepted); got {source!r}"
+            f"{what}: source must be one of {ANTHROPOMETRY_SOURCES} (dynamic-trial "
+            f"force data are not accepted); got {source!r}"
         )
+    if source in MASS_ONLY_SOURCES and not mass:
+        raise MocapSchemaError(f"{what}: source {source!r} is accepted for masses only")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -460,8 +469,10 @@ class SubjectAnthropometry:
     """Independently measured subject anthropometry (SI: kg, m).
 
     The body mass is ``m_subject`` of spec Section 33.1 (S3(i)); it must come
-    from an independent measurement (:data:`ANTHROPOMETRY_SOURCES`), never from
-    force-plate data (Section 1).
+    from an independent measurement (:data:`ANTHROPOMETRY_SOURCES`). Static
+    standing force-plate weighing (``"force_plate_static"``, ``m = W / g``) is
+    approved for the mass (spec Section 34); force data from running trials
+    never enter (Section 1).
     """
 
     subject_id: str
@@ -477,7 +488,7 @@ class SubjectAnthropometry:
         if m is None or m <= 0:
             raise MocapSchemaError("body_mass_kg must be positive")
         object.__setattr__(self, "body_mass_kg", m)
-        _check_source(self.mass_source, "body mass")
+        _check_source(self.mass_source, "body mass", mass=True)
         h = _optional_float(self.height_m, "height_m")
         if h is not None and h <= 0:
             raise MocapSchemaError("height_m must be positive")
