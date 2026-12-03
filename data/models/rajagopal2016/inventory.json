@@ -1,0 +1,6411 @@
+{
+ "schema": "bio00-model-inventory/1",
+ "generator": "scripts/bio00_model_inventory.py",
+ "model_file": "data/models/rajagopal2016/Rajagopal2016.osim",
+ "model_sha256": "3f5c5f23e486073f2ad2aa4a4967ffe2fcdd582b1e355512bc54f70c36376bf4",
+ "model_name": "Rajagopal2016",
+ "credits": "Rajagopal, A, Dembia, C.L., DeMers, M.S., Delp, D.D., Hicks, J.L., and Delp, S.L. \n\t\t\t     Notes: P. van den Bos changed the fiber-damping from 0.01 to default of 0.1 as suggested in M. Millard (2013) \"Flexing Computational Muscle: Modeling and Simulation of Musculotendon Dynamics\".",
+ "provenance": {
+  "source_repository": "https://github.com/opensim-org/opensim-models",
+  "source_commit": "d9b05d470b1a481c222372c85b75772faf8f7792",
+  "source_path": "Models/Rajagopal/Rajagopal2016.osim",
+  "license": "MIT, as stated by the researcher (PR #44 review 6162194960); the opensim-models repository itself contains no LICENSE file. Committed verbatim with its SHA-256.",
+  "opensim_document_version": "40000",
+  "model_status": "Generic (unscaled) Rajagopal 2016 model; approved generic scaling template (spec Section 33.1).",
+  "configuration": "Approved Stingel sagittal configuration (scripts/bio00_template.py STINGEL_CONFIGURATION).",
+  "associated_paper": "Rajagopal et al. (2016), Full-body musculoskeletal model for muscle-driven simulation of human gait, IEEE TBME"
+ },
+ "frame": "OpenSim ground frame O: x forward, y up, z to the runner's right (right-handed). SI units.",
+ "gravity_m_s2": [
+  0.0,
+  -9.80665,
+  0.0
+ ],
+ "units": {
+  "length": "meters",
+  "force": "N",
+  "angle": "rad",
+  "mass": "kg",
+  "inertia": "kg m^2"
+ },
+ "counts": {
+  "bodies_excluding_ground": 22,
+  "joints": 22,
+  "joint_types": {
+   "CustomJoint": 10,
+   "PinJoint": 10,
+   "UniversalJoint": 2
+  },
+  "coordinates_total": 39,
+  "coordinates_dependent": 2,
+  "independent_degrees_of_freedom": 16,
+  "sagittal_independent_dofs": 16,
+  "out_of_plane_independent_dofs": [],
+  "markers": 66,
+  "contact_geometry": 0,
+  "muscles": 80,
+  "coordinate_actuators": 0,
+  "coordinates_fixed_by_configuration": 21,
+  "independent_degrees_of_freedom_in_file": 37
+ },
+ "bodies": [
+  {
+   "name": "pelvis",
+   "mass_kg": 11.777,
+   "mass_center_m": [
+    -0.0707,
+    0.0,
+    0.0
+   ],
+   "mass_center_frame": "body frame 'pelvis'",
+   "inertia_kg_m2": [
+    [
+     0.1028,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0871,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0579
+    ]
+   ],
+   "inertia_reference": "about the body COM, components in body frame 'pelvis'",
+   "inertia_Ixx_Iyy_Izz_Ixy_Ixz_Iyz_kg_m2": [
+    0.1028,
+    0.0871,
+    0.0579,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "principal_moments_kg_m2": [
+    0.0579,
+    0.0871,
+    0.1028
+   ],
+   "inertia_symmetric": true,
+   "inertia_positive_definite": true,
+   "inertia_triangle_inequality": true,
+   "parent_joint": "ground_pelvis",
+   "parent_joint_type": "CustomJoint",
+   "parent_body": "ground",
+   "child_bodies": [
+    "femur_r",
+    "femur_l",
+    "torso"
+   ]
+  },
+  {
+   "name": "femur_r",
+   "mass_kg": 9.3014,
+   "mass_center_m": [
+    0.0,
+    -0.17,
+    0.0
+   ],
+   "mass_center_frame": "body frame 'femur_r'",
+   "inertia_kg_m2": [
+    [
+     0.1339,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0351,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.1412
+    ]
+   ],
+   "inertia_reference": "about the body COM, components in body frame 'femur_r'",
+   "inertia_Ixx_Iyy_Izz_Ixy_Ixz_Iyz_kg_m2": [
+    0.1339,
+    0.0351,
+    0.1412,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "principal_moments_kg_m2": [
+    0.0351,
+    0.1339,
+    0.1412
+   ],
+   "inertia_symmetric": true,
+   "inertia_positive_definite": true,
+   "inertia_triangle_inequality": true,
+   "parent_joint": "hip_r",
+   "parent_joint_type": "CustomJoint",
+   "parent_body": "pelvis",
+   "child_bodies": [
+    "tibia_r",
+    "patella_r"
+   ]
+  },
+  {
+   "name": "tibia_r",
+   "mass_kg": 3.7075,
+   "mass_center_m": [
+    0.0,
+    -0.1867,
+    0.0
+   ],
+   "mass_center_frame": "body frame 'tibia_r'",
+   "inertia_kg_m2": [
+    [
+     0.0504,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0051,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0511
+    ]
+   ],
+   "inertia_reference": "about the body COM, components in body frame 'tibia_r'",
+   "inertia_Ixx_Iyy_Izz_Ixy_Ixz_Iyz_kg_m2": [
+    0.0504,
+    0.0051,
+    0.0511,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "principal_moments_kg_m2": [
+    0.0051,
+    0.0504,
+    0.0511
+   ],
+   "inertia_symmetric": true,
+   "inertia_positive_definite": true,
+   "inertia_triangle_inequality": true,
+   "parent_joint": "walker_knee_r",
+   "parent_joint_type": "CustomJoint",
+   "parent_body": "femur_r",
+   "child_bodies": [
+    "talus_r"
+   ]
+  },
+  {
+   "name": "patella_r",
+   "mass_kg": 0.0862,
+   "mass_center_m": [
+    0.0018,
+    0.0264,
+    0.0
+   ],
+   "mass_center_frame": "body frame 'patella_r'",
+   "inertia_kg_m2": [
+    [
+     2.87e-06,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     1.311e-05,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.311e-05
+    ]
+   ],
+   "inertia_reference": "about the body COM, components in body frame 'patella_r'",
+   "inertia_Ixx_Iyy_Izz_Ixy_Ixz_Iyz_kg_m2": [
+    2.87e-06,
+    1.311e-05,
+    1.311e-05,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "principal_moments_kg_m2": [
+    2.87e-06,
+    1.311e-05,
+    1.311e-05
+   ],
+   "inertia_symmetric": true,
+   "inertia_positive_definite": true,
+   "inertia_triangle_inequality": true,
+   "parent_joint": "patellofemoral_r",
+   "parent_joint_type": "CustomJoint",
+   "parent_body": "femur_r",
+   "child_bodies": []
+  },
+  {
+   "name": "talus_r",
+   "mass_kg": 0.1,
+   "mass_center_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "mass_center_frame": "body frame 'talus_r'",
+   "inertia_kg_m2": [
+    [
+     0.001,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.001,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.001
+    ]
+   ],
+   "inertia_reference": "about the body COM, components in body frame 'talus_r'",
+   "inertia_Ixx_Iyy_Izz_Ixy_Ixz_Iyz_kg_m2": [
+    0.001,
+    0.001,
+    0.001,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "principal_moments_kg_m2": [
+    0.001,
+    0.001,
+    0.001
+   ],
+   "inertia_symmetric": true,
+   "inertia_positive_definite": true,
+   "inertia_triangle_inequality": true,
+   "parent_joint": "ankle_r",
+   "parent_joint_type": "PinJoint",
+   "parent_body": "tibia_r",
+   "child_bodies": [
+    "calcn_r"
+   ]
+  },
+  {
+   "name": "calcn_r",
+   "mass_kg": 1.25,
+   "mass_center_m": [
+    0.1,
+    0.03,
+    0.0
+   ],
+   "mass_center_frame": "body frame 'calcn_r'",
+   "inertia_kg_m2": [
+    [
+     0.0014,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0039,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0041
+    ]
+   ],
+   "inertia_reference": "about the body COM, components in body frame 'calcn_r'",
+   "inertia_Ixx_Iyy_Izz_Ixy_Ixz_Iyz_kg_m2": [
+    0.0014,
+    0.0039,
+    0.0041,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "principal_moments_kg_m2": [
+    0.0014,
+    0.0039,
+    0.0041
+   ],
+   "inertia_symmetric": true,
+   "inertia_positive_definite": true,
+   "inertia_triangle_inequality": true,
+   "parent_joint": "subtalar_r",
+   "parent_joint_type": "PinJoint",
+   "parent_body": "talus_r",
+   "child_bodies": [
+    "toes_r"
+   ]
+  },
+  {
+   "name": "toes_r",
+   "mass_kg": 0.2166,
+   "mass_center_m": [
+    0.0346,
+    0.006,
+    -0.0175
+   ],
+   "mass_center_frame": "body frame 'toes_r'",
+   "inertia_kg_m2": [
+    [
+     0.0001,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0011,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.001
+    ]
+   ],
+   "inertia_reference": "about the body COM, components in body frame 'toes_r'",
+   "inertia_Ixx_Iyy_Izz_Ixy_Ixz_Iyz_kg_m2": [
+    0.0001,
+    0.0011,
+    0.001,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "principal_moments_kg_m2": [
+    0.0001,
+    0.001,
+    0.0011
+   ],
+   "inertia_symmetric": true,
+   "inertia_positive_definite": true,
+   "inertia_triangle_inequality": true,
+   "parent_joint": "mtp_r",
+   "parent_joint_type": "PinJoint",
+   "parent_body": "calcn_r",
+   "child_bodies": []
+  },
+  {
+   "name": "femur_l",
+   "mass_kg": 9.3014,
+   "mass_center_m": [
+    0.0,
+    -0.17,
+    0.0
+   ],
+   "mass_center_frame": "body frame 'femur_l'",
+   "inertia_kg_m2": [
+    [
+     0.1339,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0351,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.1412
+    ]
+   ],
+   "inertia_reference": "about the body COM, components in body frame 'femur_l'",
+   "inertia_Ixx_Iyy_Izz_Ixy_Ixz_Iyz_kg_m2": [
+    0.1339,
+    0.0351,
+    0.1412,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "principal_moments_kg_m2": [
+    0.0351,
+    0.1339,
+    0.1412
+   ],
+   "inertia_symmetric": true,
+   "inertia_positive_definite": true,
+   "inertia_triangle_inequality": true,
+   "parent_joint": "hip_l",
+   "parent_joint_type": "CustomJoint",
+   "parent_body": "pelvis",
+   "child_bodies": [
+    "tibia_l",
+    "patella_l"
+   ]
+  },
+  {
+   "name": "tibia_l",
+   "mass_kg": 3.7075,
+   "mass_center_m": [
+    0.0,
+    -0.1867,
+    0.0
+   ],
+   "mass_center_frame": "body frame 'tibia_l'",
+   "inertia_kg_m2": [
+    [
+     0.0504,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0051,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0511
+    ]
+   ],
+   "inertia_reference": "about the body COM, components in body frame 'tibia_l'",
+   "inertia_Ixx_Iyy_Izz_Ixy_Ixz_Iyz_kg_m2": [
+    0.0504,
+    0.0051,
+    0.0511,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "principal_moments_kg_m2": [
+    0.0051,
+    0.0504,
+    0.0511
+   ],
+   "inertia_symmetric": true,
+   "inertia_positive_definite": true,
+   "inertia_triangle_inequality": true,
+   "parent_joint": "walker_knee_l",
+   "parent_joint_type": "CustomJoint",
+   "parent_body": "femur_l",
+   "child_bodies": [
+    "talus_l"
+   ]
+  },
+  {
+   "name": "patella_l",
+   "mass_kg": 0.0862,
+   "mass_center_m": [
+    0.0018,
+    0.0264,
+    0.0
+   ],
+   "mass_center_frame": "body frame 'patella_l'",
+   "inertia_kg_m2": [
+    [
+     2.87e-06,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     1.311e-05,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.311e-05
+    ]
+   ],
+   "inertia_reference": "about the body COM, components in body frame 'patella_l'",
+   "inertia_Ixx_Iyy_Izz_Ixy_Ixz_Iyz_kg_m2": [
+    2.87e-06,
+    1.311e-05,
+    1.311e-05,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "principal_moments_kg_m2": [
+    2.87e-06,
+    1.311e-05,
+    1.311e-05
+   ],
+   "inertia_symmetric": true,
+   "inertia_positive_definite": true,
+   "inertia_triangle_inequality": true,
+   "parent_joint": "patellofemoral_l",
+   "parent_joint_type": "CustomJoint",
+   "parent_body": "femur_l",
+   "child_bodies": []
+  },
+  {
+   "name": "talus_l",
+   "mass_kg": 0.1,
+   "mass_center_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "mass_center_frame": "body frame 'talus_l'",
+   "inertia_kg_m2": [
+    [
+     0.001,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.001,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.001
+    ]
+   ],
+   "inertia_reference": "about the body COM, components in body frame 'talus_l'",
+   "inertia_Ixx_Iyy_Izz_Ixy_Ixz_Iyz_kg_m2": [
+    0.001,
+    0.001,
+    0.001,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "principal_moments_kg_m2": [
+    0.001,
+    0.001,
+    0.001
+   ],
+   "inertia_symmetric": true,
+   "inertia_positive_definite": true,
+   "inertia_triangle_inequality": true,
+   "parent_joint": "ankle_l",
+   "parent_joint_type": "PinJoint",
+   "parent_body": "tibia_l",
+   "child_bodies": [
+    "calcn_l"
+   ]
+  },
+  {
+   "name": "calcn_l",
+   "mass_kg": 1.25,
+   "mass_center_m": [
+    0.1,
+    0.03,
+    0.0
+   ],
+   "mass_center_frame": "body frame 'calcn_l'",
+   "inertia_kg_m2": [
+    [
+     0.0014,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0039,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0041
+    ]
+   ],
+   "inertia_reference": "about the body COM, components in body frame 'calcn_l'",
+   "inertia_Ixx_Iyy_Izz_Ixy_Ixz_Iyz_kg_m2": [
+    0.0014,
+    0.0039,
+    0.0041,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "principal_moments_kg_m2": [
+    0.0014,
+    0.0039,
+    0.0041
+   ],
+   "inertia_symmetric": true,
+   "inertia_positive_definite": true,
+   "inertia_triangle_inequality": true,
+   "parent_joint": "subtalar_l",
+   "parent_joint_type": "PinJoint",
+   "parent_body": "talus_l",
+   "child_bodies": [
+    "toes_l"
+   ]
+  },
+  {
+   "name": "toes_l",
+   "mass_kg": 0.2166,
+   "mass_center_m": [
+    0.0346,
+    0.006,
+    0.0175
+   ],
+   "mass_center_frame": "body frame 'toes_l'",
+   "inertia_kg_m2": [
+    [
+     0.0001,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0011,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.001
+    ]
+   ],
+   "inertia_reference": "about the body COM, components in body frame 'toes_l'",
+   "inertia_Ixx_Iyy_Izz_Ixy_Ixz_Iyz_kg_m2": [
+    0.0001,
+    0.0011,
+    0.001,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "principal_moments_kg_m2": [
+    0.0001,
+    0.001,
+    0.0011
+   ],
+   "inertia_symmetric": true,
+   "inertia_positive_definite": true,
+   "inertia_triangle_inequality": true,
+   "parent_joint": "mtp_l",
+   "parent_joint_type": "PinJoint",
+   "parent_body": "calcn_l",
+   "child_bodies": []
+  },
+  {
+   "name": "torso",
+   "mass_kg": 26.8266,
+   "mass_center_m": [
+    -0.03,
+    0.32,
+    0.0
+   ],
+   "mass_center_frame": "body frame 'torso'",
+   "inertia_kg_m2": [
+    [
+     1.4745,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.7555,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.4314
+    ]
+   ],
+   "inertia_reference": "about the body COM, components in body frame 'torso'",
+   "inertia_Ixx_Iyy_Izz_Ixy_Ixz_Iyz_kg_m2": [
+    1.4745,
+    0.7555,
+    1.4314,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "principal_moments_kg_m2": [
+    0.7555,
+    1.4314,
+    1.4745
+   ],
+   "inertia_symmetric": true,
+   "inertia_positive_definite": true,
+   "inertia_triangle_inequality": true,
+   "parent_joint": "back",
+   "parent_joint_type": "CustomJoint",
+   "parent_body": "pelvis",
+   "child_bodies": [
+    "humerus_r",
+    "humerus_l"
+   ]
+  },
+  {
+   "name": "humerus_r",
+   "mass_kg": 2.0325,
+   "mass_center_m": [
+    0.0,
+    -0.164502,
+    0.0
+   ],
+   "mass_center_frame": "body frame 'humerus_r'",
+   "inertia_kg_m2": [
+    [
+     0.011946,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.004121,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.013409
+    ]
+   ],
+   "inertia_reference": "about the body COM, components in body frame 'humerus_r'",
+   "inertia_Ixx_Iyy_Izz_Ixy_Ixz_Iyz_kg_m2": [
+    0.011946,
+    0.004121,
+    0.013409,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "principal_moments_kg_m2": [
+    0.004121,
+    0.011946,
+    0.013409
+   ],
+   "inertia_symmetric": true,
+   "inertia_positive_definite": true,
+   "inertia_triangle_inequality": true,
+   "parent_joint": "acromial_r",
+   "parent_joint_type": "CustomJoint",
+   "parent_body": "torso",
+   "child_bodies": [
+    "ulna_r"
+   ]
+  },
+  {
+   "name": "ulna_r",
+   "mass_kg": 0.6075,
+   "mass_center_m": [
+    0.0,
+    -0.120525,
+    0.0
+   ],
+   "mass_center_frame": "body frame 'ulna_r'",
+   "inertia_kg_m2": [
+    [
+     0.002962,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.000618,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.003213
+    ]
+   ],
+   "inertia_reference": "about the body COM, components in body frame 'ulna_r'",
+   "inertia_Ixx_Iyy_Izz_Ixy_Ixz_Iyz_kg_m2": [
+    0.002962,
+    0.000618,
+    0.003213,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "principal_moments_kg_m2": [
+    0.000618,
+    0.002962,
+    0.003213
+   ],
+   "inertia_symmetric": true,
+   "inertia_positive_definite": true,
+   "inertia_triangle_inequality": true,
+   "parent_joint": "elbow_r",
+   "parent_joint_type": "PinJoint",
+   "parent_body": "humerus_r",
+   "child_bodies": [
+    "radius_r"
+   ]
+  },
+  {
+   "name": "radius_r",
+   "mass_kg": 0.6075,
+   "mass_center_m": [
+    0.0,
+    -0.120525,
+    0.0
+   ],
+   "mass_center_frame": "body frame 'radius_r'",
+   "inertia_kg_m2": [
+    [
+     0.002962,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.000618,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.003213
+    ]
+   ],
+   "inertia_reference": "about the body COM, components in body frame 'radius_r'",
+   "inertia_Ixx_Iyy_Izz_Ixy_Ixz_Iyz_kg_m2": [
+    0.002962,
+    0.000618,
+    0.003213,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "principal_moments_kg_m2": [
+    0.000618,
+    0.002962,
+    0.003213
+   ],
+   "inertia_symmetric": true,
+   "inertia_positive_definite": true,
+   "inertia_triangle_inequality": true,
+   "parent_joint": "radioulnar_r",
+   "parent_joint_type": "PinJoint",
+   "parent_body": "ulna_r",
+   "child_bodies": [
+    "hand_r"
+   ]
+  },
+  {
+   "name": "hand_r",
+   "mass_kg": 0.4575,
+   "mass_center_m": [
+    0.0,
+    -0.068095,
+    0.0
+   ],
+   "mass_center_frame": "body frame 'hand_r'",
+   "inertia_kg_m2": [
+    [
+     0.000892,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.000547,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.00134
+    ]
+   ],
+   "inertia_reference": "about the body COM, components in body frame 'hand_r'",
+   "inertia_Ixx_Iyy_Izz_Ixy_Ixz_Iyz_kg_m2": [
+    0.000892,
+    0.000547,
+    0.00134,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "principal_moments_kg_m2": [
+    0.000547,
+    0.000892,
+    0.00134
+   ],
+   "inertia_symmetric": true,
+   "inertia_positive_definite": true,
+   "inertia_triangle_inequality": true,
+   "parent_joint": "radius_hand_r",
+   "parent_joint_type": "UniversalJoint",
+   "parent_body": "radius_r",
+   "child_bodies": []
+  },
+  {
+   "name": "humerus_l",
+   "mass_kg": 2.0325,
+   "mass_center_m": [
+    0.0,
+    -0.164502,
+    0.0
+   ],
+   "mass_center_frame": "body frame 'humerus_l'",
+   "inertia_kg_m2": [
+    [
+     0.011946,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.004121,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.013409
+    ]
+   ],
+   "inertia_reference": "about the body COM, components in body frame 'humerus_l'",
+   "inertia_Ixx_Iyy_Izz_Ixy_Ixz_Iyz_kg_m2": [
+    0.011946,
+    0.004121,
+    0.013409,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "principal_moments_kg_m2": [
+    0.004121,
+    0.011946,
+    0.013409
+   ],
+   "inertia_symmetric": true,
+   "inertia_positive_definite": true,
+   "inertia_triangle_inequality": true,
+   "parent_joint": "acromial_l",
+   "parent_joint_type": "CustomJoint",
+   "parent_body": "torso",
+   "child_bodies": [
+    "ulna_l"
+   ]
+  },
+  {
+   "name": "ulna_l",
+   "mass_kg": 0.6075,
+   "mass_center_m": [
+    0.0,
+    -0.120525,
+    0.0
+   ],
+   "mass_center_frame": "body frame 'ulna_l'",
+   "inertia_kg_m2": [
+    [
+     0.002962,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.000618,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.003213
+    ]
+   ],
+   "inertia_reference": "about the body COM, components in body frame 'ulna_l'",
+   "inertia_Ixx_Iyy_Izz_Ixy_Ixz_Iyz_kg_m2": [
+    0.002962,
+    0.000618,
+    0.003213,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "principal_moments_kg_m2": [
+    0.000618,
+    0.002962,
+    0.003213
+   ],
+   "inertia_symmetric": true,
+   "inertia_positive_definite": true,
+   "inertia_triangle_inequality": true,
+   "parent_joint": "elbow_l",
+   "parent_joint_type": "PinJoint",
+   "parent_body": "humerus_l",
+   "child_bodies": [
+    "radius_l"
+   ]
+  },
+  {
+   "name": "radius_l",
+   "mass_kg": 0.6075,
+   "mass_center_m": [
+    0.0,
+    -0.120525,
+    0.0
+   ],
+   "mass_center_frame": "body frame 'radius_l'",
+   "inertia_kg_m2": [
+    [
+     0.002962,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.000618,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.003213
+    ]
+   ],
+   "inertia_reference": "about the body COM, components in body frame 'radius_l'",
+   "inertia_Ixx_Iyy_Izz_Ixy_Ixz_Iyz_kg_m2": [
+    0.002962,
+    0.000618,
+    0.003213,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "principal_moments_kg_m2": [
+    0.000618,
+    0.002962,
+    0.003213
+   ],
+   "inertia_symmetric": true,
+   "inertia_positive_definite": true,
+   "inertia_triangle_inequality": true,
+   "parent_joint": "radioulnar_l",
+   "parent_joint_type": "PinJoint",
+   "parent_body": "ulna_l",
+   "child_bodies": [
+    "hand_l"
+   ]
+  },
+  {
+   "name": "hand_l",
+   "mass_kg": 0.4575,
+   "mass_center_m": [
+    0.0,
+    -0.068095,
+    0.0
+   ],
+   "mass_center_frame": "body frame 'hand_l'",
+   "inertia_kg_m2": [
+    [
+     0.000892,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.000547,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.00134
+    ]
+   ],
+   "inertia_reference": "about the body COM, components in body frame 'hand_l'",
+   "inertia_Ixx_Iyy_Izz_Ixy_Ixz_Iyz_kg_m2": [
+    0.000892,
+    0.000547,
+    0.00134,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "principal_moments_kg_m2": [
+    0.000547,
+    0.000892,
+    0.00134
+   ],
+   "inertia_symmetric": true,
+   "inertia_positive_definite": true,
+   "inertia_triangle_inequality": true,
+   "parent_joint": "radius_hand_l",
+   "parent_joint_type": "UniversalJoint",
+   "parent_body": "radius_l",
+   "child_bodies": []
+  }
+ ],
+ "joints": [
+  {
+   "name": "ground_pelvis",
+   "type": "CustomJoint",
+   "parent_body": "ground",
+   "child_body": "pelvis",
+   "parent_offset_frame": {
+    "name": "ground_offset",
+    "attached_to": "ground",
+    "translation_m": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "child_offset_frame": {
+    "name": "pelvis_offset",
+    "attached_to": "pelvis",
+    "translation_m": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "coordinates": [
+    "pelvis_tilt",
+    "pelvis_list",
+    "pelvis_rotation",
+    "pelvis_tx",
+    "pelvis_ty",
+    "pelvis_tz"
+   ],
+   "spatial_transform": [
+    {
+     "name": "rotation1",
+     "axis_in_parent_offset_frame": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "coordinates": [
+      "pelvis_tilt"
+     ],
+     "function": {
+      "type": "LinearFunction",
+      "coefficients": [
+       1.0,
+       0.0
+      ]
+     }
+    },
+    {
+     "name": "rotation2",
+     "axis_in_parent_offset_frame": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "coordinates": [
+      "pelvis_list"
+     ],
+     "function": {
+      "type": "LinearFunction",
+      "coefficients": [
+       1.0,
+       0.0
+      ]
+     }
+    },
+    {
+     "name": "rotation3",
+     "axis_in_parent_offset_frame": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "coordinates": [
+      "pelvis_rotation"
+     ],
+     "function": {
+      "type": "LinearFunction",
+      "coefficients": [
+       1.0,
+       0.0
+      ]
+     }
+    },
+    {
+     "name": "translation1",
+     "axis_in_parent_offset_frame": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "coordinates": [
+      "pelvis_tx"
+     ],
+     "function": {
+      "type": "LinearFunction",
+      "coefficients": [
+       1.0,
+       0.0
+      ]
+     }
+    },
+    {
+     "name": "translation2",
+     "axis_in_parent_offset_frame": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "coordinates": [
+      "pelvis_ty"
+     ],
+     "function": {
+      "type": "LinearFunction",
+      "coefficients": [
+       1.0,
+       0.0
+      ]
+     }
+    },
+    {
+     "name": "translation3",
+     "axis_in_parent_offset_frame": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "coordinates": [
+      "pelvis_tz"
+     ],
+     "function": {
+      "type": "LinearFunction",
+      "coefficients": [
+       1.0,
+       0.0
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "hip_r",
+   "type": "CustomJoint",
+   "parent_body": "pelvis",
+   "child_body": "femur_r",
+   "parent_offset_frame": {
+    "name": "pelvis_offset",
+    "attached_to": "pelvis",
+    "translation_m": [
+     -0.056276,
+     -0.07849,
+     0.07726
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "child_offset_frame": {
+    "name": "femur_r_offset",
+    "attached_to": "femur_r",
+    "translation_m": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "coordinates": [
+    "hip_flexion_r",
+    "hip_adduction_r",
+    "hip_rotation_r"
+   ],
+   "spatial_transform": [
+    {
+     "name": "rotation1",
+     "axis_in_parent_offset_frame": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "coordinates": [
+      "hip_flexion_r"
+     ],
+     "function": {
+      "type": "LinearFunction",
+      "coefficients": [
+       1.0,
+       0.0
+      ]
+     }
+    },
+    {
+     "name": "rotation2",
+     "axis_in_parent_offset_frame": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "coordinates": [
+      "hip_adduction_r"
+     ],
+     "function": {
+      "type": "LinearFunction",
+      "coefficients": [
+       1.0,
+       0.0
+      ]
+     }
+    },
+    {
+     "name": "rotation3",
+     "axis_in_parent_offset_frame": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "coordinates": [
+      "hip_rotation_r"
+     ],
+     "function": {
+      "type": "LinearFunction",
+      "coefficients": [
+       1.0,
+       0.0
+      ]
+     }
+    },
+    {
+     "name": "translation1",
+     "axis_in_parent_offset_frame": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "coordinates": [],
+     "function": {
+      "type": "Constant",
+      "value": 0.0
+     }
+    },
+    {
+     "name": "translation2",
+     "axis_in_parent_offset_frame": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "coordinates": [],
+     "function": {
+      "type": "Constant",
+      "value": 0.0
+     }
+    },
+    {
+     "name": "translation3",
+     "axis_in_parent_offset_frame": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "coordinates": [],
+     "function": {
+      "type": "Constant",
+      "value": 0.0
+     }
+    }
+   ]
+  },
+  {
+   "name": "walker_knee_r",
+   "type": "CustomJoint",
+   "parent_body": "femur_r",
+   "child_body": "tibia_r",
+   "parent_offset_frame": {
+    "name": "femur_r_offset",
+    "attached_to": "femur_r",
+    "translation_m": [
+     -0.00809,
+     -0.40796,
+     -0.00275
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     -1.64157,
+     1.44618,
+     1.5708
+    ]
+   },
+   "child_offset_frame": {
+    "name": "tibia_r_offset",
+    "attached_to": "tibia_r",
+    "translation_m": [
+     -0.00808954,
+     -0.0035348,
+     -0.00148474
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     -1.64157,
+     1.44618,
+     1.5708
+    ]
+   },
+   "coordinates": [
+    "knee_angle_r"
+   ],
+   "spatial_transform": [
+    {
+     "name": "rotation1",
+     "axis_in_parent_offset_frame": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "coordinates": [
+      "knee_angle_r"
+     ],
+     "function": {
+      "type": "LinearFunction",
+      "coefficients": [
+       1.0,
+       0.0
+      ]
+     }
+    },
+    {
+     "name": "rotation2",
+     "axis_in_parent_offset_frame": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "coordinates": [
+      "knee_angle_r"
+     ],
+     "function": {
+      "type": "SimmSpline",
+      "x": [
+       0.0,
+       0.174533,
+       0.349066,
+       0.523599,
+       0.698132,
+       0.872665,
+       1.0472,
+       1.22173,
+       1.39626,
+       1.5708,
+       1.74533,
+       1.91986,
+       2.0944
+      ],
+      "y": [
+       0.0,
+       0.0126809,
+       0.0226969,
+       0.0296054,
+       0.0332049,
+       0.0335354,
+       0.0308779,
+       0.0257548,
+       0.0189295,
+       0.011407,
+       0.00443314,
+       -0.00050475,
+       -0.0016782
+      ]
+     }
+    },
+    {
+     "name": "rotation3",
+     "axis_in_parent_offset_frame": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "coordinates": [
+      "knee_angle_r"
+     ],
+     "function": {
+      "type": "SimmSpline",
+      "x": [
+       0.0,
+       0.174533,
+       0.349066,
+       0.523599,
+       0.698132,
+       0.872665,
+       1.0472,
+       1.22173,
+       1.39626,
+       1.5708,
+       1.74533,
+       1.91986,
+       2.0944
+      ],
+      "y": [
+       0.0,
+       0.059461,
+       0.109399,
+       0.150618,
+       0.18392,
+       0.210107,
+       0.229983,
+       0.24435,
+       0.254012,
+       0.25977,
+       0.262428,
+       0.262788,
+       0.261654
+      ]
+     }
+    },
+    {
+     "name": "translation1",
+     "axis_in_parent_offset_frame": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "coordinates": [
+      "knee_angle_r"
+     ],
+     "function": {
+      "type": "SimmSpline",
+      "x": [
+       0.0,
+       0.174533,
+       0.349066,
+       0.523599,
+       0.698132,
+       0.872665,
+       1.0472,
+       1.22173,
+       1.39626,
+       1.5708,
+       1.74533,
+       1.91986,
+       2.0944
+      ],
+      "y": [
+       0.0,
+       0.000479,
+       0.000835,
+       0.001086,
+       0.001251,
+       0.001346,
+       0.001391,
+       0.001403,
+       0.0014,
+       0.0014,
+       0.001421,
+       0.001481,
+       0.001599
+      ]
+     }
+    },
+    {
+     "name": "translation2",
+     "axis_in_parent_offset_frame": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "coordinates": [
+      "knee_angle_r"
+     ],
+     "function": {
+      "type": "SimmSpline",
+      "x": [
+       0.0,
+       0.174533,
+       0.349066,
+       0.523599,
+       0.698132,
+       0.872665,
+       1.0472,
+       1.22173,
+       1.39626,
+       1.5708,
+       1.74533,
+       1.91986,
+       2.0944
+      ],
+      "y": [
+       0.0,
+       0.000988,
+       0.001899,
+       0.002734,
+       0.003492,
+       0.004173,
+       0.004777,
+       0.005305,
+       0.005756,
+       0.00613,
+       0.006427,
+       0.006648,
+       0.006792
+      ]
+     }
+    },
+    {
+     "name": "translation3",
+     "axis_in_parent_offset_frame": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "coordinates": [],
+     "function": {
+      "type": "Constant",
+      "value": 0.0
+     }
+    }
+   ]
+  },
+  {
+   "name": "patellofemoral_r",
+   "type": "CustomJoint",
+   "parent_body": "femur_r",
+   "child_body": "patella_r",
+   "parent_offset_frame": {
+    "name": "femur_r_offset",
+    "attached_to": "femur_r",
+    "translation_m": [
+     -0.00809,
+     -0.40796,
+     -0.00275
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "child_offset_frame": {
+    "name": "patella_r_offset",
+    "attached_to": "patella_r",
+    "translation_m": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "coordinates": [
+    "knee_angle_r_beta"
+   ],
+   "spatial_transform": [
+    {
+     "name": "rotation1",
+     "axis_in_parent_offset_frame": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "coordinates": [
+      "knee_angle_r_beta"
+     ],
+     "function": {
+      "type": "SimmSpline",
+      "x": [
+       0.0,
+       0.174533,
+       0.349066,
+       0.523599,
+       0.698132,
+       0.872665,
+       1.0472,
+       1.22173,
+       1.39626,
+       1.5708,
+       1.74533,
+       1.91986,
+       2.0944
+      ],
+      "y": [
+       0.00113686,
+       -0.00629212,
+       -0.105582,
+       -0.253683,
+       -0.414245,
+       -0.579047,
+       -0.747244,
+       -0.91799,
+       -1.09044,
+       -1.26379,
+       -1.43763,
+       -1.61186,
+       -1.78634
+      ]
+     }
+    },
+    {
+     "name": "rotation2",
+     "axis_in_parent_offset_frame": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "coordinates": [],
+     "function": {
+      "type": "Constant",
+      "value": 0.0
+     }
+    },
+    {
+     "name": "rotation3",
+     "axis_in_parent_offset_frame": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "coordinates": [],
+     "function": {
+      "type": "Constant",
+      "value": 0.0
+     }
+    },
+    {
+     "name": "translation1",
+     "axis_in_parent_offset_frame": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "coordinates": [
+      "knee_angle_r_beta"
+     ],
+     "function": {
+      "type": "SimmSpline",
+      "x": [
+       0.0,
+       0.174533,
+       0.349066,
+       0.523599,
+       0.698132,
+       0.872665,
+       1.0472,
+       1.22173,
+       1.39626,
+       1.5708,
+       1.74533,
+       1.91986,
+       2.0944
+      ],
+      "y": [
+       0.0524,
+       0.0488,
+       0.0437,
+       0.0371,
+       0.0296,
+       0.0216,
+       0.0136,
+       0.0057,
+       -0.0019,
+       -0.0088,
+       -0.0148,
+       -0.0196,
+       -0.0227
+      ]
+     }
+    },
+    {
+     "name": "translation2",
+     "axis_in_parent_offset_frame": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "coordinates": [
+      "knee_angle_r_beta"
+     ],
+     "function": {
+      "type": "SimmSpline",
+      "x": [
+       0.0,
+       0.174533,
+       0.349066,
+       0.523599,
+       0.698132,
+       0.872665,
+       1.0472,
+       1.22173,
+       1.39626,
+       1.5708,
+       1.74533,
+       1.91986,
+       2.0944
+      ],
+      "y": [
+       -0.0108,
+       -0.019,
+       -0.0263,
+       -0.0322,
+       -0.0367,
+       -0.0395,
+       -0.0408,
+       -0.0404,
+       -0.0384,
+       -0.0349,
+       -0.0301,
+       -0.0245,
+       -0.0187
+      ]
+     }
+    },
+    {
+     "name": "translation3",
+     "axis_in_parent_offset_frame": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "coordinates": [],
+     "function": {
+      "type": "Constant",
+      "value": 0.00275
+     }
+    }
+   ]
+  },
+  {
+   "name": "ankle_r",
+   "type": "PinJoint",
+   "parent_body": "tibia_r",
+   "child_body": "talus_r",
+   "parent_offset_frame": {
+    "name": "tibia_r_offset",
+    "attached_to": "tibia_r",
+    "translation_m": [
+     -0.01,
+     -0.4,
+     0.0
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     0.175895,
+     -0.105208,
+     0.0186622
+    ]
+   },
+   "child_offset_frame": {
+    "name": "talus_r_offset",
+    "attached_to": "talus_r",
+    "translation_m": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     0.175895,
+     -0.105208,
+     0.0186622
+    ]
+   },
+   "coordinates": [
+    "ankle_angle_r"
+   ]
+  },
+  {
+   "name": "subtalar_r",
+   "type": "PinJoint",
+   "parent_body": "talus_r",
+   "child_body": "calcn_r",
+   "parent_offset_frame": {
+    "name": "talus_r_offset",
+    "attached_to": "talus_r",
+    "translation_m": [
+     -0.04877,
+     -0.04195,
+     0.00792
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     -1.76819,
+     0.906223,
+     1.8196
+    ]
+   },
+   "child_offset_frame": {
+    "name": "calcn_r_offset",
+    "attached_to": "calcn_r",
+    "translation_m": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     -1.76819,
+     0.906223,
+     1.8196
+    ]
+   },
+   "coordinates": [
+    "subtalar_angle_r"
+   ]
+  },
+  {
+   "name": "mtp_r",
+   "type": "PinJoint",
+   "parent_body": "calcn_r",
+   "child_body": "toes_r",
+   "parent_offset_frame": {
+    "name": "calcn_r_offset",
+    "attached_to": "calcn_r",
+    "translation_m": [
+     0.1788,
+     -0.002,
+     0.00108
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     -3.14159,
+     0.619901,
+     0.0
+    ]
+   },
+   "child_offset_frame": {
+    "name": "toes_r_offset",
+    "attached_to": "toes_r",
+    "translation_m": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     -3.14159,
+     0.619901,
+     0.0
+    ]
+   },
+   "coordinates": [
+    "mtp_angle_r"
+   ]
+  },
+  {
+   "name": "hip_l",
+   "type": "CustomJoint",
+   "parent_body": "pelvis",
+   "child_body": "femur_l",
+   "parent_offset_frame": {
+    "name": "pelvis_offset",
+    "attached_to": "pelvis",
+    "translation_m": [
+     -0.056276,
+     -0.07849,
+     -0.07726
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "child_offset_frame": {
+    "name": "femur_l_offset",
+    "attached_to": "femur_l",
+    "translation_m": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "coordinates": [
+    "hip_flexion_l",
+    "hip_adduction_l",
+    "hip_rotation_l"
+   ],
+   "spatial_transform": [
+    {
+     "name": "rotation1",
+     "axis_in_parent_offset_frame": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "coordinates": [
+      "hip_flexion_l"
+     ],
+     "function": {
+      "type": "LinearFunction",
+      "coefficients": [
+       1.0,
+       0.0
+      ]
+     }
+    },
+    {
+     "name": "rotation2",
+     "axis_in_parent_offset_frame": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "coordinates": [
+      "hip_adduction_l"
+     ],
+     "function": {
+      "type": "LinearFunction",
+      "coefficients": [
+       -1.0,
+       0.0
+      ]
+     }
+    },
+    {
+     "name": "rotation3",
+     "axis_in_parent_offset_frame": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "coordinates": [
+      "hip_rotation_l"
+     ],
+     "function": {
+      "type": "LinearFunction",
+      "coefficients": [
+       -1.0,
+       0.0
+      ]
+     }
+    },
+    {
+     "name": "translation1",
+     "axis_in_parent_offset_frame": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "coordinates": [],
+     "function": {
+      "type": "Constant",
+      "value": 0.0
+     }
+    },
+    {
+     "name": "translation2",
+     "axis_in_parent_offset_frame": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "coordinates": [],
+     "function": {
+      "type": "Constant",
+      "value": 0.0
+     }
+    },
+    {
+     "name": "translation3",
+     "axis_in_parent_offset_frame": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "coordinates": [],
+     "function": {
+      "type": "Constant",
+      "value": 0.0
+     }
+    }
+   ]
+  },
+  {
+   "name": "walker_knee_l",
+   "type": "CustomJoint",
+   "parent_body": "femur_l",
+   "child_body": "tibia_l",
+   "parent_offset_frame": {
+    "name": "femur_l_offset",
+    "attached_to": "femur_l",
+    "translation_m": [
+     -0.00809,
+     -0.40796,
+     0.00275
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     1.64157,
+     -1.44618,
+     1.5708
+    ]
+   },
+   "child_offset_frame": {
+    "name": "tibia_l_offset",
+    "attached_to": "tibia_l",
+    "translation_m": [
+     -0.00808954,
+     -0.0035348,
+     0.00148474
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     1.64157,
+     -1.44618,
+     1.5708
+    ]
+   },
+   "coordinates": [
+    "knee_angle_l"
+   ],
+   "spatial_transform": [
+    {
+     "name": "rotation1",
+     "axis_in_parent_offset_frame": [
+      -1.0,
+      0.0,
+      0.0
+     ],
+     "coordinates": [
+      "knee_angle_l"
+     ],
+     "function": {
+      "type": "LinearFunction",
+      "coefficients": [
+       1.0,
+       0.0
+      ]
+     }
+    },
+    {
+     "name": "rotation2",
+     "axis_in_parent_offset_frame": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "coordinates": [
+      "knee_angle_l"
+     ],
+     "function": {
+      "type": "SimmSpline",
+      "x": [
+       0.0,
+       0.174533,
+       0.349066,
+       0.523599,
+       0.698132,
+       0.872665,
+       1.0472,
+       1.22173,
+       1.39626,
+       1.5708,
+       1.74533,
+       1.91986,
+       2.0944
+      ],
+      "y": [
+       0.0,
+       0.0126809,
+       0.0226969,
+       0.0296054,
+       0.0332049,
+       0.0335354,
+       0.0308779,
+       0.0257548,
+       0.0189295,
+       0.011407,
+       0.00443314,
+       -0.00050475,
+       -0.0016782
+      ]
+     }
+    },
+    {
+     "name": "rotation3",
+     "axis_in_parent_offset_frame": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "coordinates": [
+      "knee_angle_l"
+     ],
+     "function": {
+      "type": "SimmSpline",
+      "x": [
+       0.0,
+       0.174533,
+       0.349066,
+       0.523599,
+       0.698132,
+       0.872665,
+       1.0472,
+       1.22173,
+       1.39626,
+       1.5708,
+       1.74533,
+       1.91986,
+       2.0944
+      ],
+      "y": [
+       0.0,
+       -0.059461,
+       -0.109399,
+       -0.150618,
+       -0.18392,
+       -0.210107,
+       -0.229983,
+       -0.24435,
+       -0.254012,
+       -0.25977,
+       -0.262428,
+       -0.262788,
+       -0.261654
+      ]
+     }
+    },
+    {
+     "name": "translation1",
+     "axis_in_parent_offset_frame": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "coordinates": [
+      "knee_angle_l"
+     ],
+     "function": {
+      "type": "SimmSpline",
+      "x": [
+       0.0,
+       0.174533,
+       0.349066,
+       0.523599,
+       0.698132,
+       0.872665,
+       1.0472,
+       1.22173,
+       1.39626,
+       1.5708,
+       1.74533,
+       1.91986,
+       2.0944
+      ],
+      "y": [
+       0.0,
+       0.000479,
+       0.000835,
+       0.001086,
+       0.001251,
+       0.001346,
+       0.001391,
+       0.001403,
+       0.0014,
+       0.0014,
+       0.001421,
+       0.001481,
+       0.001599
+      ]
+     }
+    },
+    {
+     "name": "translation2",
+     "axis_in_parent_offset_frame": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "coordinates": [
+      "knee_angle_l"
+     ],
+     "function": {
+      "type": "SimmSpline",
+      "x": [
+       0.0,
+       0.174533,
+       0.349066,
+       0.523599,
+       0.698132,
+       0.872665,
+       1.0472,
+       1.22173,
+       1.39626,
+       1.5708,
+       1.74533,
+       1.91986,
+       2.0944
+      ],
+      "y": [
+       0.0,
+       -0.000988,
+       -0.001899,
+       -0.002734,
+       -0.003492,
+       -0.004173,
+       -0.004777,
+       -0.005305,
+       -0.005756,
+       -0.00613,
+       -0.006427,
+       -0.006648,
+       -0.006792
+      ]
+     }
+    },
+    {
+     "name": "translation3",
+     "axis_in_parent_offset_frame": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "coordinates": [],
+     "function": {
+      "type": "Constant",
+      "value": 0.0
+     }
+    }
+   ]
+  },
+  {
+   "name": "patellofemoral_l",
+   "type": "CustomJoint",
+   "parent_body": "femur_l",
+   "child_body": "patella_l",
+   "parent_offset_frame": {
+    "name": "femur_l_offset",
+    "attached_to": "femur_l",
+    "translation_m": [
+     -0.00809,
+     -0.40796,
+     0.00275
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "child_offset_frame": {
+    "name": "patella_l_offset",
+    "attached_to": "patella_l",
+    "translation_m": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "coordinates": [
+    "knee_angle_l_beta"
+   ],
+   "spatial_transform": [
+    {
+     "name": "rotation1",
+     "axis_in_parent_offset_frame": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "coordinates": [
+      "knee_angle_l_beta"
+     ],
+     "function": {
+      "type": "SimmSpline",
+      "x": [
+       0.0,
+       0.174533,
+       0.349066,
+       0.523599,
+       0.698132,
+       0.872665,
+       1.0472,
+       1.22173,
+       1.39626,
+       1.5708,
+       1.74533,
+       1.91986,
+       2.0944
+      ],
+      "y": [
+       0.00113686,
+       -0.00629212,
+       -0.105582,
+       -0.253683,
+       -0.414245,
+       -0.579047,
+       -0.747244,
+       -0.91799,
+       -1.09044,
+       -1.26379,
+       -1.43763,
+       -1.61186,
+       -1.78634
+      ]
+     }
+    },
+    {
+     "name": "rotation2",
+     "axis_in_parent_offset_frame": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "coordinates": [],
+     "function": {
+      "type": "Constant",
+      "value": 0.0
+     }
+    },
+    {
+     "name": "rotation3",
+     "axis_in_parent_offset_frame": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "coordinates": [],
+     "function": {
+      "type": "Constant",
+      "value": 0.0
+     }
+    },
+    {
+     "name": "translation1",
+     "axis_in_parent_offset_frame": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "coordinates": [
+      "knee_angle_l_beta"
+     ],
+     "function": {
+      "type": "SimmSpline",
+      "x": [
+       0.0,
+       0.174533,
+       0.349066,
+       0.523599,
+       0.698132,
+       0.872665,
+       1.0472,
+       1.22173,
+       1.39626,
+       1.5708,
+       1.74533,
+       1.91986,
+       2.0944
+      ],
+      "y": [
+       0.0524,
+       0.0488,
+       0.0437,
+       0.0371,
+       0.0296,
+       0.0216,
+       0.0136,
+       0.0057,
+       -0.0019,
+       -0.0088,
+       -0.0148,
+       -0.0196,
+       -0.0227
+      ]
+     }
+    },
+    {
+     "name": "translation2",
+     "axis_in_parent_offset_frame": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "coordinates": [
+      "knee_angle_l_beta"
+     ],
+     "function": {
+      "type": "SimmSpline",
+      "x": [
+       0.0,
+       0.174533,
+       0.349066,
+       0.523599,
+       0.698132,
+       0.872665,
+       1.0472,
+       1.22173,
+       1.39626,
+       1.5708,
+       1.74533,
+       1.91986,
+       2.0944
+      ],
+      "y": [
+       -0.0108,
+       -0.019,
+       -0.0263,
+       -0.0322,
+       -0.0367,
+       -0.0395,
+       -0.0408,
+       -0.0404,
+       -0.0384,
+       -0.0349,
+       -0.0301,
+       -0.0245,
+       -0.0187
+      ]
+     }
+    },
+    {
+     "name": "translation3",
+     "axis_in_parent_offset_frame": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "coordinates": [],
+     "function": {
+      "type": "Constant",
+      "value": -0.00275
+     }
+    }
+   ]
+  },
+  {
+   "name": "ankle_l",
+   "type": "PinJoint",
+   "parent_body": "tibia_l",
+   "child_body": "talus_l",
+   "parent_offset_frame": {
+    "name": "tibia_l_offset",
+    "attached_to": "tibia_l",
+    "translation_m": [
+     -0.01,
+     -0.4,
+     0.0
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     -0.175895,
+     0.105208,
+     0.0186622
+    ]
+   },
+   "child_offset_frame": {
+    "name": "talus_l_offset",
+    "attached_to": "talus_l",
+    "translation_m": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     -0.175895,
+     0.105208,
+     0.0186622
+    ]
+   },
+   "coordinates": [
+    "ankle_angle_l"
+   ]
+  },
+  {
+   "name": "subtalar_l",
+   "type": "PinJoint",
+   "parent_body": "talus_l",
+   "child_body": "calcn_l",
+   "parent_offset_frame": {
+    "name": "talus_l_offset",
+    "attached_to": "talus_l",
+    "translation_m": [
+     -0.04877,
+     -0.04195,
+     -0.00792
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     1.76819,
+     -0.906223,
+     1.8196
+    ]
+   },
+   "child_offset_frame": {
+    "name": "calcn_l_offset",
+    "attached_to": "calcn_l",
+    "translation_m": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     1.76819,
+     -0.906223,
+     1.8196
+    ]
+   },
+   "coordinates": [
+    "subtalar_angle_l"
+   ]
+  },
+  {
+   "name": "mtp_l",
+   "type": "PinJoint",
+   "parent_body": "calcn_l",
+   "child_body": "toes_l",
+   "parent_offset_frame": {
+    "name": "calcn_l_offset",
+    "attached_to": "calcn_l",
+    "translation_m": [
+     0.1788,
+     -0.002,
+     -0.00108
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     -3.14159,
+     -0.619901,
+     0.0
+    ]
+   },
+   "child_offset_frame": {
+    "name": "toes_l_offset",
+    "attached_to": "toes_l",
+    "translation_m": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     -3.14159,
+     -0.619901,
+     0.0
+    ]
+   },
+   "coordinates": [
+    "mtp_angle_l"
+   ]
+  },
+  {
+   "name": "back",
+   "type": "CustomJoint",
+   "parent_body": "pelvis",
+   "child_body": "torso",
+   "parent_offset_frame": {
+    "name": "pelvis_offset",
+    "attached_to": "pelvis",
+    "translation_m": [
+     -0.1007,
+     0.0815,
+     0.0
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "child_offset_frame": {
+    "name": "torso_offset",
+    "attached_to": "torso",
+    "translation_m": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "coordinates": [
+    "lumbar_extension",
+    "lumbar_bending",
+    "lumbar_rotation"
+   ],
+   "spatial_transform": [
+    {
+     "name": "rotation1",
+     "axis_in_parent_offset_frame": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "coordinates": [
+      "lumbar_extension"
+     ],
+     "function": {
+      "type": "LinearFunction",
+      "coefficients": [
+       1.0,
+       0.0
+      ]
+     }
+    },
+    {
+     "name": "rotation2",
+     "axis_in_parent_offset_frame": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "coordinates": [
+      "lumbar_bending"
+     ],
+     "function": {
+      "type": "LinearFunction",
+      "coefficients": [
+       1.0,
+       0.0
+      ]
+     }
+    },
+    {
+     "name": "rotation3",
+     "axis_in_parent_offset_frame": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "coordinates": [
+      "lumbar_rotation"
+     ],
+     "function": {
+      "type": "LinearFunction",
+      "coefficients": [
+       1.0,
+       0.0
+      ]
+     }
+    },
+    {
+     "name": "translation1",
+     "axis_in_parent_offset_frame": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "coordinates": [],
+     "function": {
+      "type": "Constant",
+      "value": 0.0
+     }
+    },
+    {
+     "name": "translation2",
+     "axis_in_parent_offset_frame": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "coordinates": [],
+     "function": {
+      "type": "Constant",
+      "value": 0.0
+     }
+    },
+    {
+     "name": "translation3",
+     "axis_in_parent_offset_frame": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "coordinates": [],
+     "function": {
+      "type": "Constant",
+      "value": 0.0
+     }
+    }
+   ]
+  },
+  {
+   "name": "acromial_r",
+   "type": "CustomJoint",
+   "parent_body": "torso",
+   "child_body": "humerus_r",
+   "parent_offset_frame": {
+    "name": "torso_offset",
+    "attached_to": "torso",
+    "translation_m": [
+     0.003155,
+     0.3715,
+     0.17
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "child_offset_frame": {
+    "name": "humerus_r_offset",
+    "attached_to": "humerus_r",
+    "translation_m": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "coordinates": [
+    "arm_flex_r",
+    "arm_add_r",
+    "arm_rot_r"
+   ],
+   "spatial_transform": [
+    {
+     "name": "rotation1",
+     "axis_in_parent_offset_frame": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "coordinates": [
+      "arm_flex_r"
+     ],
+     "function": {
+      "type": "LinearFunction",
+      "coefficients": [
+       1.0,
+       0.0
+      ]
+     }
+    },
+    {
+     "name": "rotation2",
+     "axis_in_parent_offset_frame": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "coordinates": [
+      "arm_add_r"
+     ],
+     "function": {
+      "type": "LinearFunction",
+      "coefficients": [
+       1.0,
+       0.0
+      ]
+     }
+    },
+    {
+     "name": "rotation3",
+     "axis_in_parent_offset_frame": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "coordinates": [
+      "arm_rot_r"
+     ],
+     "function": {
+      "type": "LinearFunction",
+      "coefficients": [
+       1.0,
+       0.0
+      ]
+     }
+    },
+    {
+     "name": "translation1",
+     "axis_in_parent_offset_frame": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "coordinates": [],
+     "function": {
+      "type": "Constant",
+      "value": 0.0
+     }
+    },
+    {
+     "name": "translation2",
+     "axis_in_parent_offset_frame": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "coordinates": [],
+     "function": {
+      "type": "Constant",
+      "value": 0.0
+     }
+    },
+    {
+     "name": "translation3",
+     "axis_in_parent_offset_frame": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "coordinates": [],
+     "function": {
+      "type": "Constant",
+      "value": 0.0
+     }
+    }
+   ]
+  },
+  {
+   "name": "elbow_r",
+   "type": "PinJoint",
+   "parent_body": "humerus_r",
+   "child_body": "ulna_r",
+   "parent_offset_frame": {
+    "name": "humerus_r_offset",
+    "attached_to": "humerus_r",
+    "translation_m": [
+     0.013144,
+     -0.286273,
+     -0.009595
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     -0.0228627,
+     0.228018,
+     0.0051689
+    ]
+   },
+   "child_offset_frame": {
+    "name": "ulna_r_offset",
+    "attached_to": "ulna_r",
+    "translation_m": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     -0.0228627,
+     0.228018,
+     0.0051689
+    ]
+   },
+   "coordinates": [
+    "elbow_flex_r"
+   ]
+  },
+  {
+   "name": "radioulnar_r",
+   "type": "PinJoint",
+   "parent_body": "ulna_r",
+   "child_body": "radius_r",
+   "parent_offset_frame": {
+    "name": "ulna_r_offset",
+    "attached_to": "ulna_r",
+    "translation_m": [
+     -0.006727,
+     -0.013007,
+     0.026083
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     -1.56884,
+     0.056428,
+     1.53614
+    ]
+   },
+   "child_offset_frame": {
+    "name": "radius_r_offset",
+    "attached_to": "radius_r",
+    "translation_m": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     -1.56884,
+     0.056428,
+     1.53614
+    ]
+   },
+   "coordinates": [
+    "pro_sup_r"
+   ]
+  },
+  {
+   "name": "radius_hand_r",
+   "type": "UniversalJoint",
+   "parent_body": "radius_r",
+   "child_body": "hand_r",
+   "parent_offset_frame": {
+    "name": "radius_r_offset",
+    "attached_to": "radius_r",
+    "translation_m": [
+     -0.008797,
+     -0.235841,
+     0.01361
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     -1.5708,
+     0.0,
+     -1.5708
+    ]
+   },
+   "child_offset_frame": {
+    "name": "hand_r_offset",
+    "attached_to": "hand_r",
+    "translation_m": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     -1.5708,
+     0.0,
+     -1.5708
+    ]
+   },
+   "coordinates": [
+    "wrist_flex_r",
+    "wrist_dev_r"
+   ]
+  },
+  {
+   "name": "acromial_l",
+   "type": "CustomJoint",
+   "parent_body": "torso",
+   "child_body": "humerus_l",
+   "parent_offset_frame": {
+    "name": "torso_offset",
+    "attached_to": "torso",
+    "translation_m": [
+     0.003155,
+     0.3715,
+     -0.17
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "child_offset_frame": {
+    "name": "humerus_l_offset",
+    "attached_to": "humerus_l",
+    "translation_m": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "coordinates": [
+    "arm_flex_l",
+    "arm_add_l",
+    "arm_rot_l"
+   ],
+   "spatial_transform": [
+    {
+     "name": "rotation1",
+     "axis_in_parent_offset_frame": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "coordinates": [
+      "arm_flex_l"
+     ],
+     "function": {
+      "type": "LinearFunction",
+      "coefficients": [
+       1.0,
+       0.0
+      ]
+     }
+    },
+    {
+     "name": "rotation2",
+     "axis_in_parent_offset_frame": [
+      -1.0,
+      0.0,
+      0.0
+     ],
+     "coordinates": [
+      "arm_add_l"
+     ],
+     "function": {
+      "type": "LinearFunction",
+      "coefficients": [
+       1.0,
+       0.0
+      ]
+     }
+    },
+    {
+     "name": "rotation3",
+     "axis_in_parent_offset_frame": [
+      0.0,
+      -1.0,
+      0.0
+     ],
+     "coordinates": [
+      "arm_rot_l"
+     ],
+     "function": {
+      "type": "LinearFunction",
+      "coefficients": [
+       1.0,
+       0.0
+      ]
+     }
+    },
+    {
+     "name": "translation1",
+     "axis_in_parent_offset_frame": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "coordinates": [],
+     "function": {
+      "type": "Constant",
+      "value": 0.0
+     }
+    },
+    {
+     "name": "translation2",
+     "axis_in_parent_offset_frame": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "coordinates": [],
+     "function": {
+      "type": "Constant",
+      "value": 0.0
+     }
+    },
+    {
+     "name": "translation3",
+     "axis_in_parent_offset_frame": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "coordinates": [],
+     "function": {
+      "type": "Constant",
+      "value": 0.0
+     }
+    }
+   ]
+  },
+  {
+   "name": "elbow_l",
+   "type": "PinJoint",
+   "parent_body": "humerus_l",
+   "child_body": "ulna_l",
+   "parent_offset_frame": {
+    "name": "humerus_l_offset",
+    "attached_to": "humerus_l",
+    "translation_m": [
+     0.013144,
+     -0.286273,
+     0.009595
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     0.0228627,
+     -0.228018,
+     0.0051689
+    ]
+   },
+   "child_offset_frame": {
+    "name": "ulna_l_offset",
+    "attached_to": "ulna_l",
+    "translation_m": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     0.0228627,
+     -0.228018,
+     0.0051689
+    ]
+   },
+   "coordinates": [
+    "elbow_flex_l"
+   ]
+  },
+  {
+   "name": "radioulnar_l",
+   "type": "PinJoint",
+   "parent_body": "ulna_l",
+   "child_body": "radius_l",
+   "parent_offset_frame": {
+    "name": "ulna_l_offset",
+    "attached_to": "ulna_l",
+    "translation_m": [
+     -0.006727,
+     -0.013007,
+     -0.026083
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     1.56884,
+     -0.056428,
+     1.53614
+    ]
+   },
+   "child_offset_frame": {
+    "name": "radius_l_offset",
+    "attached_to": "radius_l",
+    "translation_m": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     1.56884,
+     -0.056428,
+     1.53614
+    ]
+   },
+   "coordinates": [
+    "pro_sup_l"
+   ]
+  },
+  {
+   "name": "radius_hand_l",
+   "type": "UniversalJoint",
+   "parent_body": "radius_l",
+   "child_body": "hand_l",
+   "parent_offset_frame": {
+    "name": "radius_l_offset",
+    "attached_to": "radius_l",
+    "translation_m": [
+     -0.008797,
+     -0.235841,
+     -0.01361
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     1.5708,
+     0.0,
+     1.5708
+    ]
+   },
+   "child_offset_frame": {
+    "name": "hand_l_offset",
+    "attached_to": "hand_l",
+    "translation_m": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "orientation_body_fixed_xyz_rad": [
+     1.5708,
+     0.0,
+     1.5708
+    ]
+   },
+   "coordinates": [
+    "wrist_flex_l",
+    "wrist_dev_l"
+   ]
+  }
+ ],
+ "coordinates": [
+  {
+   "name": "pelvis_tilt",
+   "joint": "ground_pelvis",
+   "joint_type": "CustomJoint",
+   "parent_body": "ground",
+   "child_body": "pelvis",
+   "motion_type": "rotational",
+   "unit": "rad",
+   "axis_in_parent_offset_frame": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "range": [
+    -1.57079633,
+    1.57079633
+   ],
+   "default_value": 0.0,
+   "clamped": true,
+   "locked": false,
+   "prescribed_flag_in_file": false,
+   "role": "global (pelvis/root)",
+   "sagittal": true,
+   "dependent": false,
+   "default_pose_child_angular_velocity_per_unit_rate_ground": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "default_pose_sagittal_sign": 1,
+   "default_pose_axis_tilt_from_ground_z_deg": 0.0
+  },
+  {
+   "name": "pelvis_list",
+   "joint": "ground_pelvis",
+   "joint_type": "CustomJoint",
+   "parent_body": "ground",
+   "child_body": "pelvis",
+   "motion_type": "rotational",
+   "unit": "rad",
+   "axis_in_parent_offset_frame": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    -1.57079633,
+    1.57079633
+   ],
+   "default_value": 0.0,
+   "clamped": true,
+   "locked": false,
+   "prescribed_flag_in_file": false,
+   "role": "fixed by the approved coordinate configuration",
+   "sagittal": false,
+   "dependent": false,
+   "fixed_in_approved_configuration": 0.0
+  },
+  {
+   "name": "pelvis_rotation",
+   "joint": "ground_pelvis",
+   "joint_type": "CustomJoint",
+   "parent_body": "ground",
+   "child_body": "pelvis",
+   "motion_type": "rotational",
+   "unit": "rad",
+   "axis_in_parent_offset_frame": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "range": [
+    -1.57079633,
+    1.57079633
+   ],
+   "default_value": 0.0,
+   "clamped": true,
+   "locked": false,
+   "prescribed_flag_in_file": false,
+   "role": "fixed by the approved coordinate configuration",
+   "sagittal": false,
+   "dependent": false,
+   "fixed_in_approved_configuration": 0.0
+  },
+  {
+   "name": "pelvis_tx",
+   "joint": "ground_pelvis",
+   "joint_type": "CustomJoint",
+   "parent_body": "ground",
+   "child_body": "pelvis",
+   "motion_type": "translational",
+   "unit": "m",
+   "axis_in_parent_offset_frame": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    -5.0,
+    5.0
+   ],
+   "default_value": 0.0,
+   "clamped": true,
+   "locked": false,
+   "prescribed_flag_in_file": false,
+   "role": "global (pelvis/root)",
+   "sagittal": true,
+   "dependent": false,
+   "default_pose_translation_direction_ground": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "pelvis_ty",
+   "joint": "ground_pelvis",
+   "joint_type": "CustomJoint",
+   "parent_body": "ground",
+   "child_body": "pelvis",
+   "motion_type": "translational",
+   "unit": "m",
+   "axis_in_parent_offset_frame": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "range": [
+    -1.0,
+    2.0
+   ],
+   "default_value": 0.94,
+   "clamped": true,
+   "locked": false,
+   "prescribed_flag_in_file": false,
+   "role": "global (pelvis/root)",
+   "sagittal": true,
+   "dependent": false,
+   "default_pose_translation_direction_ground": [
+    0.0,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "name": "pelvis_tz",
+   "joint": "ground_pelvis",
+   "joint_type": "CustomJoint",
+   "parent_body": "ground",
+   "child_body": "pelvis",
+   "motion_type": "translational",
+   "unit": "m",
+   "axis_in_parent_offset_frame": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "range": [
+    -3.0,
+    3.0
+   ],
+   "default_value": 0.0,
+   "clamped": true,
+   "locked": false,
+   "prescribed_flag_in_file": false,
+   "role": "fixed by the approved coordinate configuration",
+   "sagittal": true,
+   "dependent": false,
+   "fixed_in_approved_configuration": 0.0
+  },
+  {
+   "name": "hip_flexion_r",
+   "joint": "hip_r",
+   "joint_type": "CustomJoint",
+   "parent_body": "pelvis",
+   "child_body": "femur_r",
+   "motion_type": "rotational",
+   "unit": "rad",
+   "axis_in_parent_offset_frame": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "range": [
+    -0.52359878,
+    2.0943951
+   ],
+   "default_value": 0.0,
+   "clamped": true,
+   "locked": false,
+   "prescribed_flag_in_file": false,
+   "role": "internal shape",
+   "sagittal": true,
+   "dependent": false,
+   "default_pose_child_angular_velocity_per_unit_rate_ground": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "default_pose_sagittal_sign": 1,
+   "default_pose_axis_tilt_from_ground_z_deg": 0.0
+  },
+  {
+   "name": "hip_adduction_r",
+   "joint": "hip_r",
+   "joint_type": "CustomJoint",
+   "parent_body": "pelvis",
+   "child_body": "femur_r",
+   "motion_type": "rotational",
+   "unit": "rad",
+   "axis_in_parent_offset_frame": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    -0.87266463,
+    0.52359878
+   ],
+   "default_value": 0.0,
+   "clamped": true,
+   "locked": false,
+   "prescribed_flag_in_file": false,
+   "role": "fixed by the approved coordinate configuration",
+   "sagittal": true,
+   "dependent": false,
+   "fixed_in_approved_configuration": 0.0
+  },
+  {
+   "name": "hip_rotation_r",
+   "joint": "hip_r",
+   "joint_type": "CustomJoint",
+   "parent_body": "pelvis",
+   "child_body": "femur_r",
+   "motion_type": "rotational",
+   "unit": "rad",
+   "axis_in_parent_offset_frame": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "range": [
+    -0.6981317,
+    0.6981317
+   ],
+   "default_value": 0.0,
+   "clamped": true,
+   "locked": false,
+   "prescribed_flag_in_file": false,
+   "role": "fixed by the approved coordinate configuration",
+   "sagittal": true,
+   "dependent": false,
+   "fixed_in_approved_configuration": 0.0
+  },
+  {
+   "name": "knee_angle_r",
+   "joint": "walker_knee_r",
+   "joint_type": "CustomJoint",
+   "parent_body": "femur_r",
+   "child_body": "tibia_r",
+   "motion_type": "coupled",
+   "unit": "rad",
+   "axis_in_parent_offset_frame": null,
+   "range": [
+    0.0,
+    2.0944
+   ],
+   "default_value": 0.0,
+   "clamped": true,
+   "locked": false,
+   "prescribed_flag_in_file": false,
+   "role": "internal shape",
+   "sagittal": true,
+   "dependent": false,
+   "default_pose_child_angular_velocity_per_unit_rate_ground": [
+    0.032871052,
+    0.304855455,
+    -1.02412017
+   ],
+   "default_pose_sagittal_sign": -1,
+   "default_pose_axis_tilt_from_ground_z_deg": 16.667747
+  },
+  {
+   "name": "knee_angle_r_beta",
+   "joint": "patellofemoral_r",
+   "joint_type": "CustomJoint",
+   "parent_body": "femur_r",
+   "child_body": "patella_r",
+   "motion_type": "coupled",
+   "unit": "rad",
+   "axis_in_parent_offset_frame": null,
+   "range": [
+    -99999.9,
+    99999.9
+   ],
+   "default_value": 0.0,
+   "clamped": false,
+   "locked": false,
+   "prescribed_flag_in_file": false,
+   "role": "internal (dependent; evaluated from constraint)",
+   "sagittal": true,
+   "dependent": true,
+   "coupled_to": "knee_angle_r",
+   "coupler_function": {
+    "type": "LinearFunction",
+    "coefficients": [
+     1.0,
+     0.0
+    ]
+   }
+  },
+  {
+   "name": "ankle_angle_r",
+   "joint": "ankle_r",
+   "joint_type": "PinJoint",
+   "parent_body": "tibia_r",
+   "child_body": "talus_r",
+   "motion_type": "rotational",
+   "unit": "rad",
+   "axis_in_parent_offset_frame": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "range": [
+    -0.6981317,
+    0.52359878
+   ],
+   "default_value": 0.0,
+   "clamped": true,
+   "locked": false,
+   "prescribed_flag_in_file": false,
+   "role": "internal shape",
+   "sagittal": true,
+   "dependent": false,
+   "default_pose_child_angular_velocity_per_unit_rate_ground": [
+    -0.105014021,
+    -0.174021836,
+    0.979126374
+   ],
+   "default_pose_sagittal_sign": 1,
+   "default_pose_axis_tilt_from_ground_z_deg": 11.727216
+  },
+  {
+   "name": "subtalar_angle_r",
+   "joint": "subtalar_r",
+   "joint_type": "PinJoint",
+   "parent_body": "talus_r",
+   "child_body": "calcn_r",
+   "motion_type": "rotational",
+   "unit": "rad",
+   "axis_in_parent_offset_frame": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "range": [
+    -0.34906585,
+    0.34906585
+   ],
+   "default_value": 0.0,
+   "clamped": true,
+   "locked": true,
+   "prescribed_flag_in_file": false,
+   "role": "fixed by the approved coordinate configuration",
+   "sagittal": true,
+   "dependent": false,
+   "fixed_in_approved_configuration": 0.0
+  },
+  {
+   "name": "mtp_angle_r",
+   "joint": "mtp_r",
+   "joint_type": "PinJoint",
+   "parent_body": "calcn_r",
+   "child_body": "toes_r",
+   "motion_type": "rotational",
+   "unit": "rad",
+   "axis_in_parent_offset_frame": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "range": [
+    -0.52359878,
+    0.52359878
+   ],
+   "default_value": 0.0,
+   "clamped": true,
+   "locked": true,
+   "prescribed_flag_in_file": false,
+   "role": "internal shape",
+   "sagittal": true,
+   "dependent": false,
+   "default_pose_child_angular_velocity_per_unit_rate_ground": [
+    0.580954584,
+    2.16e-06,
+    -0.813935975
+   ],
+   "default_pose_sagittal_sign": -1,
+   "default_pose_axis_tilt_from_ground_z_deg": 35.517711
+  },
+  {
+   "name": "hip_flexion_l",
+   "joint": "hip_l",
+   "joint_type": "CustomJoint",
+   "parent_body": "pelvis",
+   "child_body": "femur_l",
+   "motion_type": "rotational",
+   "unit": "rad",
+   "axis_in_parent_offset_frame": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "range": [
+    -0.52359878,
+    2.0943951
+   ],
+   "default_value": 0.0,
+   "clamped": true,
+   "locked": false,
+   "prescribed_flag_in_file": false,
+   "role": "internal shape",
+   "sagittal": true,
+   "dependent": false,
+   "default_pose_child_angular_velocity_per_unit_rate_ground": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "default_pose_sagittal_sign": 1,
+   "default_pose_axis_tilt_from_ground_z_deg": 0.0
+  },
+  {
+   "name": "hip_adduction_l",
+   "joint": "hip_l",
+   "joint_type": "CustomJoint",
+   "parent_body": "pelvis",
+   "child_body": "femur_l",
+   "motion_type": "rotational",
+   "unit": "rad",
+   "axis_in_parent_offset_frame": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    -0.87266463,
+    0.52359878
+   ],
+   "default_value": 0.0,
+   "clamped": true,
+   "locked": false,
+   "prescribed_flag_in_file": false,
+   "role": "fixed by the approved coordinate configuration",
+   "sagittal": true,
+   "dependent": false,
+   "fixed_in_approved_configuration": 0.0
+  },
+  {
+   "name": "hip_rotation_l",
+   "joint": "hip_l",
+   "joint_type": "CustomJoint",
+   "parent_body": "pelvis",
+   "child_body": "femur_l",
+   "motion_type": "rotational",
+   "unit": "rad",
+   "axis_in_parent_offset_frame": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "range": [
+    -0.6981317,
+    0.6981317
+   ],
+   "default_value": 0.0,
+   "clamped": true,
+   "locked": false,
+   "prescribed_flag_in_file": false,
+   "role": "fixed by the approved coordinate configuration",
+   "sagittal": true,
+   "dependent": false,
+   "fixed_in_approved_configuration": 0.0
+  },
+  {
+   "name": "knee_angle_l",
+   "joint": "walker_knee_l",
+   "joint_type": "CustomJoint",
+   "parent_body": "femur_l",
+   "child_body": "tibia_l",
+   "motion_type": "coupled",
+   "unit": "rad",
+   "axis_in_parent_offset_frame": null,
+   "range": [
+    0.0,
+    2.0944
+   ],
+   "default_value": 0.0,
+   "clamped": true,
+   "locked": false,
+   "prescribed_flag_in_file": false,
+   "role": "internal shape",
+   "sagittal": true,
+   "dependent": false,
+   "default_pose_child_angular_velocity_per_unit_rate_ground": [
+    -0.032871052,
+    -0.304855455,
+    -1.02412017
+   ],
+   "default_pose_sagittal_sign": -1,
+   "default_pose_axis_tilt_from_ground_z_deg": 16.667747
+  },
+  {
+   "name": "knee_angle_l_beta",
+   "joint": "patellofemoral_l",
+   "joint_type": "CustomJoint",
+   "parent_body": "femur_l",
+   "child_body": "patella_l",
+   "motion_type": "coupled",
+   "unit": "rad",
+   "axis_in_parent_offset_frame": null,
+   "range": [
+    -99999.9,
+    99999.9
+   ],
+   "default_value": 0.0,
+   "clamped": false,
+   "locked": false,
+   "prescribed_flag_in_file": false,
+   "role": "internal (dependent; evaluated from constraint)",
+   "sagittal": true,
+   "dependent": true,
+   "coupled_to": "knee_angle_l",
+   "coupler_function": {
+    "type": "LinearFunction",
+    "coefficients": [
+     1.0,
+     0.0
+    ]
+   }
+  },
+  {
+   "name": "ankle_angle_l",
+   "joint": "ankle_l",
+   "joint_type": "PinJoint",
+   "parent_body": "tibia_l",
+   "child_body": "talus_l",
+   "motion_type": "rotational",
+   "unit": "rad",
+   "axis_in_parent_offset_frame": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "range": [
+    -0.6981317,
+    0.52359878
+   ],
+   "default_value": 0.0,
+   "clamped": true,
+   "locked": false,
+   "prescribed_flag_in_file": false,
+   "role": "internal shape",
+   "sagittal": true,
+   "dependent": false,
+   "default_pose_child_angular_velocity_per_unit_rate_ground": [
+    0.105014021,
+    0.174021836,
+    0.979126374
+   ],
+   "default_pose_sagittal_sign": 1,
+   "default_pose_axis_tilt_from_ground_z_deg": 11.727216
+  },
+  {
+   "name": "subtalar_angle_l",
+   "joint": "subtalar_l",
+   "joint_type": "PinJoint",
+   "parent_body": "talus_l",
+   "child_body": "calcn_l",
+   "motion_type": "rotational",
+   "unit": "rad",
+   "axis_in_parent_offset_frame": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "range": [
+    -0.34906585,
+    0.34906585
+   ],
+   "default_value": 0.0,
+   "clamped": true,
+   "locked": true,
+   "prescribed_flag_in_file": false,
+   "role": "fixed by the approved coordinate configuration",
+   "sagittal": true,
+   "dependent": false,
+   "fixed_in_approved_configuration": 0.0
+  },
+  {
+   "name": "mtp_angle_l",
+   "joint": "mtp_l",
+   "joint_type": "PinJoint",
+   "parent_body": "calcn_l",
+   "child_body": "toes_l",
+   "motion_type": "rotational",
+   "unit": "rad",
+   "axis_in_parent_offset_frame": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "range": [
+    -0.52359878,
+    0.52359878
+   ],
+   "default_value": 0.0,
+   "clamped": true,
+   "locked": true,
+   "prescribed_flag_in_file": false,
+   "role": "internal shape",
+   "sagittal": true,
+   "dependent": false,
+   "default_pose_child_angular_velocity_per_unit_rate_ground": [
+    -0.580954584,
+    2.16e-06,
+    -0.813935975
+   ],
+   "default_pose_sagittal_sign": -1,
+   "default_pose_axis_tilt_from_ground_z_deg": 35.517711
+  },
+  {
+   "name": "lumbar_extension",
+   "joint": "back",
+   "joint_type": "CustomJoint",
+   "parent_body": "pelvis",
+   "child_body": "torso",
+   "motion_type": "rotational",
+   "unit": "rad",
+   "axis_in_parent_offset_frame": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "range": [
+    -1.57079633,
+    1.57079633
+   ],
+   "default_value": 0.0,
+   "clamped": true,
+   "locked": false,
+   "prescribed_flag_in_file": false,
+   "role": "internal shape",
+   "sagittal": true,
+   "dependent": false,
+   "default_pose_child_angular_velocity_per_unit_rate_ground": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "default_pose_sagittal_sign": 1,
+   "default_pose_axis_tilt_from_ground_z_deg": 0.0
+  },
+  {
+   "name": "lumbar_bending",
+   "joint": "back",
+   "joint_type": "CustomJoint",
+   "parent_body": "pelvis",
+   "child_body": "torso",
+   "motion_type": "rotational",
+   "unit": "rad",
+   "axis_in_parent_offset_frame": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    -1.57079633,
+    1.57079633
+   ],
+   "default_value": 0.0,
+   "clamped": true,
+   "locked": false,
+   "prescribed_flag_in_file": false,
+   "role": "fixed by the approved coordinate configuration",
+   "sagittal": false,
+   "dependent": false,
+   "fixed_in_approved_configuration": 0.0
+  },
+  {
+   "name": "lumbar_rotation",
+   "joint": "back",
+   "joint_type": "CustomJoint",
+   "parent_body": "pelvis",
+   "child_body": "torso",
+   "motion_type": "rotational",
+   "unit": "rad",
+   "axis_in_parent_offset_frame": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "range": [
+    -1.57079633,
+    1.57079633
+   ],
+   "default_value": 0.0,
+   "clamped": true,
+   "locked": false,
+   "prescribed_flag_in_file": false,
+   "role": "fixed by the approved coordinate configuration",
+   "sagittal": false,
+   "dependent": false,
+   "fixed_in_approved_configuration": 0.0
+  },
+  {
+   "name": "arm_flex_r",
+   "joint": "acromial_r",
+   "joint_type": "CustomJoint",
+   "parent_body": "torso",
+   "child_body": "humerus_r",
+   "motion_type": "rotational",
+   "unit": "rad",
+   "axis_in_parent_offset_frame": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "range": [
+    -1.57079633,
+    1.57079633
+   ],
+   "default_value": 0.0,
+   "clamped": true,
+   "locked": false,
+   "prescribed_flag_in_file": false,
+   "role": "internal shape",
+   "sagittal": true,
+   "dependent": false,
+   "default_pose_child_angular_velocity_per_unit_rate_ground": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "default_pose_sagittal_sign": 1,
+   "default_pose_axis_tilt_from_ground_z_deg": 0.0
+  },
+  {
+   "name": "arm_add_r",
+   "joint": "acromial_r",
+   "joint_type": "CustomJoint",
+   "parent_body": "torso",
+   "child_body": "humerus_r",
+   "motion_type": "rotational",
+   "unit": "rad",
+   "axis_in_parent_offset_frame": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    -2.0943951,
+    1.57079633
+   ],
+   "default_value": 0.0,
+   "clamped": true,
+   "locked": false,
+   "prescribed_flag_in_file": false,
+   "role": "fixed by the approved coordinate configuration",
+   "sagittal": true,
+   "dependent": false,
+   "fixed_in_approved_configuration": 0.0
+  },
+  {
+   "name": "arm_rot_r",
+   "joint": "acromial_r",
+   "joint_type": "CustomJoint",
+   "parent_body": "torso",
+   "child_body": "humerus_r",
+   "motion_type": "rotational",
+   "unit": "rad",
+   "axis_in_parent_offset_frame": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "range": [
+    -1.57079633,
+    1.57079633
+   ],
+   "default_value": 0.0,
+   "clamped": true,
+   "locked": false,
+   "prescribed_flag_in_file": false,
+   "role": "fixed by the approved coordinate configuration",
+   "sagittal": true,
+   "dependent": false,
+   "fixed_in_approved_configuration": 0.0
+  },
+  {
+   "name": "elbow_flex_r",
+   "joint": "elbow_r",
+   "joint_type": "PinJoint",
+   "parent_body": "humerus_r",
+   "child_body": "ulna_r",
+   "motion_type": "rotational",
+   "unit": "rad",
+   "axis_in_parent_offset_frame": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "range": [
+    0.0,
+    2.618
+   ],
+   "default_value": 0.0,
+   "clamped": true,
+   "locked": false,
+   "prescribed_flag_in_file": false,
+   "role": "internal shape",
+   "sagittal": true,
+   "dependent": false,
+   "default_pose_child_angular_velocity_per_unit_rate_ground": [
+    0.22604727,
+    0.022268989,
+    0.973861758
+   ],
+   "default_pose_sagittal_sign": 1,
+   "default_pose_axis_tilt_from_ground_z_deg": 13.12884
+  },
+  {
+   "name": "pro_sup_r",
+   "joint": "radioulnar_r",
+   "joint_type": "PinJoint",
+   "parent_body": "ulna_r",
+   "child_body": "radius_r",
+   "motion_type": "rotational",
+   "unit": "rad",
+   "axis_in_parent_offset_frame": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "range": [
+    0.0,
+    1.57079633
+   ],
+   "default_value": 0.0,
+   "clamped": true,
+   "locked": false,
+   "prescribed_flag_in_file": false,
+   "role": "fixed by the approved coordinate configuration",
+   "sagittal": true,
+   "dependent": false,
+   "fixed_in_approved_configuration": 1.48353
+  },
+  {
+   "name": "wrist_flex_r",
+   "joint": "radius_hand_r",
+   "joint_type": "UniversalJoint",
+   "parent_body": "radius_r",
+   "child_body": "hand_r",
+   "motion_type": "rotational",
+   "unit": "rad",
+   "axis_in_parent_offset_frame": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    -1.22173048,
+    1.22173048
+   ],
+   "default_value": 0.0,
+   "clamped": true,
+   "locked": true,
+   "prescribed_flag_in_file": false,
+   "role": "fixed by the approved coordinate configuration",
+   "sagittal": true,
+   "dependent": false,
+   "fixed_in_approved_configuration": 0.0
+  },
+  {
+   "name": "wrist_dev_r",
+   "joint": "radius_hand_r",
+   "joint_type": "UniversalJoint",
+   "parent_body": "radius_r",
+   "child_body": "hand_r",
+   "motion_type": "rotational",
+   "unit": "rad",
+   "axis_in_parent_offset_frame": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "range": [
+    -0.43633231,
+    0.61086524
+   ],
+   "default_value": 0.0,
+   "clamped": true,
+   "locked": true,
+   "prescribed_flag_in_file": false,
+   "role": "fixed by the approved coordinate configuration",
+   "sagittal": true,
+   "dependent": false,
+   "fixed_in_approved_configuration": 0.0
+  },
+  {
+   "name": "arm_flex_l",
+   "joint": "acromial_l",
+   "joint_type": "CustomJoint",
+   "parent_body": "torso",
+   "child_body": "humerus_l",
+   "motion_type": "rotational",
+   "unit": "rad",
+   "axis_in_parent_offset_frame": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "range": [
+    -1.57079633,
+    1.57079633
+   ],
+   "default_value": 0.0,
+   "clamped": true,
+   "locked": false,
+   "prescribed_flag_in_file": false,
+   "role": "internal shape",
+   "sagittal": true,
+   "dependent": false,
+   "default_pose_child_angular_velocity_per_unit_rate_ground": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "default_pose_sagittal_sign": 1,
+   "default_pose_axis_tilt_from_ground_z_deg": 0.0
+  },
+  {
+   "name": "arm_add_l",
+   "joint": "acromial_l",
+   "joint_type": "CustomJoint",
+   "parent_body": "torso",
+   "child_body": "humerus_l",
+   "motion_type": "rotational",
+   "unit": "rad",
+   "axis_in_parent_offset_frame": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    -2.0943951,
+    1.57079633
+   ],
+   "default_value": 0.0,
+   "clamped": true,
+   "locked": false,
+   "prescribed_flag_in_file": false,
+   "role": "fixed by the approved coordinate configuration",
+   "sagittal": true,
+   "dependent": false,
+   "fixed_in_approved_configuration": 0.0
+  },
+  {
+   "name": "arm_rot_l",
+   "joint": "acromial_l",
+   "joint_type": "CustomJoint",
+   "parent_body": "torso",
+   "child_body": "humerus_l",
+   "motion_type": "rotational",
+   "unit": "rad",
+   "axis_in_parent_offset_frame": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "range": [
+    -1.57079633,
+    1.57079633
+   ],
+   "default_value": 0.0,
+   "clamped": true,
+   "locked": false,
+   "prescribed_flag_in_file": false,
+   "role": "fixed by the approved coordinate configuration",
+   "sagittal": true,
+   "dependent": false,
+   "fixed_in_approved_configuration": 0.0
+  },
+  {
+   "name": "elbow_flex_l",
+   "joint": "elbow_l",
+   "joint_type": "PinJoint",
+   "parent_body": "humerus_l",
+   "child_body": "ulna_l",
+   "motion_type": "rotational",
+   "unit": "rad",
+   "axis_in_parent_offset_frame": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "range": [
+    0.0,
+    2.618
+   ],
+   "default_value": 0.0,
+   "clamped": true,
+   "locked": false,
+   "prescribed_flag_in_file": false,
+   "role": "internal shape",
+   "sagittal": true,
+   "dependent": false,
+   "default_pose_child_angular_velocity_per_unit_rate_ground": [
+    -0.22604727,
+    -0.022268989,
+    0.973861758
+   ],
+   "default_pose_sagittal_sign": 1,
+   "default_pose_axis_tilt_from_ground_z_deg": 13.12884
+  },
+  {
+   "name": "pro_sup_l",
+   "joint": "radioulnar_l",
+   "joint_type": "PinJoint",
+   "parent_body": "ulna_l",
+   "child_body": "radius_l",
+   "motion_type": "rotational",
+   "unit": "rad",
+   "axis_in_parent_offset_frame": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "range": [
+    0.0,
+    1.57079633
+   ],
+   "default_value": 0.0,
+   "clamped": true,
+   "locked": false,
+   "prescribed_flag_in_file": false,
+   "role": "fixed by the approved coordinate configuration",
+   "sagittal": true,
+   "dependent": false,
+   "fixed_in_approved_configuration": 1.48353
+  },
+  {
+   "name": "wrist_flex_l",
+   "joint": "radius_hand_l",
+   "joint_type": "UniversalJoint",
+   "parent_body": "radius_l",
+   "child_body": "hand_l",
+   "motion_type": "rotational",
+   "unit": "rad",
+   "axis_in_parent_offset_frame": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "range": [
+    -1.22173048,
+    1.22173048
+   ],
+   "default_value": 0.0,
+   "clamped": true,
+   "locked": true,
+   "prescribed_flag_in_file": false,
+   "role": "fixed by the approved coordinate configuration",
+   "sagittal": true,
+   "dependent": false,
+   "fixed_in_approved_configuration": 0.0
+  },
+  {
+   "name": "wrist_dev_l",
+   "joint": "radius_hand_l",
+   "joint_type": "UniversalJoint",
+   "parent_body": "radius_l",
+   "child_body": "hand_l",
+   "motion_type": "rotational",
+   "unit": "rad",
+   "axis_in_parent_offset_frame": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "range": [
+    -0.43633231,
+    0.61086524
+   ],
+   "default_value": 0.0,
+   "clamped": true,
+   "locked": true,
+   "prescribed_flag_in_file": false,
+   "role": "fixed by the approved coordinate configuration",
+   "sagittal": true,
+   "dependent": false,
+   "fixed_in_approved_configuration": 0.0
+  }
+ ],
+ "offset_frames": [
+  {
+   "joint": "ground_pelvis",
+   "name": "ground_offset",
+   "attached_to": "ground",
+   "translation_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "joint": "ground_pelvis",
+   "name": "pelvis_offset",
+   "attached_to": "pelvis",
+   "translation_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "joint": "hip_r",
+   "name": "pelvis_offset",
+   "attached_to": "pelvis",
+   "translation_m": [
+    -0.056276,
+    -0.07849,
+    0.07726
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "joint": "hip_r",
+   "name": "femur_r_offset",
+   "attached_to": "femur_r",
+   "translation_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "joint": "walker_knee_r",
+   "name": "femur_r_offset",
+   "attached_to": "femur_r",
+   "translation_m": [
+    -0.00809,
+    -0.40796,
+    -0.00275
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    -1.64157,
+    1.44618,
+    1.5708
+   ]
+  },
+  {
+   "joint": "walker_knee_r",
+   "name": "tibia_r_offset",
+   "attached_to": "tibia_r",
+   "translation_m": [
+    -0.00808954,
+    -0.0035348,
+    -0.00148474
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    -1.64157,
+    1.44618,
+    1.5708
+   ]
+  },
+  {
+   "joint": "patellofemoral_r",
+   "name": "femur_r_offset",
+   "attached_to": "femur_r",
+   "translation_m": [
+    -0.00809,
+    -0.40796,
+    -0.00275
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "joint": "patellofemoral_r",
+   "name": "patella_r_offset",
+   "attached_to": "patella_r",
+   "translation_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "joint": "ankle_r",
+   "name": "tibia_r_offset",
+   "attached_to": "tibia_r",
+   "translation_m": [
+    -0.01,
+    -0.4,
+    0.0
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    0.175895,
+    -0.105208,
+    0.0186622
+   ]
+  },
+  {
+   "joint": "ankle_r",
+   "name": "talus_r_offset",
+   "attached_to": "talus_r",
+   "translation_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    0.175895,
+    -0.105208,
+    0.0186622
+   ]
+  },
+  {
+   "joint": "subtalar_r",
+   "name": "talus_r_offset",
+   "attached_to": "talus_r",
+   "translation_m": [
+    -0.04877,
+    -0.04195,
+    0.00792
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    -1.76819,
+    0.906223,
+    1.8196
+   ]
+  },
+  {
+   "joint": "subtalar_r",
+   "name": "calcn_r_offset",
+   "attached_to": "calcn_r",
+   "translation_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    -1.76819,
+    0.906223,
+    1.8196
+   ]
+  },
+  {
+   "joint": "mtp_r",
+   "name": "calcn_r_offset",
+   "attached_to": "calcn_r",
+   "translation_m": [
+    0.1788,
+    -0.002,
+    0.00108
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    -3.14159,
+    0.619901,
+    0.0
+   ]
+  },
+  {
+   "joint": "mtp_r",
+   "name": "toes_r_offset",
+   "attached_to": "toes_r",
+   "translation_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    -3.14159,
+    0.619901,
+    0.0
+   ]
+  },
+  {
+   "joint": "hip_l",
+   "name": "pelvis_offset",
+   "attached_to": "pelvis",
+   "translation_m": [
+    -0.056276,
+    -0.07849,
+    -0.07726
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "joint": "hip_l",
+   "name": "femur_l_offset",
+   "attached_to": "femur_l",
+   "translation_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "joint": "walker_knee_l",
+   "name": "femur_l_offset",
+   "attached_to": "femur_l",
+   "translation_m": [
+    -0.00809,
+    -0.40796,
+    0.00275
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    1.64157,
+    -1.44618,
+    1.5708
+   ]
+  },
+  {
+   "joint": "walker_knee_l",
+   "name": "tibia_l_offset",
+   "attached_to": "tibia_l",
+   "translation_m": [
+    -0.00808954,
+    -0.0035348,
+    0.00148474
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    1.64157,
+    -1.44618,
+    1.5708
+   ]
+  },
+  {
+   "joint": "patellofemoral_l",
+   "name": "femur_l_offset",
+   "attached_to": "femur_l",
+   "translation_m": [
+    -0.00809,
+    -0.40796,
+    0.00275
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "joint": "patellofemoral_l",
+   "name": "patella_l_offset",
+   "attached_to": "patella_l",
+   "translation_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "joint": "ankle_l",
+   "name": "tibia_l_offset",
+   "attached_to": "tibia_l",
+   "translation_m": [
+    -0.01,
+    -0.4,
+    0.0
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    -0.175895,
+    0.105208,
+    0.0186622
+   ]
+  },
+  {
+   "joint": "ankle_l",
+   "name": "talus_l_offset",
+   "attached_to": "talus_l",
+   "translation_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    -0.175895,
+    0.105208,
+    0.0186622
+   ]
+  },
+  {
+   "joint": "subtalar_l",
+   "name": "talus_l_offset",
+   "attached_to": "talus_l",
+   "translation_m": [
+    -0.04877,
+    -0.04195,
+    -0.00792
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    1.76819,
+    -0.906223,
+    1.8196
+   ]
+  },
+  {
+   "joint": "subtalar_l",
+   "name": "calcn_l_offset",
+   "attached_to": "calcn_l",
+   "translation_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    1.76819,
+    -0.906223,
+    1.8196
+   ]
+  },
+  {
+   "joint": "mtp_l",
+   "name": "calcn_l_offset",
+   "attached_to": "calcn_l",
+   "translation_m": [
+    0.1788,
+    -0.002,
+    -0.00108
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    -3.14159,
+    -0.619901,
+    0.0
+   ]
+  },
+  {
+   "joint": "mtp_l",
+   "name": "toes_l_offset",
+   "attached_to": "toes_l",
+   "translation_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    -3.14159,
+    -0.619901,
+    0.0
+   ]
+  },
+  {
+   "joint": "back",
+   "name": "pelvis_offset",
+   "attached_to": "pelvis",
+   "translation_m": [
+    -0.1007,
+    0.0815,
+    0.0
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "joint": "back",
+   "name": "torso_offset",
+   "attached_to": "torso",
+   "translation_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "joint": "acromial_r",
+   "name": "torso_offset",
+   "attached_to": "torso",
+   "translation_m": [
+    0.003155,
+    0.3715,
+    0.17
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "joint": "acromial_r",
+   "name": "humerus_r_offset",
+   "attached_to": "humerus_r",
+   "translation_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "joint": "elbow_r",
+   "name": "humerus_r_offset",
+   "attached_to": "humerus_r",
+   "translation_m": [
+    0.013144,
+    -0.286273,
+    -0.009595
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    -0.0228627,
+    0.228018,
+    0.0051689
+   ]
+  },
+  {
+   "joint": "elbow_r",
+   "name": "ulna_r_offset",
+   "attached_to": "ulna_r",
+   "translation_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    -0.0228627,
+    0.228018,
+    0.0051689
+   ]
+  },
+  {
+   "joint": "radioulnar_r",
+   "name": "ulna_r_offset",
+   "attached_to": "ulna_r",
+   "translation_m": [
+    -0.006727,
+    -0.013007,
+    0.026083
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    -1.56884,
+    0.056428,
+    1.53614
+   ]
+  },
+  {
+   "joint": "radioulnar_r",
+   "name": "radius_r_offset",
+   "attached_to": "radius_r",
+   "translation_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    -1.56884,
+    0.056428,
+    1.53614
+   ]
+  },
+  {
+   "joint": "radius_hand_r",
+   "name": "radius_r_offset",
+   "attached_to": "radius_r",
+   "translation_m": [
+    -0.008797,
+    -0.235841,
+    0.01361
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    -1.5708,
+    0.0,
+    -1.5708
+   ]
+  },
+  {
+   "joint": "radius_hand_r",
+   "name": "hand_r_offset",
+   "attached_to": "hand_r",
+   "translation_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    -1.5708,
+    0.0,
+    -1.5708
+   ]
+  },
+  {
+   "joint": "acromial_l",
+   "name": "torso_offset",
+   "attached_to": "torso",
+   "translation_m": [
+    0.003155,
+    0.3715,
+    -0.17
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "joint": "acromial_l",
+   "name": "humerus_l_offset",
+   "attached_to": "humerus_l",
+   "translation_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "joint": "elbow_l",
+   "name": "humerus_l_offset",
+   "attached_to": "humerus_l",
+   "translation_m": [
+    0.013144,
+    -0.286273,
+    0.009595
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    0.0228627,
+    -0.228018,
+    0.0051689
+   ]
+  },
+  {
+   "joint": "elbow_l",
+   "name": "ulna_l_offset",
+   "attached_to": "ulna_l",
+   "translation_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    0.0228627,
+    -0.228018,
+    0.0051689
+   ]
+  },
+  {
+   "joint": "radioulnar_l",
+   "name": "ulna_l_offset",
+   "attached_to": "ulna_l",
+   "translation_m": [
+    -0.006727,
+    -0.013007,
+    -0.026083
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    1.56884,
+    -0.056428,
+    1.53614
+   ]
+  },
+  {
+   "joint": "radioulnar_l",
+   "name": "radius_l_offset",
+   "attached_to": "radius_l",
+   "translation_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    1.56884,
+    -0.056428,
+    1.53614
+   ]
+  },
+  {
+   "joint": "radius_hand_l",
+   "name": "radius_l_offset",
+   "attached_to": "radius_l",
+   "translation_m": [
+    -0.008797,
+    -0.235841,
+    -0.01361
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    1.5708,
+    0.0,
+    1.5708
+   ]
+  },
+  {
+   "joint": "radius_hand_l",
+   "name": "hand_l_offset",
+   "attached_to": "hand_l",
+   "translation_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "orientation_body_fixed_xyz_rad": [
+    1.5708,
+    0.0,
+    1.5708
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "name": "patellofemoral_knee_angle_r_con",
+   "type": "CoordinateCouplerConstraint",
+   "independent": "knee_angle_r",
+   "dependent": "knee_angle_r_beta",
+   "function": {
+    "type": "LinearFunction",
+    "coefficients": [
+     1.0,
+     0.0
+    ]
+   },
+   "enforced": true
+  },
+  {
+   "name": "patellofemoral_knee_angle_l_con",
+   "type": "CoordinateCouplerConstraint",
+   "independent": "knee_angle_l",
+   "dependent": "knee_angle_l_beta",
+   "function": {
+    "type": "LinearFunction",
+    "coefficients": [
+     1.0,
+     0.0
+    ]
+   },
+   "enforced": true
+  }
+ ],
+ "markers": [
+  {
+   "name": "RACR",
+   "body": "torso",
+   "location_m": [
+    -0.003,
+    0.425,
+    0.13
+   ],
+   "fixed": false
+  },
+  {
+   "name": "LACR",
+   "body": "torso",
+   "location_m": [
+    -0.003,
+    0.425,
+    -0.13
+   ],
+   "fixed": false
+  },
+  {
+   "name": "C7",
+   "body": "torso",
+   "location_m": [
+    -0.085,
+    0.435,
+    0.00165426
+   ],
+   "fixed": false
+  },
+  {
+   "name": "CLAV",
+   "body": "torso",
+   "location_m": [
+    0.04,
+    0.38,
+    0.017
+   ],
+   "fixed": false
+  },
+  {
+   "name": "RASH",
+   "body": "torso",
+   "location_m": [
+    0.05,
+    0.3715,
+    0.17
+   ],
+   "fixed": false
+  },
+  {
+   "name": "RPSH",
+   "body": "torso",
+   "location_m": [
+    -0.05,
+    0.3715,
+    0.17
+   ],
+   "fixed": false
+  },
+  {
+   "name": "LASH",
+   "body": "torso",
+   "location_m": [
+    0.05,
+    0.3715,
+    -0.17
+   ],
+   "fixed": false
+  },
+  {
+   "name": "LPSH",
+   "body": "torso",
+   "location_m": [
+    -0.058,
+    0.3715,
+    -0.17
+   ],
+   "fixed": false
+  },
+  {
+   "name": "RSJC",
+   "body": "humerus_r",
+   "location_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "fixed": false
+  },
+  {
+   "name": "RUA1",
+   "body": "humerus_r",
+   "location_m": [
+    0.0,
+    -0.05,
+    0.02
+   ],
+   "fixed": false
+  },
+  {
+   "name": "RUA2",
+   "body": "humerus_r",
+   "location_m": [
+    0.0,
+    -0.2,
+    0.02
+   ],
+   "fixed": false
+  },
+  {
+   "name": "RUA3",
+   "body": "humerus_r",
+   "location_m": [
+    0.03,
+    -0.13,
+    0.02
+   ],
+   "fixed": false
+  },
+  {
+   "name": "RLEL",
+   "body": "humerus_r",
+   "location_m": [
+    0.015,
+    -0.28,
+    0.04
+   ],
+   "fixed": false
+  },
+  {
+   "name": "RMEL",
+   "body": "humerus_r",
+   "location_m": [
+    0.00225,
+    -0.286,
+    -0.046
+   ],
+   "fixed": false
+  },
+  {
+   "name": "RFAsuperior",
+   "body": "ulna_r",
+   "location_m": [
+    0.00460453,
+    -0.0800579,
+    0.0453196
+   ],
+   "fixed": false
+  },
+  {
+   "name": "RFAradius",
+   "body": "radius_r",
+   "location_m": [
+    0.0005,
+    -0.225,
+    0.05
+   ],
+   "fixed": false
+  },
+  {
+   "name": "RFAulna",
+   "body": "radius_r",
+   "location_m": [
+    -0.022,
+    -0.225,
+    -0.022
+   ],
+   "fixed": false
+  },
+  {
+   "name": "LSJC",
+   "body": "humerus_l",
+   "location_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "fixed": false
+  },
+  {
+   "name": "LUA1",
+   "body": "humerus_l",
+   "location_m": [
+    0.0,
+    -0.05,
+    -0.02
+   ],
+   "fixed": false
+  },
+  {
+   "name": "LUA2",
+   "body": "humerus_l",
+   "location_m": [
+    0.0,
+    -0.2,
+    -0.02
+   ],
+   "fixed": false
+  },
+  {
+   "name": "LUA3",
+   "body": "humerus_l",
+   "location_m": [
+    0.03,
+    -0.13,
+    -0.02
+   ],
+   "fixed": false
+  },
+  {
+   "name": "LLEL",
+   "body": "humerus_l",
+   "location_m": [
+    0.015,
+    -0.28,
+    -0.04
+   ],
+   "fixed": false
+  },
+  {
+   "name": "LMEL",
+   "body": "humerus_l",
+   "location_m": [
+    0.00225005,
+    -0.286,
+    0.046
+   ],
+   "fixed": false
+  },
+  {
+   "name": "LFAsuperior",
+   "body": "ulna_l",
+   "location_m": [
+    0.00460453,
+    -0.0800579,
+    -0.0453196
+   ],
+   "fixed": false
+  },
+  {
+   "name": "LFAradius",
+   "body": "radius_l",
+   "location_m": [
+    0.0005,
+    -0.225,
+    -0.05
+   ],
+   "fixed": false
+  },
+  {
+   "name": "LFAulna",
+   "body": "radius_l",
+   "location_m": [
+    -0.022,
+    -0.225,
+    0.022
+   ],
+   "fixed": false
+  },
+  {
+   "name": "RASI",
+   "body": "pelvis",
+   "location_m": [
+    0.00953047,
+    0.0180816,
+    0.128464
+   ],
+   "fixed": false
+  },
+  {
+   "name": "LASI",
+   "body": "pelvis",
+   "location_m": [
+    0.00953047,
+    0.0180816,
+    -0.128464
+   ],
+   "fixed": false
+  },
+  {
+   "name": "RPSI",
+   "body": "pelvis",
+   "location_m": [
+    -0.155,
+    0.035,
+    0.045
+   ],
+   "fixed": false
+  },
+  {
+   "name": "LPSI",
+   "body": "pelvis",
+   "location_m": [
+    -0.155,
+    0.035,
+    -0.045
+   ],
+   "fixed": false
+  },
+  {
+   "name": "LHJC",
+   "body": "femur_l",
+   "location_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "fixed": false
+  },
+  {
+   "name": "RHJC",
+   "body": "femur_r",
+   "location_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "fixed": false
+  },
+  {
+   "name": "RTH1",
+   "body": "femur_r",
+   "location_m": [
+    0.018,
+    -0.15,
+    0.064
+   ],
+   "fixed": false
+  },
+  {
+   "name": "RTH2",
+   "body": "femur_r",
+   "location_m": [
+    0.08,
+    -0.23,
+    0.0047
+   ],
+   "fixed": false
+  },
+  {
+   "name": "RTH3",
+   "body": "femur_r",
+   "location_m": [
+    0.01,
+    -0.3,
+    0.06
+   ],
+   "fixed": false
+  },
+  {
+   "name": "RLFC",
+   "body": "femur_r",
+   "location_m": [
+    0.0,
+    -0.404,
+    0.05
+   ],
+   "fixed": false
+  },
+  {
+   "name": "RMFC",
+   "body": "femur_r",
+   "location_m": [
+    0.0,
+    -0.404,
+    -0.05
+   ],
+   "fixed": false
+  },
+  {
+   "name": "RKJC",
+   "body": "tibia_r",
+   "location_m": [
+    0.001731,
+    -0.002389,
+    -0.008452
+   ],
+   "fixed": false
+  },
+  {
+   "name": "RTB1",
+   "body": "tibia_r",
+   "location_m": [
+    -0.00166178,
+    -0.156488,
+    0.0492394
+   ],
+   "fixed": false
+  },
+  {
+   "name": "RTB2",
+   "body": "tibia_r",
+   "location_m": [
+    0.0369643,
+    -0.230107,
+    -0.00391699
+   ],
+   "fixed": false
+  },
+  {
+   "name": "RTB3",
+   "body": "tibia_r",
+   "location_m": [
+    0.0113793,
+    -0.295236,
+    0.0553541
+   ],
+   "fixed": false
+  },
+  {
+   "name": "RLMAL",
+   "body": "tibia_r",
+   "location_m": [
+    -0.005,
+    -0.3888,
+    0.053
+   ],
+   "fixed": false
+  },
+  {
+   "name": "RMMAL",
+   "body": "tibia_r",
+   "location_m": [
+    0.006,
+    -0.3888,
+    -0.038
+   ],
+   "fixed": false
+  },
+  {
+   "name": "RAJC",
+   "body": "talus_r",
+   "location_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "fixed": false
+  },
+  {
+   "name": "RCAL",
+   "body": "calcn_r",
+   "location_m": [
+    -0.025,
+    0.02,
+    -0.005
+   ],
+   "fixed": false
+  },
+  {
+   "name": "RTOE",
+   "body": "calcn_r",
+   "location_m": [
+    0.205,
+    0.0297308,
+    -0.03
+   ],
+   "fixed": false
+  },
+  {
+   "name": "RMT5",
+   "body": "calcn_r",
+   "location_m": [
+    0.145,
+    0.02491,
+    0.059
+   ],
+   "fixed": false
+  },
+  {
+   "name": "LTH1",
+   "body": "femur_l",
+   "location_m": [
+    0.018,
+    -0.15,
+    -0.064
+   ],
+   "fixed": false
+  },
+  {
+   "name": "LTH2",
+   "body": "femur_l",
+   "location_m": [
+    0.08,
+    -0.23,
+    -0.0047
+   ],
+   "fixed": false
+  },
+  {
+   "name": "LTH3",
+   "body": "femur_l",
+   "location_m": [
+    0.01,
+    -0.3,
+    -0.06
+   ],
+   "fixed": false
+  },
+  {
+   "name": "LLFC",
+   "body": "femur_l",
+   "location_m": [
+    0.0,
+    -0.404,
+    -0.05
+   ],
+   "fixed": false
+  },
+  {
+   "name": "LMFC",
+   "body": "femur_l",
+   "location_m": [
+    0.0,
+    -0.404,
+    0.05
+   ],
+   "fixed": false
+  },
+  {
+   "name": "LKJC",
+   "body": "tibia_l",
+   "location_m": [
+    0.001731,
+    -0.002389,
+    0.008452
+   ],
+   "fixed": false
+  },
+  {
+   "name": "LTB1",
+   "body": "tibia_l",
+   "location_m": [
+    -0.00166178,
+    -0.156488,
+    -0.0492394
+   ],
+   "fixed": false
+  },
+  {
+   "name": "LTB2",
+   "body": "tibia_l",
+   "location_m": [
+    0.0369643,
+    -0.230107,
+    0.00391699
+   ],
+   "fixed": false
+  },
+  {
+   "name": "LTB3",
+   "body": "tibia_l",
+   "location_m": [
+    0.0113793,
+    -0.295236,
+    -0.0553541
+   ],
+   "fixed": false
+  },
+  {
+   "name": "LLMAL",
+   "body": "tibia_l",
+   "location_m": [
+    -0.005,
+    -0.3888,
+    -0.053
+   ],
+   "fixed": false
+  },
+  {
+   "name": "LMMAL",
+   "body": "tibia_l",
+   "location_m": [
+    0.006,
+    -0.3888,
+    0.038
+   ],
+   "fixed": false
+  },
+  {
+   "name": "LAJC",
+   "body": "talus_l",
+   "location_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "fixed": false
+  },
+  {
+   "name": "LCAL",
+   "body": "calcn_l",
+   "location_m": [
+    -0.025,
+    0.02,
+    0.005
+   ],
+   "fixed": false
+  },
+  {
+   "name": "LTOE",
+   "body": "calcn_l",
+   "location_m": [
+    0.205,
+    0.02973,
+    0.03
+   ],
+   "fixed": false
+  },
+  {
+   "name": "LMT5",
+   "body": "calcn_l",
+   "location_m": [
+    0.145,
+    0.024909,
+    -0.059
+   ],
+   "fixed": false
+  },
+  {
+   "name": "REJC",
+   "body": "ulna_r",
+   "location_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "fixed": false
+  },
+  {
+   "name": "LEJC",
+   "body": "ulna_l",
+   "location_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "fixed": false
+  },
+  {
+   "name": "R_tibial_plateau",
+   "body": "tibia_r",
+   "location_m": [
+    -0.00808954,
+    -0.017,
+    -0.00148474
+   ],
+   "fixed": false
+  },
+  {
+   "name": "L_tibial_plateau",
+   "body": "tibia_l",
+   "location_m": [
+    -0.00808954,
+    -0.017,
+    0.00148474
+   ],
+   "fixed": false
+  }
+ ],
+ "contact_geometry": [],
+ "forces": [
+  {
+   "name": "addbrev_r",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 625.819672131148
+  },
+  {
+   "name": "addlong_r",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 916.8
+  },
+  {
+   "name": "addmagDist_r",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 597.295081967214
+  },
+  {
+   "name": "addmagIsch_r",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 597.295081967214
+  },
+  {
+   "name": "addmagMid_r",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 597.295081967214
+  },
+  {
+   "name": "addmagProx_r",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 597.295081967214
+  },
+  {
+   "name": "bflh_r",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 1313.18360655738
+  },
+  {
+   "name": "bfsh_r",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 557.11475409836
+  },
+  {
+   "name": "edl_r",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 603.4981556
+  },
+  {
+   "name": "ehl_r",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 285.8675474
+  },
+  {
+   "name": "fdl_r",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 423.177049180328
+  },
+  {
+   "name": "fhl_r",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 907.839344262294
+  },
+  {
+   "name": "gaslat_r",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 1575.05901639344
+  },
+  {
+   "name": "gasmed_r",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 3115.51475409836
+  },
+  {
+   "name": "glmax1_r",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 983.783606557378
+  },
+  {
+   "name": "glmax2_r",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 1406.04590163935
+  },
+  {
+   "name": "glmax3_r",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 947.754098360656
+  },
+  {
+   "name": "glmed1_r",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 1093.4667688
+  },
+  {
+   "name": "glmed2_r",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 765.0916616
+  },
+  {
+   "name": "glmed3_r",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 871.1992642
+  },
+  {
+   "name": "glmin1_r",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 374.045901639344
+  },
+  {
+   "name": "glmin2_r",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 394.819672131148
+  },
+  {
+   "name": "glmin3_r",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 446.773770491804
+  },
+  {
+   "name": "grac_r",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 281.311475409836
+  },
+  {
+   "name": "iliacus_r",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 1021.14098360656
+  },
+  {
+   "name": "perbrev_r",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 521.2015988
+  },
+  {
+   "name": "perlong_r",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 1115.3714214
+  },
+  {
+   "name": "piri_r",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 1029.7868852459
+  },
+  {
+   "name": "psoas_r",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 1426.79016393443
+  },
+  {
+   "name": "recfem_r",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 2191.74098360656
+  },
+  {
+   "name": "sart_r",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 249.413114754098
+  },
+  {
+   "name": "semimem_r",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 2200.9868852459
+  },
+  {
+   "name": "semiten_r",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 591.295081967214
+  },
+  {
+   "name": "soleus_r",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 6194.84262295082
+  },
+  {
+   "name": "tfl_r",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 411.20655737705
+  },
+  {
+   "name": "tibant_r",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 1227.45245901639
+  },
+  {
+   "name": "tibpost_r",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 1730.15409836065
+  },
+  {
+   "name": "vasint_r",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 1697.36065573771
+  },
+  {
+   "name": "vaslat_r",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 5148.76721311476
+  },
+  {
+   "name": "vasmed_r",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 2747.82295081966
+  },
+  {
+   "name": "addbrev_l",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 625.819672131148
+  },
+  {
+   "name": "addlong_l",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 916.8
+  },
+  {
+   "name": "addmagDist_l",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 597.295081967214
+  },
+  {
+   "name": "addmagIsch_l",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 597.295081967214
+  },
+  {
+   "name": "addmagMid_l",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 597.295081967214
+  },
+  {
+   "name": "addmagProx_l",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 597.295081967214
+  },
+  {
+   "name": "bflh_l",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 1313.18360655738
+  },
+  {
+   "name": "bfsh_l",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 557.11475409836
+  },
+  {
+   "name": "edl_l",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 603.4981556
+  },
+  {
+   "name": "ehl_l",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 285.8675474
+  },
+  {
+   "name": "fdl_l",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 423.177049180328
+  },
+  {
+   "name": "fhl_l",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 907.839344262294
+  },
+  {
+   "name": "gaslat_l",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 1575.05901639344
+  },
+  {
+   "name": "gasmed_l",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 3115.51475409836
+  },
+  {
+   "name": "glmax1_l",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 983.783606557378
+  },
+  {
+   "name": "glmax2_l",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 1406.04590163935
+  },
+  {
+   "name": "glmax3_l",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 947.754098360656
+  },
+  {
+   "name": "glmed1_l",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 1093.4667688
+  },
+  {
+   "name": "glmed2_l",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 765.0916616
+  },
+  {
+   "name": "glmed3_l",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 871.1992642
+  },
+  {
+   "name": "glmin1_l",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 374.045901639344
+  },
+  {
+   "name": "glmin2_l",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 394.819672131148
+  },
+  {
+   "name": "glmin3_l",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 446.773770491804
+  },
+  {
+   "name": "grac_l",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 281.311475409836
+  },
+  {
+   "name": "iliacus_l",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 1021.14098360656
+  },
+  {
+   "name": "perbrev_l",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 521.2015988
+  },
+  {
+   "name": "perlong_l",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 1115.3714214
+  },
+  {
+   "name": "piri_l",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 1029.7868852459
+  },
+  {
+   "name": "psoas_l",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 1426.79016393443
+  },
+  {
+   "name": "recfem_l",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 2191.74098360656
+  },
+  {
+   "name": "sart_l",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 249.413114754098
+  },
+  {
+   "name": "semimem_l",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 2200.9868852459
+  },
+  {
+   "name": "semiten_l",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 591.295081967214
+  },
+  {
+   "name": "soleus_l",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 6194.84262295082
+  },
+  {
+   "name": "tfl_l",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 411.20655737705
+  },
+  {
+   "name": "tibant_l",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 1227.45245901639
+  },
+  {
+   "name": "tibpost_l",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 1730.15409836065
+  },
+  {
+   "name": "vasint_l",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 1697.36065573771
+  },
+  {
+   "name": "vaslat_l",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 5148.76721311476
+  },
+  {
+   "name": "vasmed_l",
+   "type": "Millard2012EquilibriumMuscle",
+   "max_isometric_force_N": 2747.82295081966
+  },
+  {
+   "name": "lumbar_ext",
+   "type": "CoordinateActuator",
+   "coordinate": "lumbar_extension"
+  },
+  {
+   "name": "lumbar_bend",
+   "type": "CoordinateActuator",
+   "coordinate": "lumbar_bending"
+  },
+  {
+   "name": "lumbar_rot",
+   "type": "CoordinateActuator",
+   "coordinate": "lumbar_rotation"
+  },
+  {
+   "name": "shoulder_flex_r",
+   "type": "CoordinateActuator",
+   "coordinate": "arm_flex_r"
+  },
+  {
+   "name": "shoulder_add_r",
+   "type": "CoordinateActuator",
+   "coordinate": "arm_add_r"
+  },
+  {
+   "name": "shoulder_rot_r",
+   "type": "CoordinateActuator",
+   "coordinate": "arm_rot_r"
+  },
+  {
+   "name": "elbow_flex_r",
+   "type": "CoordinateActuator",
+   "coordinate": "elbow_flex_r"
+  },
+  {
+   "name": "pro_sup_r",
+   "type": "CoordinateActuator",
+   "coordinate": "pro_sup_r"
+  },
+  {
+   "name": "wrist_flex_r",
+   "type": "CoordinateActuator",
+   "coordinate": "wrist_flex_r"
+  },
+  {
+   "name": "wrist_dev_r",
+   "type": "CoordinateActuator",
+   "coordinate": "wrist_dev_r"
+  },
+  {
+   "name": "shoulder_flex_l",
+   "type": "CoordinateActuator",
+   "coordinate": "arm_flex_l"
+  },
+  {
+   "name": "shoulder_add_l",
+   "type": "CoordinateActuator",
+   "coordinate": "arm_add_l"
+  },
+  {
+   "name": "shoulder_rot_l",
+   "type": "CoordinateActuator",
+   "coordinate": "arm_rot_l"
+  },
+  {
+   "name": "elbow_flex_l",
+   "type": "CoordinateActuator",
+   "coordinate": "elbow_flex_l"
+  },
+  {
+   "name": "pro_sup_l",
+   "type": "CoordinateActuator",
+   "coordinate": "pro_sup_l"
+  },
+  {
+   "name": "wrist_flex_l",
+   "type": "CoordinateActuator",
+   "coordinate": "wrist_flex_l"
+  },
+  {
+   "name": "wrist_dev_l",
+   "type": "CoordinateActuator",
+   "coordinate": "wrist_dev_l"
+  }
+ ],
+ "components": [],
+ "mass_checks": {
+  "total_mass_kg": 75.337,
+  "segment_groups": {
+   "pelvis": [
+    "pelvis"
+   ],
+   "trunk_head_neck": [
+    "torso"
+   ],
+   "leg_r": [
+    "femur_r",
+    "patella_r",
+    "tibia_r",
+    "talus_r",
+    "calcn_r",
+    "toes_r"
+   ],
+   "leg_l": [
+    "femur_l",
+    "patella_l",
+    "tibia_l",
+    "talus_l",
+    "calcn_l",
+    "toes_l"
+   ],
+   "arm_r": [
+    "humerus_r",
+    "ulna_r",
+    "radius_r",
+    "hand_r"
+   ],
+   "arm_l": [
+    "humerus_l",
+    "ulna_l",
+    "radius_l",
+    "hand_l"
+   ]
+  },
+  "segment_group_mass_kg": {
+   "pelvis": 11.777,
+   "trunk_head_neck": 26.8266,
+   "leg_r": 14.6617,
+   "leg_l": 14.6617,
+   "arm_r": 3.705,
+   "arm_l": 3.705
+  },
+  "each_body_in_exactly_one_group": true,
+  "massless_bodies": [],
+  "bodies_on_weld_joints": [],
+  "all_inertias_symmetric_positive_definite": true,
+  "all_inertias_satisfy_triangle_inequality": true,
+  "bilateral_mirror_symmetry": {
+   "femur": {
+    "mass_equal": true,
+    "mass_center_mirror_max_abs_diff_m": 0.0,
+    "inertia_mirror_max_abs_diff_kg_m2": 0.0
+   },
+   "tibia": {
+    "mass_equal": true,
+    "mass_center_mirror_max_abs_diff_m": 0.0,
+    "inertia_mirror_max_abs_diff_kg_m2": 0.0
+   },
+   "patella": {
+    "mass_equal": true,
+    "mass_center_mirror_max_abs_diff_m": 0.0,
+    "inertia_mirror_max_abs_diff_kg_m2": 0.0
+   },
+   "talus": {
+    "mass_equal": true,
+    "mass_center_mirror_max_abs_diff_m": 0.0,
+    "inertia_mirror_max_abs_diff_kg_m2": 0.0
+   },
+   "calcn": {
+    "mass_equal": true,
+    "mass_center_mirror_max_abs_diff_m": 0.0,
+    "inertia_mirror_max_abs_diff_kg_m2": 0.0
+   },
+   "toes": {
+    "mass_equal": true,
+    "mass_center_mirror_max_abs_diff_m": 0.0,
+    "inertia_mirror_max_abs_diff_kg_m2": 0.0
+   },
+   "humerus": {
+    "mass_equal": true,
+    "mass_center_mirror_max_abs_diff_m": 0.0,
+    "inertia_mirror_max_abs_diff_kg_m2": 0.0
+   },
+   "ulna": {
+    "mass_equal": true,
+    "mass_center_mirror_max_abs_diff_m": 0.0,
+    "inertia_mirror_max_abs_diff_kg_m2": 0.0
+   },
+   "radius": {
+    "mass_equal": true,
+    "mass_center_mirror_max_abs_diff_m": 0.0,
+    "inertia_mirror_max_abs_diff_kg_m2": 0.0
+   },
+   "hand": {
+    "mass_equal": true,
+    "mass_center_mirror_max_abs_diff_m": 0.0,
+    "inertia_mirror_max_abs_diff_kg_m2": 0.0
+   }
+  },
+  "default_pose_human_com_ground_m": [
+   -0.086485758519,
+   0.932316202085,
+   0.0
+  ],
+  "default_pose_I_eff_about_human_com_z_kg_m2": 13.755494605,
+  "note": "Human-body-only quantities; no shoe mass is included (spec Sections 3 and 5)."
+ },
+ "configuration_fixed_coordinates": {
+  "pelvis_tz": 0.0,
+  "hip_adduction_r": 0.0,
+  "hip_rotation_r": 0.0,
+  "hip_adduction_l": 0.0,
+  "hip_rotation_l": 0.0,
+  "subtalar_angle_r": 0.0,
+  "subtalar_angle_l": 0.0,
+  "arm_add_r": 0.0,
+  "arm_rot_r": 0.0,
+  "arm_add_l": 0.0,
+  "arm_rot_l": 0.0,
+  "pro_sup_r": 1.48353,
+  "pro_sup_l": 1.48353,
+  "wrist_flex_r": 0.0,
+  "wrist_dev_r": 0.0,
+  "wrist_flex_l": 0.0,
+  "wrist_dev_l": 0.0,
+  "pelvis_list": 0.0,
+  "pelvis_rotation": 0.0,
+  "lumbar_bending": 0.0,
+  "lumbar_rotation": 0.0
+ }
+}
