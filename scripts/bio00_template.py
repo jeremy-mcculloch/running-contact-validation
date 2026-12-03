@@ -1,6 +1,6 @@
 """BIO-00: Rajagopal 2016 generic template in the approved Stingel configuration.
 
-Approved in the PR #44 review (spec Section 32): the generic template for
+Approved in the PR #44 review (spec Section 33): the generic template for
 subject scaling is Rajagopal 2016 (S1(b)), configured to the approved Stingel
 sagittal coordinate set. This module pins that file, fetches it (its license
 is not stated in its repository, so it is **not** committed), defines the

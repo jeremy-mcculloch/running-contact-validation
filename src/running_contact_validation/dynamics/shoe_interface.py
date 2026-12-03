@@ -68,6 +68,7 @@ from dataclasses import dataclass, field
 import numpy as np
 import numpy.typing as npt
 
+from running_contact_validation.contact.friction_candidates import FrictionLaw
 from running_contact_validation.contact.ground_motion import GroundMotion
 from running_contact_validation.contact.normal_penalty import NormalPenaltyParameters
 from running_contact_validation.fe.foam_regions import FoamRegionMap
@@ -78,6 +79,7 @@ __all__ = [
     "CONTACT_METHODS",
     "KINEMATICS_POLICIES",
     "MOTION_UNITS",
+    "PRODUCTION_FRICTION_LAWS",
     "PROHIBITED_INPUT_TOKENS",
     "AttachmentMotion",
     "ContactConfiguration",
@@ -113,6 +115,10 @@ KINEMATICS_POLICIES = ("sampled",)
 
 #: Normal-contact enforcement methods (spec Sections 25.3 and 26).
 CONTACT_METHODS = ("exact", "penalty")
+
+#: Tangential laws accepted by the shoe component (spec Section 32):
+#: frictionless, or exact Coulomb with the exact normal contact.
+PRODUCTION_FRICTION_LAWS = ("frictionless", "coulomb")
 
 #: Lower-case name fragments that identify measured force-plate channels or
 #: force-derived events. Any input channel containing one is refused.
@@ -620,16 +626,23 @@ class ContactConfiguration:
     (Section 27); ``contact_width`` the explicit contact width ``b_c(X)``
     (Section 26: never silently equated to the midsole width). ``method`` is
     ``"exact"`` (production, Section 26; level ground only) or ``"penalty"``
-    (verification baseline, Section 25.3; requires ``penalty``). Tangential
-    friction is not selected (Section 25.6 item 1): ``friction`` must be
-    ``None`` (frictionless).
+    (verification baseline, Section 25.3; requires ``penalty``).
+
+    ``friction`` is the tangential law (Section 32). ``None`` or
+    ``FrictionLaw.frictionless()`` keeps the frictionless model (Section 26),
+    which is the default and the regression option. ``FrictionLaw.coulomb(mu)``
+    selects exact Coulomb stick/slip/open on the belt-relative slip increment.
+    It requires ``method="exact"``, and ``mu`` must come from independent
+    tribology tests or a documented source, recorded in
+    ``FrictionLaw.provenance`` (Section 1). The regularized and
+    tangential-penalty candidates are not production laws and are refused.
     """
 
     ground: GroundMotion
     contact_width: WidthProfile
     method: str = "exact"
     penalty: NormalPenaltyParameters | None = None
-    friction: None = None
+    friction: FrictionLaw | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.ground, GroundMotion):
@@ -656,9 +669,19 @@ class ContactConfiguration:
                 "method='penalty' requires NormalPenaltyParameters"
             )
         if self.friction is not None:
-            raise InterfaceValidationError(
-                "no tangential friction law is approved (spec Section 25.6 item 1); friction must be None"
-            )
+            if not isinstance(self.friction, FrictionLaw):
+                raise InterfaceValidationError(
+                    "friction must be None or a FrictionLaw (spec Section 32)"
+                )
+            if self.friction.kind not in PRODUCTION_FRICTION_LAWS:
+                raise InterfaceValidationError(
+                    f"friction law {self.friction.kind!r} is not approved for the shoe "
+                    f"component; use one of {PRODUCTION_FRICTION_LAWS} (spec Section 32)"
+                )
+            if self.friction.kind == "coulomb" and self.method != "exact":
+                raise InterfaceValidationError(
+                    "Coulomb friction requires the exact normal contact (method='exact'; Section 32)"
+                )
         if not self.ground.is_tangential:
             raise InterfaceValidationError(
                 "the ground velocity must be tangential to the surface (Section 27 gate 4)"

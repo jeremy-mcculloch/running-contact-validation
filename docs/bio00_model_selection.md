@@ -1,17 +1,19 @@
 # BIO-00 — Evaluation of the Stingel et al. (2026) running model as the Phase 1B body model
 
-**Issue:** #27 (parent #26). **Status:** The researcher has approved, in the reviews of PR #44 (recorded in spec Section 32):
+**Issue:** #27 (parent #26). **Status:** The researcher has approved, in the reviews of PR #44 (recorded in spec Section 33):
 
 - the Stingel model in its sagittal configuration (review 6159980065);
 - the generic scaling template and the mass/inertia scaling rules: S1(b), S3(i), S4(ii), S5, and `toes_l`/torso option (d) (review 6160118386).
 
-Still open: S2 geometric scale factors, S6 knee range and coordinate ranges of the template (§9.3), the MTP coordinate, markers, and foot–shoe registration (D12).
+Review 6161244208 then chose S6 option (a): the template's knee and coordinate ranges are used unchanged, and out-of-range frames are flagged (§9.3).
+
+Still open: S2 geometric scale factors, the MTP coordinate, markers, and foot–shoe registration (D12).
 
 **Scope boundary.** Nothing here is a production OpenSim adapter, scaling pipeline, inverse kinematics, filtering step or specification change. The scripts are read-only evaluation tools. They do not modify, rescale or fit the model. No GRF, moment, COP, force-derived event, inverse-dynamics or muscle data was used. Every motion used for verification is synthetic.
 
 ## 1. Summary and recommendation
 
-**Recommendation: adopt with specific modifications.** The model choice and its sagittal configuration have since been approved (spec Section 32); the remaining conditions below are still open. Use the Stingel skeleton and its inertial parameters as the Phase 1B baseline body model, under these conditions:
+**Recommendation: adopt with specific modifications.** The model choice and its sagittal configuration have since been approved (spec Section 33); the remaining conditions below are still open. Use the Stingel skeleton and its inertial parameters as the Phase 1B baseline body model, under these conditions:
 
 1. Evaluate the model's **3D kinematic chain exactly as distributed**, including the oblique knee, ankle, MTP and elbow axes and the spline-coupled knee/patella. Take the sagittal components (x, y, rotation about z) for the 2D global dynamics. Don't replace the joints with idealized planar pins without a separate, approved decision.
 2. Hold the four out-of-plane coordinates (`pelvis_list`, `pelvis_rotation`, `lumbar_bending`, `lumbar_rotation`) fixed at zero in the 2D phase.
@@ -248,7 +250,7 @@ The Haralabidis et al. sprinting model is distributed on SimTK and **could not b
 
 ## 9. Decisions: approved and still open
 
-**Approved in the PR #44 reviews (spec Section 32):**
+**Approved in the PR #44 reviews (spec Section 33):**
 
 - **Model choice.** The Stingel model, with skeleton and inertia only.
 - **Sagittal configuration.** 16 sagittal independent coordinates; `pelvis_list`, `pelvis_rotation`, `lumbar_bending` and `lumbar_rotation` held at 0.
@@ -258,16 +260,16 @@ The Haralabidis et al. sprinting model is distributed on SimTK and **could not b
 - **S4(ii), tool.** An in-project scaling implementation, verified offline against OpenSim.
 - **S5, acceptance checks.** As listed in §9.1.
 - **`toes_l`/torso, option (d).** Resolved by the mirror-symmetric template.
+- **S6, option (a).** Rajagopal 2016 knee and coordinate ranges used unchanged; frames outside them are flagged, never clamped (review 6161244208).
 
 **Still open:**
 
 1. **S2, geometric scale factors (BIO-02).** See §9.1.
-2. **S6, template knee range and coordinate ranges.** See §9.3.
-3. **MTP coordinate (D11/D13).** Prescribe from data (no toe markers exist), fix at a constant, or tie to the shoe forefoot.
-4. **Marker set and mapping (D11).** The Van Hooren definitions are needed, and `nmbl_running` needs a mapping.
-5. **Foot–shoe registration (D12).** Choose the attachment body or bodies (`calcn` alone, or `calcn` + `toes`), the transform, and the rule for projecting the foot's out-of-plane motion onto the 2D shoe.
-6. **Standardized identifiers.** Accept or amend `data/models/stingel2026/proposed_name_mapping.json` (marked PROPOSAL).
-7. **Template license.** Confirm the Rajagopal 2016 distribution terms before committing the file or its parameter tables.
+2. **MTP coordinate (D11/D13).** Prescribe from data (no toe markers exist), fix at a constant, or tie to the shoe forefoot.
+3. **Marker set and mapping (D11).** The Van Hooren definitions are needed, and `nmbl_running` needs a mapping.
+4. **Foot–shoe registration (D12).** Choose the attachment body or bodies (`calcn` alone, or `calcn` + `toes`), the transform, and the rule for projecting the foot's out-of-plane motion onto the 2D shoe.
+5. **Standardized identifiers.** Accept or amend `data/models/stingel2026/proposed_name_mapping.json` (marked PROPOSAL).
+6. **Template license.** Confirm the Rajagopal 2016 distribution terms before committing the file or its parameter tables.
 
 ### 9.1 Subject-specific scaling: the decisions BIO-02 needs
 
@@ -392,18 +394,19 @@ This fixes coordinate values only. The template file is not edited.
 - **Template quality.** Exactly mirror-symmetric, with torso COM z = 0, which resolves the §9.2 anomalies. All inertias are SPD. In the default pose, the human-only COM is at (−0.0865, 0.9323, 0) m, and `I_eff` = 13.756 kg m².
 - **OpenSim agreement.** The evaluator matches OpenSim 4.6 to round-off for the configured template and for the full 39-coordinate model: poses ≤ 1e-12, ω ≤ 1e-11 rad/s, central momentum ≤ 1e-10 kg m²/s, `I_eff`, and foot-marker station kinematics. The full-model check covers the 3-DOF hips and shoulders, pro/sup pins and universal-joint wrists.
 
-**S6, open: knee range and coordinate ranges.** Stingel's knee and patella `SimmSpline`s are Rajagopal 2016's 13 knots plus two more, at 2.27 and 2.443 rad, and its knee range is 0–140° where Rajagopal's is 0–120°.
+**S6, decided: option (a), the template's knee and coordinate ranges unchanged** (review 6161244208). Stingel's knee and patella `SimmSpline`s are Rajagopal 2016's 13 knots plus two more, at 2.27 and 2.443 rad, and its knee range is 0–140° where Rajagopal's is 0–120°.
 
-- **Within 0–120°:** the functions agree to ≤ 5e-6. The added knots change only the spline end conditions.
-- **Beyond 120°:** the template extrapolates linearly. It differs by up to 0.0134 rad in knee rotation (rotation2) and 5.3 mm in patella translation.
+- **Within 0–120°:** the functions agree to ≤ 5e-6.
+- **Beyond 120°:** the template extrapolates linearly. It differs from Stingel by up to 0.0134 rad in knee rotation (rotation2) and 5.3 mm in patella translation.
 
-The Stingel ranges are also wider for hip extension (−60° vs −30°), MTP (−60° vs −30°) and elbow (160° vs 150°). Peak swing knee flexion in fast running can exceed 120°.
+The Stingel ranges are also wider for hip extension (−60° vs −30°), MTP (−60° vs −30°) and elbow (160° vs 150°).
 
-The options are:
-- **(a)** Use the template as-is, and flag knee angles above 120°.
-- **(b)** Adopt Stingel's 15-knot knee and patella functions and the Stingel ranges in the configured template. This is a documented template modification, and it reproduces the approved Stingel knee.
+The options considered were:
+- **(a)** Use Rajagopal 2016 unchanged, and flag out-of-range frames. **Chosen.**
+- **(b)** Transplant Stingel's two extra knots and ranges into the template. Rejected: an unvalidated merge of two models.
+- **(c)** Switch to RajagopalLaiUhlrich2023, which has a native 0–140° polynomial knee. Not adopted. It remains a possible future alternative if the BIO-04/05 out-of-range counts show that frames above 120° are common or influential.
 
-I recommend **(b)**. It is not implemented, because it modifies the template and needs approval.
+Consequence: prescribed frames outside a template coordinate range are flagged and counted, never clamped or regularized.
 
 ## 10. Reproduction and verification
 

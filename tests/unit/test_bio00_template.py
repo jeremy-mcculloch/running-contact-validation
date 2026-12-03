@@ -1,4 +1,4 @@
-"""BIO-00 verification of the approved generic template (spec Section 32, S1(b)).
+"""BIO-00 verification of the approved generic template (spec Section 33, S1(b)).
 
 Rajagopal 2016, configured to the approved Stingel sagittal coordinate set,
 is checked joint by joint against the Stingel model and against OpenSim 4.6

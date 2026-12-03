@@ -51,6 +51,7 @@ from dataclasses import dataclass
 import numpy as np
 import numpy.typing as npt
 
+from running_contact_validation.contact.friction_candidates import FrictionLaw
 from running_contact_validation.contact.ground_motion import GroundMotion
 from running_contact_validation.contact.normal_penalty import NormalPenaltyParameters
 from running_contact_validation.dynamics.shoe_interface import (
@@ -240,12 +241,14 @@ def illustrative_definition(
     penalty: NormalPenaltyParameters | None = None,
     gravity: tuple[float, float] = (0.0, -9.80665),
     attachment_origin: tuple[float, float] | None = None,
+    friction: FrictionLaw | None = None,
 ) -> ShoeDefinition:
     """Complete illustrative :class:`ShoeDefinition` (synthetic geometry and materials).
 
     The explicit contact width ``b_c`` is set equal to the midsole width
     profile **by explicit choice for this demonstration** (Section 26 requires
-    it to be stated, never silently defaulted).
+    it to be stated, never silently defaulted). ``friction`` defaults to
+    frictionless; any coefficient passed here is a synthetic benchmark value.
     """
     shoe = shoe or SyntheticShoe()
     width = shoe.width()
@@ -267,6 +270,7 @@ def illustrative_definition(
             shoe.width(),
             method=contact_method,
             penalty=penalty,
+            friction=friction,
         ),
         plate=plate,
         attachment_origin=origin,

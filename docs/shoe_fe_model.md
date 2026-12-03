@@ -44,7 +44,7 @@ All quantities are SI and in the lab frame `L` (`x` forward, `y` up, countercloc
 | Foam regions | Perfectly bonded through shared nodes on one conforming mesh | §24.1, FE-04 |
 | Plate | Whole-plate corotational Euler–Bernoulli beam (`EA`, `EI`, `mu` never multiplied by `b`) | §28 |
 | Plate–foam bond | Exact rigid-section tie to the slot faces (C2), Lagrange multipliers, consistent constraint Hessian | §28 |
-| Ground contact | Exact nodal Signorini contact on the candidate contact nodes (production). The penalty law is the baseline/fallback. Frictionless. | §§25.3, 26 |
+| Ground contact | Exact nodal Signorini contact on the candidate contact nodes (production). The penalty law is the baseline/fallback. Frictionless by default; exact Coulomb stick/slip/open with `ContactConfiguration(friction=FrictionLaw.coulomb(mu))` (exact contact only; frictional dissipation in `contact_dissipation`; tests in `tests/benchmarks/test_shoe_friction.py`). | §§25.3, 26, 32 |
 | Moving belt | Tangential ground velocity; the normal response is independent of it | §27 |
 | Time integration | Generalized-alpha `rho_inf = 0.8`, monolithic Newton, consistent tangent; exact contact on `u_{n+1}` | §29 |
 | Foot interface | Rigid attachment nodes follow the prescribed pose exactly; their reactions are foot-on-shoe forces | §30 |

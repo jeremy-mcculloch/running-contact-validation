@@ -1,6 +1,6 @@
 # Rajagopal 2016 generic template — BIO-00 verification outputs
 
-**Status:** approved as the generic scaling template, held in the Stingel sagittal configuration (spec Section 32.1, PR #44 review 6160118386).
+**Status:** approved as the generic scaling template, held in the Stingel sagittal configuration (spec Section 33.1, PR #44 review 6160118386).
 
 The template file itself is **not stored here**: the `opensim-models` repository states no license. Fetch it by pinned SHA-256:
 

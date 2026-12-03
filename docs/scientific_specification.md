@@ -1,6 +1,6 @@
 # Scientific Specification: Running Contact Validation
 
-**Status:** Draft 1.9 — FEniCSx/DOLFINx, Green–Lagrange-rate state-free viscosity, exact unilateral normal contact (Section 26; the regularized penalty of Section 25.3 is retained as verification baseline), moving-belt laboratory/belt frame kinematics (Section 27), a corotational Euler–Bernoulli whole-plate beam with an exact rigid-section slot bond (Section 28), generalized-alpha time integration (Section 29), and the shoe-component foot-interface/ground-wrench contract (Section 30) approved for the initial implementation. Detailed friction, treadmill periodicity, and full-system periodic solving remain provisional.
+**Status:** Draft 1.9 — FEniCSx/DOLFINx, Green–Lagrange-rate state-free viscosity, exact unilateral normal contact (Section 26; the regularized penalty of Section 25.3 is retained as verification baseline), moving-belt laboratory/belt frame kinematics (Section 27), a corotational Euler–Bernoulli whole-plate beam with an exact rigid-section slot bond (Section 28), generalized-alpha time integration (Section 29), the shoe-component foot-interface/ground-wrench contract (Section 30), the FE-10 numerical choices (Section 31), exact Coulomb shoe–ground friction (Section 32), and the full-body OpenSim body model with its generic scaling template (Section 33) approved for the initial implementation. Friction coefficients (to be measured), treadmill periodicity, and full-system periodic solving remain open.
 **Purpose:** Predict ground reaction forces (GRFs) from measured internal human kinematics and an independently parameterized shoe–ground model, then validate against withheld force-plate measurements.
 
 ## 1. Scientific objective and independence
@@ -991,13 +991,52 @@ Remaining gates (unchanged or newly explicit):
 3. **Interpolation policies** other than `"sampled"` (Section 30 gate 2) and foot-to-shoe registration (Section 25.6 item 8).
 4. **Plane-strain error** of the effective-width model (Section 15.3), friction (Section 25.6 item 1), and periodic treatment of the FE states (Section 25.6 item 6).
 
-## 32. Decision update — full-body OpenSim body model (v2.1, 2026-12-02)
+## 32. Decision update — tangential shoe–ground friction (v2.1, 2026-12-02)
 
-**Decision authority:** Approved by the researcher in the review of PR #44 (BIO-00, issue #27), review 6159980065: "Please approve the saggital stingel model". This section partially resolves D11 (Section 11) for the **choice of model and its sagittal coordinate configuration only**. Section 32.1 then adopts the generic scaling template and the mass/inertia scaling rules. The MTP coordinate, the marker set, the geometric scale factors and foot–shoe registration (D12) remain open, and are listed below. All earlier approvals, including Sections 26–31, are unchanged.
+**Decision authority:** Approved by the researcher in the review of PR #43 (issue #39; review 6159361036: "Please approve coulomb friction in the scientific specification and implement it"), and confirmed directly to the coding agent: "I approve all of the changes to the scientific specification". This approves recommendations 1–6 of `docs/friction_model_selection.md` Section 7. This section resolves Section 25.6 item 1, Section 26 gate 3 and Section 27 gate 1 for the initial model. It selects **no coefficient value**. All earlier approvals, including Sections 26–31, are unchanged.
 
 | Topic | Approved choice | Scope / caveat |
 | --- | --- | --- |
-| Body model | The Stingel et al. (2026) model `strong_mk15_rv1_dgf_kneedampremoved.osim` from `stingjp/ExotendonPredictions@ca92116` (SHA-256 `efa4a7b4…99f4f`, CC0), stored verbatim in `data/models/stingel2026/`. It has 22 rigid bodies, with head and neck lumped into the torso; this is the full-body representation of D02. | Only its skeleton and inertial properties are used. Its muscles, coordinate actuators, passive coordinate forces, MTP springs and foot–ground contact spheres are not part of the Phase 1B model. The distributed inertial values are subject-scaled (73.48 kg); subjects are scaled from the generic template of Section 32.1. |
+| Friction law (production) | **Rate-independent Coulomb friction, imposed exactly** at the exact-contact nodes: open `lambda_t = 0`; stick `Delta s_k = 0` with `abs(lambda_t,k) <= mu lambda_n,k`; slip `lambda_t,k = -mu sigma_k lambda_n,k` with `sigma_k Delta s_k >= 0`. Solved with the Signorini condition (Section 26) inside the generalized-alpha Newton step (Section 29) by the Alart–Curnier stick/slip/open semismooth rule. | Requires the exact normal contact (level ground). Unconverged steps are flagged and stop the run; nothing is clipped or regularized. |
+| Coefficient | **One effective `mu` per outsole–surface condition**, with `mu_s = mu_k`. No pressure, rate or temperature dependence initially. Overground and treadmill surfaces have separate coefficients. | `mu` must come from the independent tests of `docs/friction_model_selection.md` Section 6, or from a documented source for the same compound and surface. It is never fitted to running GRFs, moments, COP or force-derived events (Section 1). Every value used before such data exist is synthetic and labelled (`FrictionLaw.provenance`). `mu(p)`, `mu(v)` or `mu_s > mu_k` require new approval, based on the decision rule of that section. |
+| Kinematics and conventions | Slip is the increment of the belt-material coordinate, `Delta s_k = (u_k,n+1 - u_k,n)·t - (v_g·t) dt` (Section 27). A sticking node moves with the belt. The cone is imposed on the consistent nodal ground-on-shoe reactions (`f_k = lambda_n n + lambda_t t`, `lambda_n >= 0`). The shoe-on-ground force is `-f_k`. | For constant `mu` the nodal cone is the nodal-quadrature form of the pointwise cone and does not depend on the area measure. `b_c(X)` would matter only for a pressure-dependent `mu`. |
+| Energy | Frictional dissipation `D_f = sum_slip mu lambda_n abs(Delta s) >= 0` per step (alpha-level reactions), reported as the step's `contact_dissipation`. It is reported separately from viscous dissipation, penalty energy, unattributed impact loss, belt-drive work and the algorithmic dissipation. Energy audits use the momentum-consistent work `sum f_bar · Delta x` (Sections 30–31). | `D_alg` computed with the alpha-level impact work does not converge with exact contact, with or without friction. |
+| Frictionless option | `friction=None` or `FrictionLaw.frictionless()` (or `mu = 0`) runs exactly the frictionless code path. | It is kept for regression and controlled comparisons. |
+| Other candidates | The regularized rate-dependent law is kept **only as a verification baseline** (`contact/friction_candidates.py`), with a stated `eps_v` and an `eps_v`-convergence study. The tangential penalty is **not adopted**. The shoe component refuses both. | Revisit the penalty only if an independently measured tangential tread compliance is added. |
+| Reporting tolerance | The tangential impulse is reported with its dt and mesh scatter, expected to be about 1 % of the gross tangential impulse, for each representative case. | Near-threshold stick events lock in slightly different tangential pre-strain at different dt (history dependence of Coulomb friction). |
+
+Evidence:
+
+- **Pure-Python benchmarks** (PR #43; `contact/friction_candidates.py`, `tests/unit/test_friction_candidates.py`):
+  - exact stick to 1e-15;
+  - stick–slip–reversal converging at first order to an independent event-driven solution;
+  - dissipation equal to `mu N` × slip to 1e-6;
+  - exact discrete partial slip;
+  - normal unloading and lift-off;
+  - belt Galilean consistency;
+  - the frictionless limit equal to the FE-08 integrator to 1e-12 m.
+- **FE backend** (`dynamics/fe_backend.py`, `tests/benchmarks/test_shoe_friction.py`):
+  - the frictionless options reproduce FE-10 bitwise;
+  - gross sliding gives `f_x = -mu f_y` at every slipping node (1e-12) and `F_x = -mu F_y` in total (1e-6);
+  - a sub-threshold shear keeps every node stuck to 1e-15 m;
+  - on the heel strike (`mu = 0.6`, synthetic), every alpha-level nodal reaction is within the cone, friction opposes slip, `D_f` is nondecreasing, the linear and angular momentum tolerances of FE-10 hold, and `abs(D_alg) < 1e-3 (W_visc + D_f)`;
+  - a 2 m/s belt reproduces the stationary forces to 1e-7;
+  - the tangential, normal and angular impulses converge under dt refinement (tangential to about 1e-4 of the gross impulse) and under mesh refinement (ratio about 0.4);
+  - Newton takes at most 6 iterations per step.
+
+Remaining gates (unchanged or newly explicit):
+1. **Coefficients:** carry out the identification plan; until then all friction runs are synthetic.
+2. **Geometry and dimension:** inclined or curved ground (Section 26 gate 4); mediolateral and spin friction in a later 3D model.
+3. **Distributed solver:** the friction rows must be ported with the PETSc/SNES port (Section 31 gate 1).
+4. **Periodic shooting:** the non-smooth stick/slip transitions add to Section 26 gate 2.
+
+## 33. Decision update — full-body OpenSim body model (v2.2, 2026-12-02)
+
+**Decision authority:** Approved by the researcher in the review of PR #44 (BIO-00, issue #27), review 6159980065: "Please approve the saggital stingel model". This section partially resolves D11 (Section 11) for the **choice of model and its sagittal coordinate configuration only**. Section 33.1 then adopts the generic scaling template and the mass/inertia scaling rules. The MTP coordinate, the marker set, the geometric scale factors and foot–shoe registration (D12) remain open, and are listed below. All earlier approvals, including Sections 26–32, are unchanged.
+
+| Topic | Approved choice | Scope / caveat |
+| --- | --- | --- |
+| Body model | The Stingel et al. (2026) model `strong_mk15_rv1_dgf_kneedampremoved.osim` from `stingjp/ExotendonPredictions@ca92116` (SHA-256 `efa4a7b4…99f4f`, CC0), stored verbatim in `data/models/stingel2026/`. It has 22 rigid bodies, with head and neck lumped into the torso; this is the full-body representation of D02. | Only its skeleton and inertial properties are used. Its muscles, coordinate actuators, passive coordinate forces, MTP springs and foot–ground contact spheres are not part of the Phase 1B model. The distributed inertial values are subject-scaled (73.48 kg); subjects are scaled from the generic template of Section 33.1. |
 | Sagittal configuration | The 16 sagittal independent coordinates: `pelvis_tilt` (= φ of Section 4), `pelvis_tx` and `pelvis_ty` (recovered from the COM-relative pelvis transform), `lumbar_extension`, and per side `hip_flexion`, `knee_angle`, `ankle_angle`, `mtp_angle`, `arm_flex` and `elbow_flex`. `pelvis_list`, `pelvis_rotation`, `lumbar_bending` and `lumbar_rotation` are held at 0. | The dependent `knee_angle_beta` coordinates and the walker-knee and patella spline functions are evaluated from the file, never prescribed independently. |
 | Joint definitions | Used as distributed: **no planarization** of the oblique knee, ankle, MTP and elbow axes was approved. Sagittal quantities (`H_COM,z = I_eff φ̇ + h`, x–y positions and velocities) are taken from the exact chain. | The foot moves out of the plane by 21–40 mm under synthetic sagittal motion. The rule for projecting this motion onto the 2D shoe is part of D12. Out-of-plane momentum H_x and H_y is outside the 2D model (D01). |
 | Mass accounting | Every Phase 1B COM, momentum and inertia is **human-body only**. | The total human-plus-shoe quantities must add the shoe mass and deformation momentum exactly once (Sections 3 and 5, D07). |
@@ -1007,9 +1046,9 @@ Evidence (PR #44; `scripts/bio00_osim_tools.py`, `tests/unit/test_bio00_opensim_
 - `H_z = I_eff φ̇ + h` holds exactly. `I_eff` equals the parallel-axis sum. The quantities are invariant under root translation and rotation about ground z, and velocities match finite differences.
 - Total mass is 73.48 kg, with every body counted once and all inertias symmetric positive definite.
 
-### 32.1 Generic scaling template and mass/inertia scaling (review 6160118386)
+### 33.1 Generic scaling template and mass/inertia scaling (review 6160118386)
 
-**Decision authority:** Approved by the researcher in the review of PR #44, review 6160118386: "Please adopt the changes recommended in the previous comment (S1b, S3i, etc), and then implement all steps necessary to satisfy BIO-00". This adopts the recommendations S1(b), S3(i), S4(ii) and S5, and option (d) for the `toes_l`/`torso` COM anomalies, as given in `docs/bio00_model_selection.md` §9.1–9.2. S2 carried no recommendation and remains open. No scaling is implemented here: that is BIO-02.
+**Decision authority:** Approved by the researcher in the review of PR #44, review 6160118386: "Please adopt the changes recommended in the previous comment (S1b, S3i, etc), and then implement all steps necessary to satisfy BIO-00". This adopts the recommendations S1(b), S3(i), S4(ii) and S5, and option (d) for the `toes_l`/`torso` COM anomalies, as given in `docs/bio00_model_selection.md` §9.1–9.2. Review 6161244208 then chose option (a) for S6, the template's knee range (§9.3). S2 carried no recommendation and remains open. No scaling is implemented here: that is BIO-02.
 
 | Topic | Approved choice | Scope / caveat |
 | --- | --- | --- |
@@ -1018,6 +1057,7 @@ Evidence (PR #44; `scripts/bio00_osim_tools.py`, `tests/unit/test_bio00_opensim_
 | Scaling tool (S4(ii)) | An in-project reimplementation of the scaling operations: frame offsets, marker locations, `MultiplierFunction` scales, COMs, masses and inertias. It is verified against OpenSim outputs generated offline and committed. | OpenSim is not a runtime or test dependency. |
 | Scaled-model acceptance checks (S5) | The summed mass equals the measured mass. Every inertia is symmetric positive definite and satisfies the triangle inequality. Left/right mirror symmetry holds unless an asymmetry is deliberately recorded. Static-trial marker residuals are reported. The default-pose `I_eff` is compared with anthropometric norms. | No GRF, moment, COP or force-derived data may enter scaling (Section 1). Numerical thresholds are set in BIO-02. |
 | `toes_l` and `torso` COM anomalies | Resolved by the template (option (d)): Rajagopal 2016 is exactly mirror-symmetric, and its torso COM z is 0. | The distributed Stingel file is unchanged; its anomalies remain documented. |
+| Template knee and coordinate ranges (S6, review 6161244208: "Let's choose option (a)") | **Option (a): Rajagopal 2016 unchanged.** Its knee and patella functions are used only as defined (13-knot `SimmSpline`s on 0–120°), with its own coordinate ranges. Nothing is transplanted from the Stingel file or any other model. | Prescribed frames outside a template range, including knee flexion > 120° (where `SimmSpline` extrapolates linearly), hip extension beyond −30° and MTP beyond ±30°, are **flagged and counted, never clamped or regularized** (BIO-04/05 diagnostics). RajagopalLaiUhlrich2023 (native 0–140° knee) is a possible future alternative if such frames prove common or influential; it is not approved. |
 
 Evidence (PR #44; `scripts/bio00_template.py`, `tests/unit/test_bio00_template.py`, `data/models/rajagopal2016/`):
 - **Joint-by-joint equivalence.** The configured template has the same 22 bodies, the same parent/child tree and the same 16 independent coordinates as the approved Stingel configuration.
@@ -1027,7 +1067,7 @@ Evidence (PR #44; `scripts/bio00_template.py`, `tests/unit/test_bio00_template.p
 
 Remaining gates (D11 and D12):
 1. **S2, geometric scale factors (BIO-02).** Marker-pair distances from a static trial, or anthropometric measurements, plus a rule for the medio-lateral factors.
-2. **S6, template knee range and coordinate ranges (new).** Stingel extends the Rajagopal 2016 knee and patella splines with two knots (2.27 and 2.443 rad) and the knee range from 0–120° to 0–140°. The two agree to ≤ 5e-6 within 0–120°. Beyond 120° the template extrapolates linearly, by up to 0.0134 rad in knee rotation and 5.3 mm in patella translation. The Stingel ranges are also wider for hip extension (−60° vs −30°), MTP (−60° vs −30°) and elbow (160° vs 150°). Whether the configured template adopts Stingel's extended functions and ranges (a template modification) is open.
+2. **Out-of-range diagnostics (S6(a)):** BIO-04/05 must report the number and timing of frames outside the template coordinate ranges; whether any later action is needed depends on those counts.
 3. **MTP coordinate:** no marker lies on the toes. Whether `mtp_angle` is prescribed, fixed, or tied to the shoe forefoot is open (D11/D13).
 4. **Marker set and mapping** for the intended datasets (D11).
 5. **Foot–shoe registration (D12):** the attachment body or bodies, the transform, and the out-of-plane projection rule.
