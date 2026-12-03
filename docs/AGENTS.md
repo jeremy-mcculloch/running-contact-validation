@@ -4,7 +4,7 @@
 
 Build a reproducible scientific software framework that predicts running ground-reaction forces (GRFs) from prescribed human joint kinematics and independently characterized shoe mechanics, then compares predictions with withheld experimental measurements.
 
-**The sole scientific source of truth is `docs/scientific_specification.md`.** Read the relevant sections before changing physics code. The specification contains successive decision updates: later explicitly approved decisions supersede earlier provisional recommendations. If two approved statements conflict, stop and ask for clarification. Do not create or maintain `docs/decisions.md`; use Git commits and pull requests for change history. Propose specification changes in a pull request and obtain human approval before treating them as approved physics.
+**The sole scientific source of truth is `docs/scientific_specification.md`.** Read the relevant sections before changing physics code. The specification contains successive decision updates: later explicitly approved decisions supersede earlier provisional recommendations. If two approved statements conflict, stop and ask for clarification. Do not create or maintain `docs/decisions.md`; use Git commits and pull requests for change history. Propose specification changes in a pull request and obtain human approval before treating them as approved physics. What counts as approval (including GitHub comments) is defined only in the root `CLAUDE.md`, Section 4.
 
 ## Non-negotiable scientific boundaries
 
