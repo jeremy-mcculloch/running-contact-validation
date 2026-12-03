@@ -258,7 +258,7 @@ def limits():
             "dK [J]",
             "W_grav [J]",
             "W_attach [J]",
-            "|dV| [J]",
+            "abs(dV) [J]",
             "W_visc [J]",
             "L_c [J]",
             "D_alg [J]",
@@ -392,11 +392,17 @@ def velocity():
                 ]
             )
         for j in (1, 2, 3):
-            gap0 = 0.001 + j * 0.25 * 0.367 * 5e-5
+            shift = j * 0.25 * 0.367 * 5e-5  # j * 4.59 um = j * 0.40 v_heel dt
+            gap0 = 0.001 + shift
             d, m = case(True, dt=5e-5, eta=eta, motion_kw={"gap0": gap0})
             f, _, _ = audit(d, m)
             rows.append(
-                [f"gap0 + {j}/4 v dt", "0.367", f"{f['impulse_y']:.6f}", *audit_cols(f)]
+                [
+                    f"gap0 + {1e6 * shift:.2f} um ({shift / (0.232 * 5e-5):.2f} v dt)",
+                    "0.232",
+                    f"{f['impulse_y']:.6f}",
+                    *audit_cols(f),
+                ]
             )
         print(f"eta = {eta:g} Pa s:\n")
         table(
