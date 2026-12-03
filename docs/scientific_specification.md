@@ -1115,7 +1115,7 @@ Remaining gates:
 
 ## 36. Decision update — marker-pair scale factors and the inertia scaling rule (v2.5, 2026-12-03)
 
-**Decision authority:** Approved by the researcher in the review of PR #50 (BIO-02, issue #29), review 6179401077: "Ok let's approve S1b and S2i". This resolves S2 of Section 33.1, which was gate 1 of the Section 33.1 remaining gates, with option (i). The same review's "S1b" was clarified in review 6179447034: "I meant in this pr's numbering, decision 1 option b (affine stretch)". This approves the affine-stretch inertia rule for unequal factors. It supersedes the "as in OpenSim" wording of Section 33.1 S3(i) for that case only; the equal-factor case is unchanged. All other earlier approvals, including Sections 1, 33.1 (mass rule S3(i), S4(ii), S5) and 34, are unchanged.
+**Decision authority:** Approved by the researcher in the review of PR #50 (BIO-02, issue #29), review 6179401077: "Ok let's approve S1b and S2i". This resolves S2 of Section 33.1, which was gate 1 of the Section 33.1 remaining gates, with option (i). The same review's "S1b" was clarified in review 6179447034: "I meant in this pr's numbering, decision 1 option b (affine stretch)". Review 6179582349 confirmed it: "Yes I mean the affine inertia rule, please approve it". This approves the affine-stretch inertia rule for unequal factors. It supersedes the "as in OpenSim" wording of Section 33.1 S3(i) for that case only; the equal-factor case is unchanged. All other earlier approvals, including Sections 1, 33.1 (mass rule S3(i), S4(ii), S5) and 34, are unchanged.
 
 | Topic | Approved choice | Scope / caveat |
 | --- | --- | --- |
@@ -1143,6 +1143,6 @@ Verification (PR #50; `tests/unit/test_bio02_marker_scaling.py`; references gene
   - The `I_eff` difference between the two rules on the synthetic non-uniform cases is −0.26% to +0.75%.
 
 Remaining gates:
-1. **D11 marker set and its marker-pair table** for the intended datasets. The fixture table used in verification is not an approved table.
+1. **D11 marker set and its marker-pair table** for the intended datasets. Deferred by the researcher until the actual dataset is available (review 6179582349). The fixture table used in verification is not an approved table.
 2. **Static-trial marker residuals (S5):** need marker placement and IK (BIO-03).
 3. **Default-pose `I_eff` norm (S5):** the literature source for comparison is not yet chosen.
