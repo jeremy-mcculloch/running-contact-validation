@@ -23,11 +23,10 @@ Phase 1B model uses (spec Section 33.1, S4(ii)):
   :func:`opensim_scale_inertia`); this is reproduced exactly and is flagged
   for review in ``docs/bio02_scaling.md`` section 5.
 
-The geometric scale factors themselves are an **input**. How they are derived
-from subject measurements (marker-pair distances or anthropometric lengths,
-and the medio-lateral rule) is decision S2, which is unresolved (spec Section
-33.1, remaining gate 1). Every factor therefore carries its own provenance and
-nothing defaults silently to 1.
+The geometric scale factors themselves are an **input** to this module. The
+approved way to obtain them from a subject is S2(i), marker pairs from a
+static trial (spec Section 36), implemented in :mod:`.marker_scaling`. Every
+factor carries its own provenance and nothing defaults silently to 1.
 
 Frames and units. All lengths are m, masses kg, inertias kg m^2. Body ``b``'s
 COM is expressed in its body frame ``B_b`` (the OpenSim body frame of the
@@ -85,16 +84,18 @@ TRIANGLE_RTOL = 1e-12
 MIRROR_ATOL_M = 1e-12
 """Absolute tolerance (m, kg, kg m^2) of the left/right mirror checks."""
 
-FACTOR_SOURCES = ("synthetic", "explicit")
+FACTOR_SOURCES = ("synthetic", "explicit", "marker_pairs", "mixed")
 """Allowed provenance kinds of a geometric scale factor.
 
 ``synthetic``: chosen for verification. ``explicit``: supplied by the user
-with a written description. Measurement-derived kinds (marker pairs,
-anthropometric lengths) are added only once decision S2 is approved."""
+with a written description. ``marker_pairs``: every axis from the approved
+S2(i) marker-pair method (spec Section 36, :mod:`.marker_scaling`).
+``mixed``: some axes from marker pairs, the others explicit."""
 
 S2_STATUS = (
-    "UNRESOLVED: the rule deriving geometric scale factors from subject measurements "
-    "(spec Section 33.1, S2) is not approved; factors are taken as explicit inputs."
+    "APPROVED S2(i) (spec Section 36): marker-pair factors from a static trial "
+    "(running_contact_validation.biomechanics.marker_scaling); the pair table depends on the "
+    "D11 marker set. Each factor records its own source."
 )
 
 
@@ -346,7 +347,7 @@ class ScaledModel:
             "residuals": {
                 "mass_residual_kg": self.mass_residual_kg,
                 "mass_residual_relative": self.mass_residual_kg / a.body_mass_kg,
-                "static_marker_residuals": "not computed: requires the S2 marker-based method and IK (BIO-03)",
+                "static_marker_residuals": "not computed: requires marker placement and IK (BIO-03)",
             },
             "checks": [dataclasses.asdict(c) for c in self.checks],
             "all_checks_passed": self.all_checks_passed,

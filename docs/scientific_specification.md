@@ -1112,3 +1112,30 @@ Remaining gates:
 1. **Representative cases:** mesh convergence of `W_visc` and the total loss for measured-geometry cases once they exist (Section 31 gate 2).
 2. **PETSc backend:** the energy diagnostics are implemented in the serial production backend; the distributed backend (FE-12) reports the ledger terms but not yet the extra diagnostics.
 3. **Periodic shooting:** the non-smooth impact transients add to Section 26 gate 2.
+
+## 36. Decision update — marker-pair geometric scale factors (v2.5, 2026-12-03)
+
+**Decision authority:** Approved by the researcher in the review of PR #50 (BIO-02, issue #29), review 6179401077: "Ok let's approve S1b and S2i". This resolves S2 of Section 33.1, which was gate 1 of the Section 33.1 remaining gates, with option (i). The "S1b" item of the same review is ambiguous. In the PR's numbering it could mean the affine inertia rule, decision 1 option (b). It could also mean the Rajagopal 2016 template, S1(b), which is already approved in Section 33.1. Clarification was requested on the PR. Until it is given, the inertia rule stays OpenSim's own (Section 33.1, S3(i): "as in OpenSim"). All earlier approvals, including Sections 1, 33.1 and 34, are unchanged.
+
+| Topic | Approved choice | Scope / caveat |
+| --- | --- | --- |
+| Geometric scale factors (S2(i)) | **Marker-pair factors from a static trial**, as computed by OpenSim's ScaleTool (`ModelScaler`, `scaling_order = measurements`). For each measurement, the factor is the mean over its marker pairs of `d_exp / d_model`. `d_exp` is the mean, over the static-window frames in which both markers are present, of the per-frame marker distance. `d_model` is the distance between the same template markers in the unscaled template's default pose. The factor is assigned to the listed `(body, axis)` entries. Medio-lateral (z) factors come from marker pairs in the same way, for example marker widths. | The static trial is a prediction-side `MarkerTrial` in SI units. It contains markers only, so no force data can enter (Section 1). The marker-pair table depends on the dataset's marker set (D11, still open) and is an input with its own provenance. |
+| No implicit defaults | Every template body axis gets a factor, either from a measurement or explicitly with a written reason. Each `(body, axis)` is set at most once. Missing samples are skipped and counted, never filled. | This differs from OpenSim, which leaves uncovered bodies at 1 without saying so. |
+| Left/right | Factors are not symmetrized. Bilateral measurements, with pairs from both sides averaged into one factor applied to both sides, give mirror-symmetric factors. Per-side measurements need a declared asymmetry with a reason (S5). | — |
+| Scaling tool (S4(ii)) | `biomechanics/marker_scaling.py`, with position-level template kinematics in `biomechanics/osim_kinematics.py`. OpenSim is used offline only. | — |
+
+Rationale: (i) matches the scaling lineage of the approved Stingel model. Its factors are per segment and per axis, with medio-lateral factors different from 1, consistent with ScaleTool marker-pair scaling (PR #50 discussion). It is more subject-specific than anthropometric lengths.
+
+Verification (PR #50; `tests/unit/test_bio02_marker_scaling.py`; references generated offline with OpenSim 4.6 by `scripts/bio02_opensim_marker_scaling_reference.py` and `scripts/bio02_opensim_scaling_reference.py`):
+- **OpenSim ScaleTool agreement.** On a synthetic static trial (template scaled by known factors, 0.5 mm jitter, 21 frames) with an illustrative bilateral pair table, the factors match OpenSim 4.6 `ModelScaler::processModel` to ≤ 1e-14 relative.
+- **Kinematics.** The template kinematics reproduce OpenSim marker positions (≤ 1e-13 m) for all five synthetic scaled models.
+- **Analytic cases:**
+  - Same-body pairs recover uniform segment factors exactly.
+  - Global uniform scaling is recovered by cross-body pairs.
+  - The factors do not depend on the lab frame.
+- **Rules.** The handling of missing samples, the no-default and single-assignment rules, and the asymmetry rules are tested.
+
+Remaining gates:
+1. **D11 marker set and its marker-pair table** for the intended datasets. The fixture table used in verification is not an approved table.
+2. **Inertia rule for unequal factors:** awaiting clarification of "S1b" (see above). `docs/bio02_scaling.md` §5 gives the options.
+3. **Static-trial marker residuals (S5):** need marker placement and IK (BIO-03).

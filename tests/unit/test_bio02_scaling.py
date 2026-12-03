@@ -340,7 +340,7 @@ def test_report_records_inputs_assumptions_derived_quantities_and_residuals():
     assert lit["template_sha256"] == sc.TEMPLATE_SHA256
     assert lit["template_total_mass_kg"] == pytest.approx(M_TEMPLATE, rel=1e-15)
     assert "S3(i)" in lit["mass_rule"]
-    assert rep["geometric_scale_factors"]["status"].startswith("UNRESOLVED")
+    assert rep["geometric_scale_factors"]["status"].startswith("APPROVED S2(i)")
     segs = {s["body"]: s for s in rep["derived"]["segments"]}
     assert set(segs) == set(BODIES)
     assert math.fsum(s["template_mass_fraction"] for s in segs.values()) == pytest.approx(1.0, rel=1e-15)

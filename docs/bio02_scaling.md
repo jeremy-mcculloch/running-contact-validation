@@ -1,17 +1,18 @@
 # Subject anthropometry and full-body model scaling (BIO-02)
 
-**Status:** implementation of issue #29 under spec Section 33.1 (S1(b), S3(i), S4(ii), S5). Two scientific questions need the researcher's decision; they are in §5 and §6. Until then, the geometric scale factors are explicit inputs, and the scaling rule for unequal factors is OpenSim's, exactly as OpenSim applies it.
+**Status:** implementation of issue #29 under spec Section 33.1 (S1(b), S3(i), S4(ii), S5) and Section 36. S2(i), marker-pair scale factors, was approved in review 6179401077 (spec §36); it is implemented in §6. The inertia rule for unequal factors (§5) awaits clarification of that review's "S1b". Until then it stays OpenSim's, exactly as OpenSim applies it.
 
-Code: `src/running_contact_validation/biomechanics/scaling.py`.
-Tests: `tests/unit/test_bio02_scaling.py`.
-Scripts: `scripts/bio02_opensim_scaling_reference.py` (offline, needs OpenSim) and `scripts/bio02_scaling_report.py`.
+Code: `src/running_contact_validation/biomechanics/scaling.py`, `marker_scaling.py` (S2(i)) and `osim_kinematics.py` (template marker positions).
+Tests: `tests/unit/test_bio02_scaling.py` and `tests/unit/test_bio02_marker_scaling.py`.
+Scripts: `scripts/bio02_opensim_scaling_reference.py` and `scripts/bio02_opensim_marker_scaling_reference.py` (both offline, need OpenSim), and `scripts/bio02_scaling_report.py`.
 
 ## 1. Scope
 
 | In scope | Not in scope |
 |---|---|
-| Scaling the approved template (Rajagopal 2016, SHA-256 pinned) from explicit per-body, per-axis factors and a measured body mass | Deriving the factors from measurements (decision S2, §6) |
-| S3(i) mass distribution; OpenSim inertia, COM, joint-frame, marker and `MultiplierFunction` scaling | Static-trial marker residuals (these need S2 and IK, BIO-03) |
+| Scaling the approved template (Rajagopal 2016, SHA-256 pinned) from per-body, per-axis factors and a measured body mass | The D11 marker set and its marker-pair table (an input) |
+| S2(i) factors from a static marker trial and a marker-pair table (§6) | |
+| S3(i) mass distribution; OpenSim inertia, COM, joint-frame, marker and `MultiplierFunction` scaling | Static-trial marker residuals (these need marker placement and IK, BIO-03) |
 | Typed segment masses, COMs and inertias; a scaled `.osim`; a provenance report; the S5 checks | Wrap objects, muscles and display meshes (not part of the Phase 1B model, spec §33) |
 
 ## 2. Inputs (required subject measurements)
@@ -19,11 +20,13 @@ Scripts: `scripts/bio02_opensim_scaling_reference.py` (offline, needs OpenSim) a
 | Input | Type | Unit | Rule |
 |---|---|---|---|
 | Body mass `m_subject` | `SubjectAnthropometry.body_mass_kg` (BIO-01 schema) | kg | Required. It comes from an independent measurement with a recorded source: a scale, or a static standing force-plate weighing (spec §34). |
-| Stature `H` | `SubjectAnthropometry.height_m` | m | Required. It is recorded and used to normalize the reported `I_eff`. It does not set any factor (S2 is open). |
-| Geometric factors `s_b = (s_x, s_y, s_z)` | `ScaleFactorSet` of `SegmentScaleFactors` | 1 | Required for **every** one of the 22 template bodies, in that body's frame. Each factor must be finite and > 0 and carry a `source` (`synthetic` or `explicit`) and a description. A missing body is an error; nothing defaults to 1. |
+| Stature `H` | `SubjectAnthropometry.height_m` | m | Required. It is recorded and used to normalize the reported `I_eff`. It does not set any factor. |
+| Static trial | `MarkerTrial` (BIO-01), SI units, plus a time window | m, s | Input to S2(i) (§6). Markers only. |
+| Marker-pair table | `MeasurementSet` of `MarkerPairMeasurement` | — | Input to S2(i). It depends on the dataset's marker set (D11) and records its provenance. |
+| Geometric factors `s_b = (s_x, s_y, s_z)` | `ScaleFactorSet` of `SegmentScaleFactors` | 1 | Required for **every** one of the 22 template bodies, in that body's frame. Normally produced by S2(i). Each factor must be finite and > 0 and carry a `source` (`marker_pairs`, `explicit`, `mixed` or `synthetic`) and a description. A missing body is an error; nothing defaults to 1. |
 | Declared asymmetries | `ScaleFactorSet.declared_asymmetries` | — | `(pair stem, reason)`. Left/right factors may differ only for a declared pair. |
 
-No force, moment, COP or event data is an input. Additional measurements (segment lengths or marker-pair distances) will be defined once S2 is approved.
+No force, moment, COP or event data is an input.
 
 ## 3. Operations (OpenSim 4.6 `Model::scale`, `preserveMassDist = true`)
 
@@ -97,26 +100,49 @@ Consequences (`bio02_synthetic_scaling_report.json`, test `test_opensim_rule_is_
 
 **Recommendation:** (b), because the modelled quantity (`I_eff`, `h` and the momentum balance of spec §5) should not jump when a factor crosses equality. Keep (a) as the cross-check against OpenSim. This is a change to how an approved assumption is read, so it needs approval. The code is unchanged until then.
 
-## 6. Other open items
+## 6. S2(i): marker-pair scale factors (approved, spec §36)
 
-- **S2, geometric scale factors (spec §33.1 gate 1), unresolved.** The options from BIO-00 §9.1 are unchanged:
-  - **(i) Marker-pair distances** from a static trial. This needs the marker set and a pair table (D11).
-  - **(ii) Anthropometric** stature and segment lengths.
+`marker_pair_scale_factors(trial, measurement_set, time_window_s, explicit_axes, declared_asymmetries)` returns a complete `ScaleFactorSet` and a `MarkerScalingResult`. It reproduces OpenSim 4.6's ScaleTool (`ModelScaler::processModel`, `scaling_order = measurements`):
 
-  Either way, a medio-lateral rule (marker widths, or z = 1) is needed too.
+1. **Model distance** `d_model`: the distance between the two markers on the **unscaled** template in its default pose. The default coordinate values are used and the couplers evaluated, with `osim_kinematics.OsimKinematics`.
+2. **Experimental distance** `d_exp`: the mean, over the frames of `[t0, t1]` in which both markers are present, of the per-frame distance. This is what `processModel` does. Averaging marker positions first, as `computeMeasurementScaleFactor` on averaged data would, differs by about 1e-5 relative with 0.5 mm jitter. Missing samples are skipped and counted.
+3. **Measurement factor:** the mean over the measurement's pairs of `d_exp / d_model`. It is assigned to each listed `(body, axis)`.
 
-  **Recommendation:** (i), with factors per segment and per axis, once the D11 marker set exists. Until then, use (ii) with uniform per-segment factors from stature as an interim. The interfaces for both already exist: each produces a `ScaleFactorSet` with its own `source`. A new source label will be added when the option is approved.
+Rules that go beyond OpenSim:
+- **Every body axis must be covered.** If no measurement covers it, a factor must be given explicitly with a reason. `hand_r`/`hand_l` need this with the template marker set, which has no hand markers.
+- **Each axis is set once.** An axis that is both measured and given explicitly is an error.
+- **Left/right asymmetry must be declared.** Per-side measurements need a declared asymmetry before `scale_model` accepts them; bilateral measurements avoid this.
+- **Static window.** An optional `max_marker_deviation_m` rejects a window in which markers move.
+- **SI units.** The trial must be in SI (`require_si`). The factors do not depend on the lab frame.
+
+`MarkerScalingResult.report()` records, per pair, the model and experimental distances and ratios, the frames used and the distance spread. It also records the per-marker window statistics, the explicit axes with their reasons, and the static trial's content SHA-256.
+
+**Verification (`tests/unit/test_bio02_marker_scaling.py`, 20 tests):**
+- **OpenSim agreement.** On a synthetic static trial (`bio02_opensim_marker_scaling_reference.json`) the factors match OpenSim 4.6 `processModel` to ≤ 1e-14 relative, and the 6-digit scale file to its print precision.
+- **Template kinematics.** These reproduce OpenSim marker positions (≤ 1e-13 m) for all five scaled reference models, and the BIO-00 evaluator's body poses.
+- **Analytic cases:**
+  - Same-body pairs recover uniform segment factors exactly.
+  - A global factor is recovered by cross-body pairs.
+  - The factors do not depend on the lab frame.
+- **Rules:** missing-sample handling, no implicit default, single assignment, declared asymmetry, and the window checks.
+
+The fixture shows a property of the method: with oblique or cross-body pairs, the known non-uniform pelvis and torso factors are **not** recovered, because each pair mixes axes. The D11 pair table should be designed with this in mind.
+
+## 7. Other open items
+
+- **Marker-pair table (D11).** S2(i) needs the dataset's marker set and a pair table. The table in the tests is a verification fixture only.
 - **Anthropometric norm for the default-pose `I_eff` (S5).** The report gives `I_eff`, `I_eff/(m H²)` and the radius of gyration `/H`. For the synthetic subject these are 0.0565 and 0.238. No literature norm or pass band is asserted: the source to compare against (for example a de Leva-based whole-body sum, with posture differences) needs to be chosen.
 - **Tolerances in §4** are proposed values.
 
-## 7. Verification and reproduction
+## 8. Verification and reproduction
 
 ```bash
-uv run pytest tests/unit/test_bio02_scaling.py -v       # 30 tests, no OpenSim needed
+uv run pytest tests/unit/test_bio02_scaling.py tests/unit/test_bio02_marker_scaling.py -v   # 50 tests, no OpenSim needed
 uv run python scripts/bio02_scaling_report.py --check    # report file is current
 # Offline OpenSim reference (scratch env, not in the lock file):
 uv venv -p 3.13 /tmp/osimenv && uv pip install -p /tmp/osimenv/bin/python opensim==4.6 numpy
 /tmp/osimenv/bin/python scripts/bio02_opensim_scaling_reference.py
+/tmp/osimenv/bin/python scripts/bio02_opensim_marker_scaling_reference.py
 ```
 
 **OpenSim 4.6 agreement.** The reference covers five synthetic cases: identity at the template mass, a global factor of 1.07, uniform per-segment mirrored, non-uniform mirrored, and non-uniform asymmetric.
@@ -144,9 +170,9 @@ uv venv -p 3.13 /tmp/osimenv && uv pip install -p /tmp/osimenv/bin/python opensi
 - An undeclared asymmetry raises `AsymmetryError`.
 - A declared asymmetry is recorded, and only the affected mirror checks are skipped.
 
-## 8. Limitations
+## 9. Limitations
 
 - Only the features the template uses are supported: bodies, joint `PhysicalOffsetFrame`s on bodies or ground, CustomJoint translation functions and markers. Anything else raises.
 - Wrap objects, muscle geometry and parameters, and display-mesh scale factors are left unscaled in the written `.osim`. The file is therefore not valid for muscle analysis.
-- OpenSim's ScaleTool marker-placement step and its measurement-based factor computation are not reimplemented (S2, BIO-03).
+- OpenSim's ScaleTool marker-placement step (moving markers to the static pose, and the static-trial IK residuals of S5) is not reimplemented; that belongs to BIO-03.
 - Coordinate ranges and the default values of translational coordinates are not scaled, as in OpenSim.

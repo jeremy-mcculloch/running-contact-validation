@@ -25,7 +25,7 @@
    "force_data_used": false
   },
   "geometric_scale_factors": {
-   "status": "UNRESOLVED: the rule deriving geometric scale factors from subject measurements (spec Section 33.1, S2) is not approved; factors are taken as explicit inputs.",
+   "status": "APPROVED S2(i) (spec Section 36): marker-pair factors from a static trial (running_contact_validation.biomechanics.marker_scaling); the pair table depends on the D11 marker set. Each factor records its own source.",
    "declared_asymmetries": []
   },
   "literature_assumptions": {
@@ -1548,7 +1548,7 @@
   "residuals": {
    "mass_residual_kg": 0.0,
    "mass_residual_relative": 0.0,
-   "static_marker_residuals": "not computed: requires the S2 marker-based method and IK (BIO-03)"
+   "static_marker_residuals": "not computed: requires marker placement and IK (BIO-03)"
   },
   "checks": [
    {
