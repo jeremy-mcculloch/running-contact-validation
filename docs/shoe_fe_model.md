@@ -12,6 +12,7 @@ The model maps a prescribed foot-interface motion (the FE-09 contract, `docs/sho
 | `scripts/fe10_shoe_study.py` | Demonstration and verification study (tables below) | yes |
 | `tests/benchmarks/test_shoe_fe_model.py`, `tests/benchmarks/shoe_fe_problems.py` | FE verification benchmarks | yes |
 | `tests/unit/test_synthetic_shoe.py` | Geometry, motion, slot detection and plate-mass unit tests | no |
+| `dynamics/energy_audit.py` | Energy ledger, `e = 0` impact-loss tools and exact semi-discrete reference (FE-13, Section 35; `docs/fe13_energy_audit.md`) | no |
 
 ## Usage
 
@@ -187,6 +188,8 @@ The 4 ms window mean during roll-in (20–24 ms) fluctuates at the 0.02 % level,
 
 The impact loss of exact contact (contact loss) decreases with `dt` at roughly first order. The viscous dissipation converges more slowly (0.8504 → 0.8583 J over the table), because part of it is the viscous damping of the nodal impact transients and depends on how they are resolved. `D_alg` stays below 1e-4 of the viscous dissipation at every `dt`.
 
+*Update (FE-13, Section 35):* the contact loss `L_c` is a **numerical** loss of exact nodal Signorini contact with a consistent mass, not a physical contact dissipation. Each landing node undergoes a perfectly inelastic (`e = 0`) impact, whose loss is O(h) and vanishes under mesh refinement. Generalized-alpha moves part of it into `W_visc` as `dt` shrinks, so only the total `W_visc + L_c + D_alg` is `dt`-converged (0.8594 J here, constant to 4e-4 over the table). Mesh convergence of `W_visc` and of this total is required per loading case, and `eta = 0` exact-contact runs are verification only. The analysis, ledger and diagnostics are in `docs/fe13_energy_audit.md`.
+
 ### Mesh convergence (`dt = 1e-4 s`, full stance)
 
 | n | cell size dx x dy below/above [mm] | dofs | impulse [N s] | ang. impulse O [N m s] | peak 4 ms force [N] | D_visc [J] | Newton | runtime [s] |
@@ -251,6 +254,7 @@ The demonstration sets the contact width equal to the midsole width. This is an 
   - Ground forces are sagittal (`F_x`, `F_y`, `M_z`) only.
   - The contact width affects pressures but not the exact-contact solution, and the contact line is a line, not a 3D patch.
   - The plate is a single beam through the full width: transverse curvature and medio-lateral bending of the plate are absent.
+- **Exact-contact impact loss (Section 35).** Nodal Signorini contact with a consistent mass implies an O(h) inelastic impact loss per touchdown. It is accepted and controlled by mesh refinement; its split between `L_c`, `D_alg` and `W_visc` is not `dt`-converged. The backend reports the FE-13 energy diagnostics (`FEBackendSettings.energy_diagnostics`, `ShoeResponse.extra["diagnostics"]`).
 - **Contact.** Frictionless (Section 25.6 item 1), level rigid ground only (exact contact), nodal enforcement (exact along facets for P1). The step-average nodal forces have a short tensile tail after release (see above). The per-step peak of the raw reaction grows like `1/dt`; only impulses converge (Section 29).
 - **Discretization.**
   - P1 triangles only. Section 28 found 1–2 % errors for P1 in the plate–foam benchmark at practical meshes.
