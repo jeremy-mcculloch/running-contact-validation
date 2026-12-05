@@ -167,6 +167,9 @@ class OsimKinematics:
         if model is None:
             raise UnsupportedModelFeature("no <Model> element")
         self.defaults: dict[str, float] = {}
+        self.ranges: dict[str, tuple[float, float]] = {}
+        self.clamped: dict[str, bool] = {}
+        self.coordinate_joint: dict[str, str] = {}
         joints: list[_Joint] = []
         for j in model.find("JointSet/objects") or []:
             if j.tag not in ("PinJoint", "WeldJoint", "UniversalJoint", "CustomJoint"):
@@ -180,7 +183,12 @@ class OsimKinematics:
                                                 _xyz(_floats(fr.findtext("orientation"))))
             coords = tuple(c.get("name") or "" for c in j.iter("Coordinate"))
             for c in j.iter("Coordinate"):
-                self.defaults[c.get("name") or ""] = float(c.findtext("default_value") or 0.0)
+                cname = c.get("name") or ""
+                self.defaults[cname] = float(c.findtext("default_value") or 0.0)
+                rng = _floats(c.findtext("range"))
+                self.ranges[cname] = (float(rng[0]), float(rng[1])) if rng.size == 2 else (-math.inf, math.inf)
+                self.clamped[cname] = (c.findtext("clamped") or "false").strip() == "true"
+                self.coordinate_joint[cname] = j.get("name") or ""
             axes: list[_Axis] = []
             st = j.find("SpatialTransform")
             for ta in st if st is not None else []:
@@ -223,6 +231,44 @@ class OsimKinematics:
         for mk in model.find("MarkerSet/objects") or []:
             self.markers[mk.get("name") or ""] = (_socket_body(mk.findtext("socket_parent_frame")),
                                                   _floats(mk.findtext("location")))
+        self.motion_types: dict[str, str] = {}
+        for jt in self.joints:
+            for cname in jt.coordinates:
+                if jt.kind == "CustomJoint":
+                    rot = [ax.coordinate for ax in jt.axes[:3]]
+                    self.motion_types[cname] = "rotational" if cname in rot else "translational"
+                else:
+                    self.motion_types[cname] = "rotational"
+        children: dict[str, list[str]] = {}
+        for jt in self.joints:
+            children.setdefault(jt.parent.body, []).append(jt.child.body)
+        self._subtree: dict[str, frozenset[str]] = {}
+        for jt in reversed(self.joints):
+            sub = {jt.child.body}
+            for c in children.get(jt.child.body, []):
+                sub |= self._subtree[c]
+            self._subtree[jt.child.body] = frozenset(sub)
+
+    @property
+    def independent_coordinates(self) -> tuple[str, ...]:
+        """Coordinates in joint-tree order, excluding coupled (dependent) ones."""
+        return tuple(c for jt in self.joints for c in jt.coordinates if c not in self.couplers)
+
+    def _mobilizer(self, jt: _Joint, qc: Mapping[str, float]) -> tuple[np.ndarray, np.ndarray]:
+        r_fm, p_fm = np.eye(3), np.zeros(3)
+        if jt.kind == "PinJoint":
+            r_fm = _rot(np.array([0, 0, 1.0]), qc[jt.coordinates[0]])
+        elif jt.kind == "UniversalJoint":
+            r_fm = _rot(np.array([1.0, 0, 0]), qc[jt.coordinates[0]]) @ _rot(np.array([0, 1.0, 0]),
+                                                                             qc[jt.coordinates[1]])
+        elif jt.kind == "CustomJoint":
+            vals = [0.0 if ax.function is None else ax.function(qc[ax.coordinate] if ax.coordinate else 0.0)
+                    for ax in jt.axes]
+            for ax, v in zip(jt.axes[:3], vals[:3], strict=True):
+                r_fm = r_fm @ _rot(ax.axis, v)
+            for ax, v in zip(jt.axes[3:], vals[3:], strict=True):
+                p_fm = p_fm + v * ax.axis / np.linalg.norm(ax.axis)
+        return r_fm, p_fm
 
     def complete(self, q: Mapping[str, float] | None = None) -> dict[str, float]:
         """Defaults overridden by ``q``; dependent (coupled) coordinates evaluated."""
@@ -245,19 +291,7 @@ class OsimKinematics:
             r_p, p_p = poses[jt.parent.body]
             r_f = r_p @ jt.parent.rotation
             p_f = p_p + r_p @ jt.parent.translation
-            r_fm, p_fm = np.eye(3), np.zeros(3)
-            if jt.kind == "PinJoint":
-                r_fm = _rot(np.array([0, 0, 1.0]), qc[jt.coordinates[0]])
-            elif jt.kind == "UniversalJoint":
-                r_fm = _rot(np.array([1.0, 0, 0]), qc[jt.coordinates[0]]) @ _rot(np.array([0, 1.0, 0]),
-                                                                                 qc[jt.coordinates[1]])
-            elif jt.kind == "CustomJoint":
-                vals = [0.0 if ax.function is None else ax.function(qc[ax.coordinate] if ax.coordinate else 0.0)
-                        for ax in jt.axes]
-                for ax, v in zip(jt.axes[:3], vals[:3], strict=True):
-                    r_fm = r_fm @ _rot(ax.axis, v)
-                for ax, v in zip(jt.axes[3:], vals[3:], strict=True):
-                    p_fm = p_fm + v * ax.axis / np.linalg.norm(ax.axis)
+            r_fm, p_fm = self._mobilizer(jt, qc)
             r_b = r_f @ r_fm @ jt.child.rotation.T
             p_b = p_f + r_f @ p_fm - r_b @ jt.child.translation
             poses[jt.child.body] = (r_b, p_b)
@@ -267,3 +301,62 @@ class OsimKinematics:
         """Ground positions (m) of every model marker for coordinates ``q``."""
         poses = self.body_poses(q)
         return {n: poses[b][1] + poses[b][0] @ loc for n, (b, loc) in self.markers.items()}
+
+    def marker_jacobian(
+        self, q: Mapping[str, float] | None, markers: tuple[str, ...], coordinates: tuple[str, ...],
+        step: float = 1e-6,
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Ground positions ``(n, 3)`` of ``markers`` and their Jacobian ``(n, 3, k)``
+        with respect to the independent ``coordinates`` (m per rad or m per m).
+
+        Exact chain rule over the joint tree: a change of coordinate ``c`` moves
+        every body downstream of a joint that uses ``c`` (or a coordinate coupled
+        to it) rigidly, ``dx = w x (x - p_B) + dp_B``. Only each joint's own
+        mobilizer transform (and the coupler function) is differentiated
+        numerically, by central differences of step ``step``; truncation error is
+        O(step^2), well below the solver tolerances. Verified against a full
+        finite difference in ``tests/unit/test_bio03_inverse_kinematics.py``.
+        """
+        qc = self.complete(q)
+        poses = {"ground": (np.eye(3), np.zeros(3))}
+        frames: dict[str, tuple[np.ndarray, np.ndarray]] = {}
+        for jt in self.joints:
+            r_p, p_p = poses[jt.parent.body]
+            r_f = r_p @ jt.parent.rotation
+            p_f = p_p + r_p @ jt.parent.translation
+            frames[jt.name] = (r_f, p_f)
+            r_fm, p_fm = self._mobilizer(jt, qc)
+            r_b = r_f @ r_fm @ jt.child.rotation.T
+            poses[jt.child.body] = (r_b, p_f + r_f @ p_fm - r_b @ jt.child.translation)
+        bodies = [self.markers[m][0] for m in markers]
+        x = np.array([poses[b][1] + poses[b][0] @ self.markers[m][1] for m, b in zip(markers, bodies, strict=True)])
+        jac = np.zeros((len(markers), 3, len(coordinates)))
+        for k, c in enumerate(coordinates):
+            if c in self.couplers:
+                raise ValueError(f"{c!r} is a dependent coordinate")
+            if c not in qc:
+                raise KeyError(f"unknown coordinate {c!r}")
+            affected = {c} | {d for d, (ind, _) in self.couplers.items() if ind == c}
+            qp, qm = dict(qc), dict(qc)
+            qp[c] += step
+            qm[c] -= step
+            for d, (ind, f) in self.couplers.items():
+                if ind == c:
+                    qp[d], qm[d] = f(qp[c]), f(qm[c])
+            for jt in self.joints:
+                if not affected.intersection(jt.coordinates) and not any(
+                        ax.coordinate in affected for ax in jt.axes):
+                    continue
+                r_f, p_f = frames[jt.name]
+                r_b, p_b = poses[jt.child.body]
+                rp, pp = self._mobilizer(jt, qp)
+                rm, pm = self._mobilizer(jt, qm)
+                d_r = r_f @ ((rp - rm) / (2 * step)) @ jt.child.rotation.T
+                d_p = r_f @ ((pp - pm) / (2 * step)) - d_r @ jt.child.translation
+                w_hat = d_r @ r_b.T
+                w = 0.5 * np.array([w_hat[2, 1] - w_hat[1, 2], w_hat[0, 2] - w_hat[2, 0], w_hat[1, 0] - w_hat[0, 1]])
+                sub = self._subtree[jt.child.body]
+                for i, b in enumerate(bodies):
+                    if b in sub:
+                        jac[i, :, k] += np.cross(w, x[i] - p_b) + d_p
+        return x, jac

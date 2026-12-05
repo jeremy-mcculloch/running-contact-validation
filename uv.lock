@@ -810,6 +810,35 @@ wheels = [
 ]
 
 [[package]]
+name = "opensim"
+version = "4.6"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/83/d1/27762864feb73163b0108ed0e132615ddc57c5c097a39551b7ae2bd5870b/opensim-4.6-1-cp311-cp311-macosx_15_0_universal2.whl", hash = "sha256:bc7664c5bbde991ffa79cafe556a542bca473ace18bb6bfebe1bacb7203f07b2", size = 36509579, upload-time = "2026-04-26T02:30:33.824Z" },
+    { url = "https://files.pythonhosted.org/packages/16/00/5cc43f8156dcc43d69281021026e354ef97af3e52fcc43fe47da0202dcd0/opensim-4.6-1-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:a9ba4309ca8d64e6966eb790a641cdda5deedd566a54669b121c3a5265d3c8e9", size = 71777391, upload-time = "2026-04-26T02:30:37.263Z" },
+    { url = "https://files.pythonhosted.org/packages/6f/25/fe3b9333bb9f2d068959e3ec2723ad525217df6623b2418c3e3c06348c92/opensim-4.6-1-cp311-cp311-win_amd64.whl", hash = "sha256:a2060e7cc3fb1099d0d37fb2a5f858a74fd1ea8dcf96a18d2bc6a2f1625ed0fe", size = 78110074, upload-time = "2026-04-26T02:30:41.104Z" },
+    { url = "https://files.pythonhosted.org/packages/b3/7b/97cc7a80a2a7385fa4fdeb0c4695e1f36bfcf0f5d735eb9f3a5d5fd75da5/opensim-4.6-1-cp312-cp312-macosx_15_0_universal2.whl", hash = "sha256:fbebc4a0a7fb2c6e1f7739b57290d58d616eff4d4ba1505fdce0170029e559f7", size = 36515897, upload-time = "2026-04-26T02:30:44.784Z" },
+    { url = "https://files.pythonhosted.org/packages/6e/7d/414d97250b9d03709c34c932d95163269a8401051268a7e471d0a65c11b2/opensim-4.6-1-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:d8a24366fa5931ef8f6ebc23afdcb4ac797d6c0397c83fb32670e025ad7af04b", size = 71788583, upload-time = "2026-04-26T02:30:48.227Z" },
+    { url = "https://files.pythonhosted.org/packages/6e/89/ebd0bc0344b7366e87ddf4c56f187777ce2b9fe06d79f1956d8a2ca8d9cf/opensim-4.6-1-cp312-cp312-win_amd64.whl", hash = "sha256:a1e1b11ea14e79baf653ac8058570b41a75efac3f9a931393072f700cb179538", size = 78022330, upload-time = "2026-04-26T02:30:51.951Z" },
+    { url = "https://files.pythonhosted.org/packages/8f/d5/053421348e5511d626507587812cbdc92974f59e3520c8073a0143af793a/opensim-4.6-1-cp313-cp313-macosx_15_0_universal2.whl", hash = "sha256:d5777f94e5143b02b4319e045cfdf13c55226e88f8f59c7450c327506456c9ff", size = 36516155, upload-time = "2026-04-26T02:30:55.694Z" },
+    { url = "https://files.pythonhosted.org/packages/7a/f0/0fe6a5d2c4ea350d1b31591f880ee858c0e3c3b92c9ce24c37cd40f5b0ab/opensim-4.6-1-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:79b25b7ed22afd136748b625cc33ffd2ecb5ca1565dc7d3d547cb8025f4da14f", size = 71789072, upload-time = "2026-04-26T02:30:58.924Z" },
+    { url = "https://files.pythonhosted.org/packages/7d/68/bea5b38ff58c6ac4a9b31a8ba969b370330697395456ab80880fca5bb301/opensim-4.6-1-cp313-cp313-win_amd64.whl", hash = "sha256:9188476538f83e896e6ba6c8c84268503478dc38962a6f9faccb64cd616e10b7", size = 78021828, upload-time = "2026-04-26T02:31:03.137Z" },
+    { url = "https://files.pythonhosted.org/packages/1b/0b/5e92cf0ea17a983a47647a9ad346a7bdfae032ae52265e7733c71cb0e0df/opensim-4.6-2-cp311-cp311-macosx_15_0_universal2.whl", hash = "sha256:b01a703f5aee6db5af13097198d43efa9b4d394fa21cd04e5134889ef69cb36d", size = 36530133, upload-time = "2026-06-23T16:54:51.388Z" },
+    { url = "https://files.pythonhosted.org/packages/f8/93/73d50fd6031b297fe1882592f91220be4f61d2156c6e92a5bee862f2b0e6/opensim-4.6-2-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:0942d0e34891a760f96902e9e44e56870321b024047f1ab80300a45b4cf9795f", size = 71900228, upload-time = "2026-06-23T16:54:54.721Z" },
+    { url = "https://files.pythonhosted.org/packages/f2/4f/315161519c21c869b5ea62ebd82d7db6e9163d50675dbbe42a908af9ebfe/opensim-4.6-2-cp311-cp311-win_amd64.whl", hash = "sha256:fe836f983c268bd6283f65563e33ddf153a2456e734d9d645cafe6b7397cc52c", size = 78012930, upload-time = "2026-06-23T16:54:58.53Z" },
+    { url = "https://files.pythonhosted.org/packages/0d/f8/54666b09d928e1b3c08ef84c834095c42d9152a97dabfa4717a27b402b39/opensim-4.6-2-cp312-cp312-macosx_15_0_universal2.whl", hash = "sha256:4dfb85d175bcdb0bb4a6c567d8cf12f30afcbcec342bd356513a82403089df16", size = 36536360, upload-time = "2026-06-23T16:55:01.792Z" },
+    { url = "https://files.pythonhosted.org/packages/de/13/30b6ed7c67ae1a9952b53c2e3aea3c2427ab349082ff3db4d62406eb25c3/opensim-4.6-2-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:6bb4983097323e60326f6f102ee9f385e470deba6cb3a666219bf27aacbefb6d", size = 71911111, upload-time = "2026-06-23T16:55:04.801Z" },
+    { url = "https://files.pythonhosted.org/packages/ec/b2/d69db1709a55e1098615bd46d15facadb4e13f39bddc0d230d6aa1759f25/opensim-4.6-2-cp312-cp312-win_amd64.whl", hash = "sha256:28154869279aea3497b411d9d2e635cf215235655a0de2b1ced3f8a5eca40370", size = 78028711, upload-time = "2026-06-23T16:55:08.463Z" },
+    { url = "https://files.pythonhosted.org/packages/92/43/d3a8c1f33dce5186c3474f8bdafc640ee5a2e906dfcce0f0805427b602d2/opensim-4.6-2-cp313-cp313-macosx_15_0_universal2.whl", hash = "sha256:e21628109e8bb26a6cdc184099f31a1bb52f52d7b7eb31597d5efb02de2c71f3", size = 36536625, upload-time = "2026-06-23T16:55:11.995Z" },
+    { url = "https://files.pythonhosted.org/packages/33/ec/2a67d7419dd1c9c4db40a2894c5c2024af84dd497da40ff0034c64f1f8e6/opensim-4.6-2-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:e351c1fc3f39e97f73d2d058bee9b8bf26bc00d6b7a90deeefd838519356f851", size = 71911049, upload-time = "2026-06-23T16:55:15.414Z" },
+    { url = "https://files.pythonhosted.org/packages/d9/43/1910c01b51d42370c966f6c04dfc12f62b3d2c88c0e13e40d049c1072f23/opensim-4.6-2-cp313-cp313-win_amd64.whl", hash = "sha256:fa8fe7dd2bbabdba43d20e70be716d0565c54277ac19862f00936527fbbaefd6", size = 78025761, upload-time = "2026-06-23T16:55:18.757Z" },
+]
+
+[[package]]
 name = "packaging"
 version = "26.3"
 source = { registry = "https://pypi.org/simple" }
@@ -1163,6 +1192,7 @@ dependencies = [
     { name = "matplotlib" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "opensim" },
     { name = "pydantic" },
     { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
@@ -1180,6 +1210,7 @@ requires-dist = [
     { name = "ezc3d", specifier = ">=1.7.2" },
     { name = "matplotlib", specifier = ">=3.11.2" },
     { name = "numpy", specifier = ">=2.4.6" },
+    { name = "opensim", specifier = ">=4.6" },
     { name = "pydantic", specifier = ">=2.14.2" },
     { name = "scipy", specifier = ">=1.17.1" },
 ]
