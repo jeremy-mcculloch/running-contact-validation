@@ -5,7 +5,8 @@ Pure NumPy/SciPy; this module does not import OpenSim. The default
 ``InverseKinematicsSolver`` and is checked against OpenSim 4.6 results
 (``scripts/bio03_opensim_ik_reference.py``). ``backend="opensim"`` runs OpenSim
 itself through the isolated adapter :mod:`.opensim_ik` (``opensim`` dependency
-approved in spec Section 37, P4; production backend still open).
+approved in spec Section 37, P4). Least squares is the approved production
+backend (spec Section 37, review 6206609597); OpenSim is a cross-check.
 
 Problem solved, independently at every frame ``k``::
 

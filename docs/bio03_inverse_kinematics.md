@@ -1,6 +1,6 @@
 # Marker-to-model mapping and inverse kinematics (BIO-03)
 
-**Status:** implementation of issue #30, for review. The researcher approved P1–P3 and the `opensim` dependency (P4) in PR #51, review 6180393804; these are recorded in spec §37. The researcher asked for a runtime comparison of the two IK backends, which is in §8. Still open: the choice of production backend, and the concrete P1 marker table for the dataset (deferred until the data is available). No real data is used.
+**Status:** implementation of issue #30, for review. The researcher approved P1–P3 and the `opensim` dependency (P4) in PR #51, review 6180393804; these are recorded in spec §37. The researcher asked for a runtime comparison of the two IK backends, which is in §8. In review 6206609597 the researcher then adopted least squares as the production (default) backend, also recorded in §37. Still open: the concrete P1 marker table for the dataset, deferred until the data is available. No real data is used.
 
 Code: `src/running_contact_validation/biomechanics/inverse_kinematics.py`; the marker Jacobian and coordinate metadata in `osim_kinematics.py`; the OpenSim backend in `opensim_ik.py`, the only module that imports OpenSim.
 Tests: `tests/unit/test_bio03_inverse_kinematics.py`, with the verification fixture `tests/unit/ik_fixtures.py`.
@@ -128,7 +128,8 @@ The output is deterministic (seed 20261230), and the JSON regenerates byte-ident
 - **P3 — Bounds.** `coordinate_bounds = "none"`. Out-of-range frames are flagged, never clamped. `"template_ranges"` is for cross-checks only.
 - **P4 — OpenSim.**
   - `opensim>=4.6` is a project dependency, and `backend="opensim"` is available.
-  - The researcher asked for a runtime comparison (§8). The production backend is **still open**.
+  - The researcher asked for a runtime comparison (§8).
+- **Production backend (review 6206609597).** **Least squares** is the default. OpenSim at accuracy 1e-10 is the cross-check backend.
 
 ## 8. Runtime: OpenSim vs least squares
 
@@ -153,7 +154,7 @@ Findings:
 - **Least-squares cost:** this is dominated by Python-level kinematics, about 0.7 ms per marker-position evaluation. It has not been optimized; vectorizing `OsimKinematics` could plausibly reverse the ranking, but that has not been tested.
 - **Robustness:** with clamped coordinates at a bound, OpenSim fails at accuracy 1e-10. The least-squares backend has no such failure, and its cold start pre-fits the translations, which OpenSim's does not.
 
-**Recommendation (pending the researcher's decision on the production backend):**
+**Recommendation (adopted in review 6206609597):**
 - Keep **least squares as the default backend**, with **OpenSim at accuracy 1e-10 as the cross-check** in tests.
 - Reason: the speed difference is modest at matched accuracy, the least-squares backend keeps the core tests free of a large binary dependency, and it has no assembly failures at bounds.
 - *Alternative:* OpenSim at 1e-10 as the default, if runtime on long trials matters more.

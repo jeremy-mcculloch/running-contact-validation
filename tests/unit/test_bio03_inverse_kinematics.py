@@ -578,3 +578,10 @@ def test_backend_name_is_checked():
     with pytest.raises(ik.IKError, match="backend"):
         ik.solve_inverse_kinematics(make_trial(synth(POSES[:1])), TEMPLATE_XML, mapping(), settings(),
                                     backend="ipopt")  # type: ignore[arg-type]
+
+
+def test_default_backend_is_least_squares():
+    import inspect
+
+    # spec Section 37: least squares is the production backend (review 6206609597)
+    assert inspect.signature(ik.solve_inverse_kinematics).parameters["backend"].default == "least_squares"
