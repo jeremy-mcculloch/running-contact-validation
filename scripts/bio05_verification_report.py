@@ -32,12 +32,12 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "tests" / "unit"))
 
-import bio00_osim_tools as tools  # noqa: E402
-import bio05_fixtures as fx  # noqa: E402
+import bio00_osim_tools as tools
+import bio05_fixtures as fx
 
-from running_contact_validation.biomechanics import scaling as sc  # noqa: E402
-from running_contact_validation.biomechanics import segment_kinematics as sk  # noqa: E402
-from running_contact_validation.biomechanics.mocap import SubjectAnthropometry  # noqa: E402
+from running_contact_validation.biomechanics import scaling as sc
+from running_contact_validation.biomechanics import segment_kinematics as sk
+from running_contact_validation.biomechanics.mocap import SubjectAnthropometry
 
 REF = ROOT / "data" / "models" / "rajagopal2016" / "opensim_reference_states.json"
 OUT = ROOT / "data" / "models" / "rajagopal2016" / "bio05_verification_report.json"
