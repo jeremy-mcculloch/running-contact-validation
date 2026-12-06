@@ -2,9 +2,10 @@
 
 Used by the S2(i) marker-pair scaling (spec Section 35) to evaluate model
 marker distances in the template's default pose, as OpenSim's ScaleTool does.
-It is position-level only (no velocities or Jacobians) and supports exactly the
-features of the approved template; anything else raises
-:class:`UnsupportedModelFeature`:
+It is position-level (its transform-axis and coupler functions also expose
+their exact first derivative, used by the analytic BIO-05 Jacobians in
+:mod:`.body_kinematics`) and supports exactly the features of the approved
+template; anything else raises :class:`UnsupportedModelFeature`:
 
 * joints ``PinJoint``, ``WeldJoint``, ``UniversalJoint``, ``CustomJoint`` with
   ``PhysicalOffsetFrame`` parent/child frames on bodies or ground;
@@ -41,7 +42,25 @@ def _floats(text: str | None) -> np.ndarray:
     return np.array([float(t) for t in (text or "").split()], dtype=float)
 
 
-def _simm_spline(x: np.ndarray, y: np.ndarray) -> Callable[[float], float]:
+class _Fn:
+    """A scalar transform-axis or coupler function with its exact first derivative."""
+
+    __slots__ = ("_d", "_f", "kind")
+
+    def __init__(self, kind: str, f: Callable[[float], float], d: Callable[[float], float]) -> None:
+        self.kind = kind
+        self._f = f
+        self._d = d
+
+    def __call__(self, v: float) -> float:
+        return self._f(v)
+
+    def derivative(self, v: float) -> float:
+        """``df/dv`` evaluated analytically (no finite differences)."""
+        return self._d(v)
+
+
+def _simm_spline(x: np.ndarray, y: np.ndarray) -> _Fn:
     """OpenSim ``SimmSpline`` (Forsythe-Malcolm-Moler cubic, linear extrapolation)."""
     n = len(x)
     if n < 4:
@@ -76,29 +95,42 @@ def _simm_spline(x: np.ndarray, y: np.ndarray) -> Callable[[float], float]:
     c[nm1] = 3.0 * c[nm1]
     d[nm1] = d[n - 2]
 
+    def _k(v: float) -> int:
+        return min(max(int(np.searchsorted(x, v, side="right") - 1), 0), n - 2)
+
     def f(v: float) -> float:
         if v < x[0]:
             return float(y[0] + (v - x[0]) * b[0])
         if v > x[-1]:
             return float(y[-1] + (v - x[-1]) * b[-1])
-        k = min(max(int(np.searchsorted(x, v, side="right") - 1), 0), n - 2)
+        k = _k(v)
         dx = v - x[k]
         return float(y[k] + dx * (b[k] + dx * (c[k] + dx * d[k])))
 
-    return f
+    def df(v: float) -> float:
+        # Same branches as ``f``: linear extrapolation outside the knots.
+        if v < x[0]:
+            return float(b[0])
+        if v > x[-1]:
+            return float(b[-1])
+        k = _k(v)
+        dx = v - x[k]
+        return float(b[k] + dx * (2.0 * c[k] + 3.0 * dx * d[k]))
+
+    return _Fn("SimmSpline", f, df)
 
 
 _FUNCTION_TAGS = ("LinearFunction", "Constant", "SimmSpline", "MultiplierFunction")
 
 
-def _function(elem: ET.Element) -> Callable[[float], float]:
+def _function(elem: ET.Element) -> _Fn:
     tag = elem.tag
     if tag == "LinearFunction":
         a, b = _floats(elem.findtext("coefficients"))
-        return lambda v: float(a * v + b)
+        return _Fn(tag, lambda v: float(a * v + b), lambda v: float(a))
     if tag == "Constant":
         value = float(elem.findtext("value") or "nan")
-        return lambda v: value
+        return _Fn(tag, lambda v: value, lambda v: 0.0)
     if tag == "SimmSpline":
         return _simm_spline(_floats(elem.findtext("x")), _floats(elem.findtext("y")))
     if tag == "MultiplierFunction":
@@ -107,7 +139,7 @@ def _function(elem: ET.Element) -> Callable[[float], float]:
             raise UnsupportedModelFeature("MultiplierFunction without one inner function")
         g = _function(inner[0])
         k = float(elem.findtext("scale") or "nan")
-        return lambda v: k * g(v)
+        return _Fn(tag, lambda v: k * g(v), lambda v: k * g.derivative(v))
     raise UnsupportedModelFeature(f"function type {tag}")
 
 
@@ -145,7 +177,7 @@ class _Frame:
 class _Axis:
     axis: np.ndarray
     coordinate: str | None
-    function: Callable[[float], float] | None
+    function: _Fn | None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -214,7 +246,7 @@ class OsimKinematics:
                 placed.add(jt.child.body)
                 pending.remove(jt)
         self.joints = tuple(ordered)
-        self.couplers: dict[str, tuple[str, Callable[[float], float]]] = {}
+        self.couplers: dict[str, tuple[str, _Fn]] = {}
         for c in model.find("ConstraintSet/objects") or []:
             if c.tag != "CoordinateCouplerConstraint":
                 raise UnsupportedModelFeature(c.tag)
