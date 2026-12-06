@@ -1,0 +1,134 @@
+{
+ "schema": "rcv-bio05-verification/1",
+ "generator": "scripts/bio05_verification_report.py",
+ "data": "synthetic only; no force, moment, COP or force-derived data",
+ "frame": "L (= OpenSim ground O): x forward, y up, z to the runner's right; SI units",
+ "model": {
+  "template": "data/models/rajagopal2016/Rajagopal2016.osim",
+  "template_sha256": "3f5c5f23e486073f2ad2aa4a4967ffe2fcdd582b1e355512bc54f70c36376bf4",
+  "n_bodies": 22,
+  "bodies": [
+   "pelvis",
+   "femur_r",
+   "femur_l",
+   "torso",
+   "tibia_r",
+   "patella_r",
+   "tibia_l",
+   "patella_l",
+   "humerus_r",
+   "humerus_l",
+   "talus_r",
+   "talus_l",
+   "ulna_r",
+   "ulna_l",
+   "calcn_r",
+   "calcn_l",
+   "radius_r",
+   "radius_l",
+   "toes_r",
+   "toes_l",
+   "hand_r",
+   "hand_l"
+  ],
+  "input_coordinates": [
+   "pelvis_tilt",
+   "pelvis_tx",
+   "pelvis_ty",
+   "hip_flexion_r",
+   "hip_flexion_l",
+   "lumbar_extension",
+   "knee_angle_r",
+   "knee_angle_l",
+   "arm_flex_r",
+   "arm_flex_l",
+   "ankle_angle_r",
+   "ankle_angle_l",
+   "elbow_flex_r",
+   "elbow_flex_l",
+   "mtp_angle_r",
+   "mtp_angle_l"
+  ],
+  "fixed_coordinates": {
+   "pelvis_list": 0.0,
+   "pelvis_rotation": 0.0,
+   "lumbar_bending": 0.0,
+   "lumbar_rotation": 0.0,
+   "pelvis_tz": 0.0,
+   "hip_adduction_r": 0.0,
+   "hip_rotation_r": 0.0,
+   "hip_adduction_l": 0.0,
+   "hip_rotation_l": 0.0,
+   "subtalar_angle_r": 0.0,
+   "subtalar_angle_l": 0.0,
+   "arm_add_r": 0.0,
+   "arm_rot_r": 0.0,
+   "arm_add_l": 0.0,
+   "arm_rot_l": 0.0,
+   "pro_sup_r": 1.48353,
+   "pro_sup_l": 1.48353,
+   "wrist_flex_r": 0.0,
+   "wrist_dev_r": 0.0,
+   "wrist_flex_l": 0.0,
+   "wrist_dev_l": 0.0
+  },
+  "dependent_coordinates": {
+   "knee_angle_r_beta": "knee_angle_r",
+   "knee_angle_l_beta": "knee_angle_l"
+  },
+  "scaled_subject_mass_kg": 68.2,
+  "summed_segment_mass_kg": 68.19999999999999,
+  "template_default_pose_I_eff_kg_m2": 13.755494604850309
+ },
+ "opensim_reference": {
+  "n_states": 7,
+  "opensim_version": "version 4.6-2026-06-22-85aaf64, build date 18:15:41 Jun 22 2026",
+  "max_abs_error": {
+   "pose_R": 6.661338147750939e-16,
+   "pose_p_m": 4.440892098500626e-16,
+   "omega_rad_s": 3.552713678800501e-15,
+   "com_m": 6.661338147750939e-16,
+   "com_velocity_m_s": 2.6645352591003757e-15,
+   "H_C_kg_m2_s": 2.4158453015843406e-13,
+   "I_eff_rel": 6.661338147750939e-16,
+   "station_velocity_m_s": 3.552713678800501e-15,
+   "decomposition_residual_z": 1.4210854715202004e-14
+  }
+ },
+ "bio00_complex_step": {
+  "n_states": 10,
+  "max_abs_error": {
+   "H_C_kg_m2_s": 1.4210854715202004e-14,
+   "I_eff_rel": 3.3306690738754696e-16,
+   "h_z_kg_m2_s": 7.105427357601002e-15,
+   "J_v": 2.7755575615628914e-16,
+   "J_omega": 8.881784197001252e-16
+  }
+ },
+ "residual_oracle": {
+  "n_samples": 40,
+  "dt_s": 0.0001,
+  "scheme": "4th-order central differences of poses",
+  "max_abs_H_C_difference_kg_m2_s": 9.623590813134797e-10,
+  "max_abs_h_z_difference_kg_m2_s": 8.120721872728609e-10,
+  "max_abs_h_vector_difference_kg_m2_s": 8.120721872728609e-10,
+  "max_abs_H_C_kg_m2_s": 147.6898882064829,
+  "max_abs_h_z_kg_m2_s": 80.74164160527192
+ },
+ "invariance": {
+  "translation_I_eff_rel": 5.551115123125783e-16,
+  "translation_h_kg_m2_s": 1.7763568394002505e-15,
+  "rotation_H_kg_m2_s": 7.105427357601002e-15,
+  "rotation_I_C_kg_m2": 5.329070518200751e-15,
+  "root_translation_rate_h_kg_m2_s": 2.4424906541753444e-15
+ },
+ "admissibility": {
+  "n_configurations": 200,
+  "I_eff_min_kg_m2": 8.922047528628802,
+  "I_eff_max_kg_m2": 12.228358947448767,
+  "I_C_min_over_max_principal": 0.11930258287973557,
+  "I_C_max_triangle_excess_rel": -0.09627741019193677,
+  "max_abs_sum_m_rho_dot_kg_m_s": 1.0158540675320182e-13,
+  "segment_inertia_checks_passed": true
+ }
+}
