@@ -635,3 +635,120 @@ def test_force_channels_in_the_marker_file_do_not_change_the_fit():
         q_true = np.array([p[name] for p in poses])
         np.testing.assert_allclose(fits[0].evaluate(tg, 0, (name,))[:, 0], q_true, atol=1e-8)
     assert fits[0].fit("pelvis_tx").drift_rate == pytest.approx(3.5, abs=1e-8)
+
+
+# ---------------------------------------------------------------------------
+# Approved configuration (D13 Q1-Q6; spec Section 38, PR #52 review 6208631807)
+# ---------------------------------------------------------------------------
+
+
+def test_approved_constants_match_section_38():
+    assert tf.APPROVAL_D13_Q1_Q6.startswith("PR #52 review 6208631807")
+    assert tf.APPROVED_REFERENCE_SIDE == "right" and tf.APPROVED_EVENT_REFINE_HALF_WIDTH_S == 0.1
+    g = np.array(tf.APPROVED_LAMBDA_GRID)
+    assert g[0] == pytest.approx(1e-16) and g[-1] == pytest.approx(1e-6) and g.size == 21
+    np.testing.assert_allclose(np.diff(np.log10(g)), 0.5)
+    assert tf.APPROVED_MAX_KNOT_SPACING_S == 0.01
+    th = tf.APPROVED_FLAG_THRESHOLDS
+    assert th["rms_residual_rad"] == pytest.approx(math.radians(2.0)) and th["rms_residual_m"] == 0.005
+    assert (th["max_gap_phase"], th["end_mismatch_factor"], th["stride_duration_relative"],
+            th["min_continuity_order"]) == (0.10, 3.0, 0.03, 2)
+
+
+def test_approved_fit_settings():
+    st = tf.approved_fit_settings(0.7, NAMES, "test")
+    assert st.approved and st.approval_reference == tf.APPROVAL_D13_Q1_Q6
+    assert (st.family, st.spline_degree, st.penalty_order, st.n_intervals) == ("periodic_spline", 5, 3, 70)
+    assert st.weighting == "uniform" and st.max_gap_phase == 0.10
+    assert st.linear_drift_coordinates == ("pelvis_tx",)  # overground and treadmill alike (Q5)
+    assert st.continuity_order == 4
+    assert tf.approved_fit_settings(0.705, ("knee_angle_r",), "t").n_intervals == 71  # spacing <= 10 ms
+    assert tf.approved_fit_settings(0.705, ("knee_angle_r",), "t").linear_drift_coordinates == ()
+
+
+def _noisy_multi_stride(n_strides=4, sigma_deg=1.0, seed=21):
+    t = np.arange(0.0, n_strides * T + 1e-9, 0.005)
+    q, _ = truth(t)
+    ql, _ = truth(t + T / 2)
+    names = ("hip_flexion_r", "hip_flexion_l", "knee_angle_r", "pelvis_tx")
+    clean = np.column_stack([q["hip_flexion_r"], ql["hip_flexion_r"], q["knee_angle_r"], q["pelvis_tx"]])
+    rng = np.random.default_rng(seed)
+    noise = rng.normal(0, math.radians(sigma_deg), clean.shape)
+    noise[:, 3] = rng.normal(0, 0.002, t.size)  # 2 mm on the translation
+    return t, names, clean, history(t, clean + noise, names=names, units=("rad", "rad", "rad", "m"))
+
+
+def test_approved_strides_use_refined_right_hip_maximum():
+    _t, _names, _clean, h = _noisy_multi_stride()
+    strides = tf.approved_strides(h, 0.5 * T)
+    assert len(strides) == 2  # peaks at 0.875, 1.575, 2.275 s (0.175 s is too close to the start)
+    for s in strides:
+        assert s.approved and s.reference_side == "right" and s.event_source == "coordinate_extremum"
+        assert s.duration_s == pytest.approx(T, abs=0.01)
+        assert s.contralateral_phase == pytest.approx(0.5, abs=0.02)
+
+
+def test_gcv_selection_is_per_coordinate_and_recorded():
+    _t, names, _clean, h = _noisy_multi_stride()
+    st = tf.approved_fit_settings(T, names, "test")
+    fit = tf.fit_stride_gcv(h, stride(), st, tf.APPROVED_LAMBDA_GRID)
+    sel = fit.smoothing_selection
+    assert sel["grid"] == list(tf.APPROVED_LAMBDA_GRID)
+    for c in fit.coordinate_fits:
+        k = int(np.argmin(sel["coordinates"][c.name]["gcv"]))
+        assert c.smoothing == tf.APPROVED_LAMBDA_GRID[k]
+        assert not sel["coordinates"][c.name]["at_grid_edge"]
+        # the selected fit is the one fit_stride gives with that lam
+        ref = tf.fit_stride(h, stride(), st.replace(smoothing=c.smoothing)).fit(c.name)
+        np.testing.assert_array_equal(ref.coefficients, c.coefficients)
+    # GCV beats the raw noise and lands near the best grid value (truth known here)
+    q, _v = truth(GRID)
+    err = np.sqrt(np.mean((fit.evaluate(GRID, 0, ("knee_angle_r",))[:, 0] - q["knee_angle_r"]) ** 2))
+    assert err < 0.5 * math.radians(1.0)
+    errs = [np.sqrt(np.mean((tf.fit_stride(h, stride(), st.replace(smoothing=lam)).evaluate(GRID, 0, ("knee_angle_r",))
+                             [:, 0] - q["knee_angle_r"]) ** 2)) for lam in tf.APPROVED_LAMBDA_GRID]
+    assert err <= 1.5 * min(errs)
+    rep = fit.report()
+    assert rep["scientific_settings_approved"] is False  # the stride() fixture is not an approved stride
+    assert rep["smoothing_selection"]["rule"].startswith("minimum GCV")
+    with pytest.raises(tf.TrajectoryFitError, match="lambda_grid"):
+        tf.fit_stride_gcv(h, stride(), st, [1e-9])
+
+
+def test_fit_strides_approved_end_to_end_and_quality_flags():
+    _t, _names, _clean, h = _noisy_multi_stride()
+    strides = tf.approved_strides(h, 0.5 * T)
+    fits = tf.fit_strides_approved(h, strides)
+    assert all(f.ok for f in fits)
+    assert all(f.report()["scientific_settings_approved"] for f in fits)
+    assert fits[0].fit("pelvis_tx").drift_rate == pytest.approx(3.5, abs=0.02)
+    flags = tf.quality_flags(fits, ranges={"knee_angle_r": (0.0, 2.1)})
+    assert flags["approval_reference"] == tf.APPROVAL_D13_Q1_Q6
+    for s in flags["strides"]:
+        assert not s["duration_flagged"] and not s["continuity_flagged"]
+        assert all(v == [] for v in s["coordinates"].values()), s["coordinates"]
+
+
+def test_quality_flags_trigger_on_their_conditions():
+    t, names, _clean, h = _noisy_multi_stride()
+    st = tf.approved_fit_settings(T, names, "test")
+    # wrong stride duration (+80 ms): duration and boundary flags; tight range: out_of_range;
+    # over-smoothing: residual
+    good = tf.fit_stride_gcv(h, stride(0.875, 0.875 + T), st, tf.APPROVED_LAMBDA_GRID)
+    bad_t = tf.fit_stride_gcv(h, stride(0.875, 0.875 + T + 0.08), st, tf.APPROVED_LAMBDA_GRID)
+    smooth = tf.fit_stride(h, stride(0.875, 0.875 + T), st.replace(smoothing=1e-4))
+    f = tf.quality_flags([good, bad_t, smooth], ranges={"knee_angle_r": (0.0, 1.5)})
+    g, b, sm = f["strides"]
+    assert "out_of_range" in g["coordinates"]["knee_angle_r"]
+    assert b["duration_flagged"] and not g["duration_flagged"]
+    # observed end mismatch / RMS residual: 4.1, 5.7, 6.0 (threshold 3) for the three angles
+    assert all("end_mismatch" in b["coordinates"][n] for n in ("hip_flexion_r", "hip_flexion_l", "knee_angle_r"))
+    assert "rms_residual" in sm["coordinates"]["knee_angle_r"]
+    valid = h.valid.copy()
+    valid[(t > 1.0) & (t < 1.1)] = False
+    gap = tf.fit_stride(history(t, h.values, valid, names=names, units=h.coordinate_units),
+                        stride(0.875, 0.875 + T), st.replace(smoothing=1e-10))
+    assert "gap" in tf.quality_flags([gap])["strides"][0]["coordinates"]["knee_angle_r"]
+    cubic1 = tf.FitSettings("periodic_spline", 1e-9, 1, (), "uniform", 0.1, "t", spline_degree=1, n_intervals=40)
+    lin = tf.fit_stride(h, stride(0.875, 0.875 + T), cubic1, ("knee_angle_r",))
+    assert tf.quality_flags([lin])["strides"][0]["continuity_flagged"]

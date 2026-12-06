@@ -1,8 +1,10 @@
 # Joint-trajectory smoothing, differentiation and periodic stride fitting (BIO-04)
 
-Issue #31 (parent #26). Code: `src/running_contact_validation/biomechanics/trajectory_fitting.py`. Tests: `tests/unit/test_bio04_trajectory_fitting.py`. Candidate benchmark: `scripts/bio04_trajectory_fit_study.py`.
+Issue #31 (parent #26). Code: `src/running_contact_validation/biomechanics/trajectory_fitting.py`. Tests: `tests/unit/test_bio04_trajectory_fitting.py`. Benchmark: `scripts/bio04_trajectory_fit_study.py`. Approved decisions: spec §38.
 
-**Status: candidate implementation, no approved defaults.** D13 (spec §11) is unresolved. It covers the stride-phase convention, the event source, the smoothing family, the weighting and the acceptable fit error. Every scientific choice is therefore an explicit input with a provenance description and an optional approval reference. Every report states `scientific_settings_approved: false` until a reference is attached. §7 lists the decisions requested.
+**Status: D13 Q1–Q6 approved; Q7 open.** The researcher approved the recommendations Q1–Q6 of §7 in PR #52, review 6208631807. They are recorded in spec §38 and implemented as the approved configuration (§7.1). Q7 (which strides are prescribed) remains open (§7, Q7).
+
+Every scientific choice is still an explicit input with a provenance description and an optional approval reference. Reports state `scientific_settings_approved: true` only when both the stride and the settings carry an approval reference, which is the case for `approved_strides` and `fit_strides_approved`. The general candidate API stays available for sensitivity studies.
 
 ## 1. Scope
 
@@ -92,7 +94,7 @@ Angles, velocities and accelerations are evaluated from the same coefficients, s
 
 ## 4. Verification (all data synthetic)
 
-Command: `uv run pytest tests/unit/test_bio04_trajectory_fitting.py -v` (36 tests).
+Command: `uv run pytest tests/unit/test_bio04_trajectory_fitting.py -v` (42 tests).
 
 Declared tolerances:
 
@@ -133,6 +135,13 @@ Further checks:
   - No event is reported at a missing sample.
 - **Raw data and IK input.** `from_ik_result` keeps only the free coordinates, excludes `underdetermined`, `not_converged` and `no_markers` frames, preserves the values bit-identically and read-only, and does not mutate the IK result.
 - **Settings.** There are no implicit defaults, settings are validated, and `approved` is false without a reference.
+- **Approved configuration (spec §38):**
+  - the constants match §38;
+  - `approved_fit_settings` gives a quintic spline with m = 3, `n = ceil(T / 10 ms)`, uniform weights and `pelvis_tx` drift;
+  - `approved_strides` gives refined right-hip maxima with a contralateral phase ≈ 0.5;
+  - `fit_stride_gcv` selects λ per coordinate at the GCV minimum, records the GCV curves, and gives an angle error below half the noise and within 1.5× the best grid value;
+  - `fit_strides_approved` reports `scientific_settings_approved: true` and recovers the drift rate;
+  - each Q6 flag triggers on its condition (out of range, duration +80 ms, end mismatch, over-smoothing, gap, continuity order) and stays silent on clean noisy strides.
 
 ## 5. Candidate benchmark (`scripts/bio04_trajectory_fit_study.py`)
 
@@ -234,16 +243,28 @@ Findings:
 - **Out of scope.** The MTP coordinate (locked by default; §33.1 gate 3) is fitted like any other coordinate if it is supplied.
 - **Synthetic data only.** All verification uses synthetic data. Real-data behaviour (soft-tissue artefact, non-Gaussian errors) is untested.
 
-## 7. Decisions requested (D13; not approved, no default selected)
+## 7. D13 decisions (Q1–Q6 approved in review 6208631807; Q7 open)
 
-Each decision below gives what it controls, why it matters for the prediction, the options and their trade-offs, the evidence, the recommendation, and what approval would change. The recommendations are proposals. Nothing is applied as a default. After approval, the chosen settings would be exposed as one explicit function carrying the approval reference (like `approved_sagittal_settings` in BIO-03), and recorded in spec §11/D13.
+Each decision below gives what it controls, why it matters for the prediction, the options and their trade-offs, the evidence and the recommendation. **The Q1–Q6 recommendations are approved** (review 6208631807, spec §38). Q7 is still a proposal.
+
+### 7.1 Approved configuration (code)
+
+| Decision | API | Content |
+|---|---|---|
+| Q1 | `approved_strides(history, min_separation_s)` | Refined maxima of `hip_flexion_r`, using `refine_half_width_s = APPROVED_EVENT_REFINE_HALF_WIDTH_S = 0.1`. The contralateral phase comes from `hip_flexion_l`. `min_separation_s ≈ 0.5 T` is given explicitly by the caller. |
+| Q2, Q4, Q5, Q3 knots | `approved_fit_settings(T, coordinates, description)` | Periodic quintic spline, m = 3, `n = ceil(T / 10 ms)`, uniform weights, `pelvis_tx` drift when present, gap flag at 10 %. |
+| Q3 | `fit_stride_gcv(..., APPROVED_LAMBDA_GRID)` | Minimum-GCV λ per coordinate over 10^−16 … 10^−6 in half-decade steps. The selected λ is in `CoordinateFit.smoothing`, and the GCV curve and grid-edge flag are in `TrajectoryFit.smoothing_selection`. |
+| Q2–Q5 | `fit_strides_approved(history, strides)` | All of the above, applied to every stride. |
+| Q6 | `quality_flags(fits, ranges)` with `APPROVED_FLAG_THRESHOLDS` | The flags of Q6 plus `gcv_at_grid_edge`. Strides are flagged, never failed or dropped. `CoordinateFit.end_mismatch` gives the end-residual metric. |
+
+Each of these carries `APPROVAL_D13_Q1_Q6`.
 
 Some background applies to every item:
 
 - **What is prescribed.** Per spec §4, only the joint angles θ and their velocities θ̇ are prescribed: `lumbar_extension`, and per side `hip_flexion`, `knee_angle`, `ankle_angle`, `arm_flex`, `elbow_flex`, and `mtp_angle` if it is not locked. The root coordinates `pelvis_tilt` (= φ), `pelvis_tx` and `pelvis_ty` are dynamic states solved by the simulation. Their fits serve only as diagnostics, as validation comparisons of predicted global motion (spec §10), and as possible initial guesses for the short-horizon mode B (spec §1).
 - **Why accuracy matters.** The prediction depends on θ̇ through `h(θ, θ̇)` in `φ̇ = (H − h)/I_eff` and through the foot contact-point velocities (spec §4). Velocity errors propagate directly into contact velocities and therefore into the GRF.
 
-### Q1. Stride event, phase convention and event source
+### Q1. Stride event, phase convention and event source — approved
 
 **What it controls.** Where each stride starts and ends (`t0`, `T`), which side is the reference, and how phase 0 is defined. `T` sets the period of the prescribed motion, and `t0` sets which samples form "one stride".
 
@@ -269,9 +290,9 @@ Some background applies to every item:
 - The left-side hip maximum gives the reported `contralateral_phase`.
 - Keep (d) as a follow-up if the refined event proves imprecise on real data. The per-stride duration scatter (from `strides_from_events`) and the boundary residuals are the checks.
 
-**What approval would change.** These parameters become the approved event definition, and `event_source = "coordinate_extremum"` with `event_definition = "refined maximum of hip_flexion_r"` is recorded with the approval reference.
+**Approved** (review 6208631807) and implemented as `approved_strides` (§7.1).
 
-### Q2. Smoothing family
+### Q2. Smoothing family — approved
 
 **What it controls.** The functional form of θ(t), and therefore its smoothness (continuity order), how it handles localized features, and how many derivatives exist for the solver.
 
@@ -296,7 +317,7 @@ Some background applies to every item:
 
 **Recommendation.** **(a)**, the periodic quintic spline with a third-derivative penalty.
 
-### Q3. Smoothing parameter and knots
+### Q3. Smoothing parameter and knots — approved
 
 **What it controls.** How much smoothing is applied: λ (and n, the number of spline intervals).
 
@@ -319,7 +340,7 @@ Some background applies to every item:
 - Run the GRF sensitivity to λ at one decade either side (spec §10 requires sensitivity to kinematic smoothing).
 - Move to (b) or (d) once real trials (and static-trial noise) are available.
 
-### Q4. Sample weighting
+### Q4. Sample weighting — approved
 
 **What it controls.** The relative influence of each IK frame on the fit.
 
@@ -335,7 +356,7 @@ Some background applies to every item:
 
 **Recommendation.** **(a)**. Revisit with (c) once static-trial marker noise is estimated, as for the BIO-03 marker weights. Weights must never be tuned against GRFs.
 
-### Q5. Secular (drift) terms for root coordinates
+### Q5. Secular (drift) terms for root coordinates — approved
 
 **What it controls.** Whether a coordinate is fitted as strictly periodic or as periodic plus a linear trend.
 
@@ -355,7 +376,7 @@ Some background applies to every item:
 - `pelvis_ty` stays strictly periodic (level ground);
 - all joint angles and `pelvis_tilt` stay strictly periodic.
 
-### Q6. Acceptable fit error and quality flags
+### Q6. Acceptable fit error and quality flags — approved
 
 **What it controls.** When a fitted stride is reported as questionable.
 
@@ -373,17 +394,83 @@ Some background applies to every item:
 | Fitted value outside the template range | Any frame (§33.1 S6(a)) | Counted and reported, never clamped. |
 | Continuity order of the family | ≥ 2 | Velocity is C¹ or smoother; met by every candidate, and C⁴ for the recommendation. |
 
-**Recommendation.** Adopt these as provisional reporting flags now. The final acceptance thresholds belong to D13 (fit) and D17 (numerical acceptance) after the first real trials.
+**Recommendation (approved).** Adopt these as provisional reporting flags now. The final acceptance thresholds belong to D13 (fit) and D17 (numerical acceptance) after the first real trials.
 
-### Q7. Which strides are prescribed
+**Sensitivity of the end-mismatch flag (synthetic, σ = 1°, GCV λ).** End-residual / RMS ratios:
+- correct T: 0.4–1.5;
+- +10 ms: 0.4–1.5;
+- +30 ms: up to 3.1;
+- +80 ms: 4.1–6.0 for the angles.
 
-**What it controls.** Whether the simulation prescribes one representative stride, each stride separately, or an average.
+The flag therefore catches only gross duration errors. GCV partly absorbs a wrong T by lowering λ. The stride-duration flag is the more sensitive check against event errors.
 
-**Why it matters.** Spec §11 assumes a complete stride can be approximated as periodic, with stride variability reported rather than removed. Averaging strides reduces noise but creates a stride that never happened, and can blur phase-varying features.
+### Q7. Which strides are prescribed — open (expanded after review 6208631807)
 
-**Options.**
-- (a) Fit and simulate each complete stride separately, and report the variability of θ, θ̇ and the predicted GRF.
-- (b) One representative stride, chosen by a pre-registered kinematic criterion (e.g. the median stride duration).
-- (c) An ensemble fit over several strides with a common periodic shape (phase-normalized). Not implemented.
+**What it controls.** Which fitted strides become prescribed kinematics for the prediction, and how results from several strides are combined in validation.
 
-**Recommendation.** **(a)**, as implemented by `fit_strides` and `stride_variability`, with the choice of which strides to pre-register fixed before any validation outcome is inspected (spec §10).
+**Why it matters.** The spec assumes that a complete stride can be approximated as periodic, with stride variability and bilateral asymmetry reported rather than silently removed (spec §11, assumptions to verify). Spec §10 requires a pre-registered choice of what is compared before validation outcomes are inspected. The choice shapes every stage after BIO-04, as traced below.
+
+#### How preserving every stride fits the broader project
+
+**1. BIO-03 → BIO-04 (implemented).** IK gives coordinate histories for a whole trial. `approved_strides` splits the trial into K complete strides k = 1..K by kinematic events, and `fit_strides_approved` fits each one independently. Each stride keeps its own:
+- duration `T_k` and start `t0,k`;
+- spline coefficients and per-coordinate λ;
+- `pelvis_tx` drift rate;
+- residuals and Q6 flags.
+
+`stride_variability` reports the between-stride spread of θ and θ̇. Preserving every stride costs nothing at this stage: the fits are small (about 70 coefficients per coordinate) and already per stride.
+
+**2. BIO-05/BIO-06 (segment kinematics, `I_eff(θ)`, `h(θ, θ̇)`, foot attachment kinematics).** These consume θ(t) and θ̇(t) for one stride, and can be evaluated at any t. No change is needed: each is called once per stride, with that stride's fit.
+
+**3. BIO-07 (solver-facing API).** The API's "time grid / fit residuals" metadata would gain a stride identifier: trial, stride index k, `t0,k`, `T_k`, approval references and Q6 flags. One API object would describe one stride. This is a small addition to the BIO-07 contract, and the BIO-07 work could take it as an input requirement.
+
+**4. Periodic prediction, mode A (spec §7).** Each stride defines its own periodic-orbit problem:
+- period `T_k`;
+- speed V, from the independent speed measurement;
+- the five rigid-body unknowns (y0, vx0, vy0, φ0, H0) plus the shoe states;
+- prescribed θ that is exactly `T_k`-periodic by construction, as the shooting formulation requires.
+
+The physical reading of the result is "the GRF this runner would produce if stride k were repeated indefinitely". Each stride gives its own predicted GRF_k(t) and its own periodicity residuals, both reported. The approved drift term on `pelvis_tx` is not used here: root coordinates are dynamic states, and their fits are only comparisons and initial guesses.
+
+**5. Short-horizon forward prediction, mode B (spec §1).** Within one stride, mode B can use that stride's fit directly. Across several consecutive strides, the per-stride periodic fits do not join smoothly: each is periodic on its own `T_k`, so position and velocity jump slightly at the stride joins. Mode B over multiple strides would need a non-periodic fit over the horizon or a blending rule. That is outside Q7 and would be a separate decision when mode B is built.
+
+**6. Validation (spec §10).** Predictions are made for every selected stride **without any force data**. Only at evaluation are predicted strides paired with measured ones:
+- **Overground.** The force plates usually capture one, or a few, foot contacts per trial. At evaluation, the measured contact is assigned to the kinematic stride whose window contains it. Per-stride preservation makes this a like-for-like comparison: the kinematics of that very stride against the forces of that stride. With a representative or averaged stride, the measured contact would be compared with kinematics from other strides.
+- **Treadmill (instrumented).** Every stride has measured forces. Per-stride predictions allow paired errors for each stride, and also a distribution test: does the model reproduce the measured stride-to-stride variability of peak force, loading rate, impulse and contact time? An averaged stride cannot answer that.
+- **Safeguard.** Force-plate timing may be used only to pair strides after prediction. It must never choose which strides are predicted, or force data would leak into the prediction set (spec §1). Hence the stride selection rule must be kinematic and pre-registered.
+
+**7. Uncertainty and sensitivity.** The spread of predicted metrics across strides is an empirical uncertainty band due to natural gait variability. It is reported separately from the smoothing sensitivity (Q3, λ ± 1 decade) and from shoe-parameter sensitivity.
+
+**8. Why an averaged stride is not equivalent.** The shoe–ground contact is strongly nonlinear: unilateral contact, foam hyperelasticity, friction. The GRF from mean kinematics is therefore not the mean of the per-stride GRFs. An averaged stride also smooths phase-varying features (for example the impact transient, whose timing varies between strides), which biases predicted loading rates downward. Averaging is still useful as a reported comparison, not as the prescribed input.
+
+**9. Cost.** Each stride is a separate FE-coupled periodic shooting problem, which is the expensive step. The total is K strides × trials × the Q3 λ-sensitivity runs. Mitigations:
+- develop and debug on one representative stride;
+- warm-start stride k+1 from the converged solution of stride k (this uses only predicted states, not force data);
+- cap K per trial by a pre-registered rule;
+- run the strides in parallel, since they are independent.
+
+**10. Flagged strides.** Strides with Q6 flags are still fitted, predicted and reported. Whether aggregate validation metrics include them must be pre-registered. The proposal is to report both all strides and unflagged strides only.
+
+#### Options
+
+| | Option | Pros | Cons |
+|---|---|---|---|
+| (a) | **Every complete stride**, predicted individually and blind to forces; strides paired with measured forces only at evaluation | Like-for-like overground pairing; treadmill variability can be validated; no artificial stride; consistent with "variability reported, not removed" | Cost scales with K; needs a pre-registered selection and aggregation rule |
+| (b) | **One representative stride** per trial, chosen by a kinematic criterion (e.g. the median duration, unflagged) | Cheapest; good for development | Overground, it may not be the stride containing the plate contact; no variability validation; the "representative" choice is somewhat arbitrary |
+| (c) | **Ensemble (phase-averaged) stride** | Least noise | A stride that never happened; nonlinear contact means GRF(mean θ) ≠ mean GRF; transients smeared; not implemented |
+| (d) | **Hybrid:** (b) for development and debugging; (a) for every reported validation result | Fast iteration, full rigour for results | Two configurations to keep consistent (both use the same approved fits) |
+
+#### Recommendation
+
+**(d).** All reported validation results use every selected complete stride (a). Development uses one representative stride (b), chosen as the unflagged stride with the median duration.
+
+The following would be pre-registered before any validation outcome is inspected:
+1. **Selection.** Overground: every complete stride in the capture volume. Treadmill: the first N complete strides after a settling period, with N and the settling time set per protocol (e.g. N = 10 after 30 s). These values are placeholders for the researcher to set.
+2. **Flags.** Report all strides and unflagged strides separately.
+3. **Aggregation.** Per-stride paired errors; their mean and SD across strides; for the treadmill, a comparison of the predicted and measured between-stride SD of each primary endpoint (the endpoints themselves are D15).
+4. **Pairing.** Measured contacts are paired with predicted strides at evaluation only, by time window.
+
+**What approval would change.**
+- **BIO-04:** nothing. It is already per stride (`approved_strides`, `fit_strides_approved`, `stride_variability`).
+- **BIO-07:** the API would carry the stride identifier and metadata described in step 3.
+- **Later solver and validation work:** a loop over strides with warm starts, the pairing step, and the pre-registered aggregation.

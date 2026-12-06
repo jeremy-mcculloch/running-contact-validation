@@ -66,6 +66,12 @@ import numpy as np
 from scipy.interpolate import BSpline, PPoly
 
 __all__ = [
+    "APPROVAL_D13_Q1_Q6",
+    "APPROVED_EVENT_REFINE_HALF_WIDTH_S",
+    "APPROVED_FLAG_THRESHOLDS",
+    "APPROVED_LAMBDA_GRID",
+    "APPROVED_MAX_KNOT_SPACING_S",
+    "APPROVED_REFERENCE_SIDE",
     "EVENT_SOURCES",
     "FIT_STATUSES",
     "REPORT_SCHEMA",
@@ -76,10 +82,15 @@ __all__ = [
     "StrideWindow",
     "TrajectoryFit",
     "TrajectoryFitError",
+    "approved_fit_settings",
+    "approved_strides",
     "bilateral_asymmetry",
     "coordinate_extremum_events",
     "fit_stride",
+    "fit_stride_gcv",
     "fit_strides",
+    "fit_strides_approved",
+    "quality_flags",
     "ranges_from_ik_result",
     "smoothing_sensitivity",
     "stride_variability",
@@ -588,6 +599,17 @@ class CoordinateFit:
     max_gap_phase: float
     gap_flagged: bool
     possible_angle_wrap: bool
+    smoothing: float = math.nan
+
+    @property
+    def end_mismatch(self) -> float:
+        """Largest |residual| of the first and last used samples of the window (unit).
+
+        A wrong stride duration or a non-stationary stride shows up here first,
+        where the forced periodicity meets the two stride ends.
+        """
+        r = self.residuals[self.used]
+        return float(max(abs(r[0]), abs(r[-1]))) if r.size else math.nan
 
     @property
     def n_used(self) -> int:
@@ -621,6 +643,7 @@ class TrajectoryFit:
     stride: StrideWindow
     settings: FitSettings
     coordinate_fits: tuple[CoordinateFit, ...]
+    smoothing_selection: Mapping[str, Any] | None = None
 
     @property
     def coordinate_names(self) -> tuple[str, ...]:
@@ -767,17 +790,19 @@ class TrajectoryFit:
                 "n_parameters": f.n_parameters, "effective_dof": f.effective_dof,
                 "rms_residual": f.rms_residual, "max_abs_residual": f.max_abs_residual, "gcv": f.gcv,
                 "condition_number": f.condition_number, "drift_rate_per_s": f.drift_rate,
+                "smoothing": f.smoothing, "end_mismatch": f.end_mismatch,
                 "boundary_jumps": cont[f.name], **{f"velocity_{k}": v for k, v in deriv[f.name].items()},
             })
         return {
             "schema": REPORT_SCHEMA,
-            "method": "penalized weighted least-squares periodic fit over one complete stride (BIO-04 candidate)",
+            "method": "penalized weighted least-squares periodic fit over one complete stride (BIO-04)",
             "history": {"trial_id": self.history.trial_id, "source_sha256": self.history.source_sha256,
                         "content_sha256": self.history.content_sha256, "provenance": self.history.provenance},
             "force_data_used": False,
             "scientific_settings_approved": self.settings.approved and self.stride.approved,
             "stride": self.stride.to_dict(),
             "settings": self.settings.to_dict(),
+            "smoothing_selection": None if self.smoothing_selection is None else dict(self.smoothing_selection),
             "coordinates": rows,
             "range_diagnostics": None if ranges is None else self.range_diagnostics(ranges),
         }
@@ -817,7 +842,7 @@ def _fit_coordinate(name: str, unit: str, t: np.ndarray, y: np.ndarray, ok: np.n
         return CoordinateFit(name, unit, "insufficient_samples", _ro(idx, int), _ro(used, bool),
                              _ro(np.full(t.size, math.nan)), _ro(np.full(n_par, math.nan)),
                              math.nan if drift else None, n_par, math.nan, math.nan, math.nan, math.inf,
-                             gap, gap > settings.max_gap_phase, wrap)
+                             gap, gap > settings.max_gap_phase, wrap, settings.smoothing)
     A = _periodic_basis(settings, tau[used], 0)
     if drift:
         A = np.hstack([A, (t[used] - stride.t_start_s - 0.5 * T)[:, None]])
@@ -847,7 +872,7 @@ def _fit_coordinate(name: str, unit: str, t: np.ndarray, y: np.ndarray, ok: np.n
     gcv = float(rss_w / (1.0 - edf / nu) ** 2) if rank_ok and edf < nu else math.inf
     return CoordinateFit(name, unit, status, _ro(idx, int), _ro(used, bool), _ro(res), _ro(c),
                          float(c[-1]) if drift else None, n_par, edf, rss_w, gcv, cond, gap,
-                         gap > settings.max_gap_phase, wrap)
+                         gap > settings.max_gap_phase, wrap, settings.smoothing)
 
 
 def fit_stride(history: CoordinateHistory, stride: StrideWindow, settings: FitSettings,
@@ -893,6 +918,152 @@ def fit_strides(history: CoordinateHistory, strides: Sequence[StrideWindow], set
                 coordinates: Sequence[str] | None = None) -> list[TrajectoryFit]:
     """Independent fits of several complete strides (variability is reported, not removed)."""
     return [fit_stride(history, s, settings, coordinates) for s in strides]
+
+
+def fit_stride_gcv(history: CoordinateHistory, stride: StrideWindow, settings: FitSettings,
+                   lambda_grid: Sequence[float], coordinates: Sequence[str] | None = None,
+                   sample_weights: np.ndarray | None = None) -> TrajectoryFit:
+    """Fit one stride, selecting ``lam`` per coordinate by minimum GCV over ``lambda_grid``.
+
+    This is the smoothing-parameter rule approved for D13 Q3 (spec Section 38).
+    For every coordinate the fit with the lowest GCV score among ``ok`` fits is
+    kept; ``settings.smoothing`` is not used (the selected value is
+    :attr:`CoordinateFit.smoothing`). The GCV curve and whether the minimum lies
+    on an end of the grid (``at_grid_edge``, a flag: the grid may be too narrow)
+    are recorded in :attr:`TrajectoryFit.smoothing_selection`.
+    """
+    grid = sorted({float(v) for v in lambda_grid})
+    if len(grid) < 2 or not all(math.isfinite(v) and v >= 0.0 for v in grid):
+        raise TrajectoryFitError("lambda_grid needs at least two distinct finite values >= 0")
+    fits = [fit_stride(history, stride, settings.replace(smoothing=lam), coordinates, sample_weights)
+            for lam in grid]
+    chosen, sel = [], {}
+    for j, name in enumerate(fits[0].coordinate_names):
+        g = [f.coordinate_fits[j].gcv if f.coordinate_fits[j].status == "ok" else math.inf for f in fits]
+        k = int(np.argmin(g)) if any(math.isfinite(v) for v in g) else len(grid) - 1
+        chosen.append(fits[k].coordinate_fits[j])
+        sel[name] = {"selected_smoothing": grid[k], "gcv": [float(v) for v in g],
+                     "at_grid_edge": k in (0, len(grid) - 1)}
+    return TrajectoryFit(history, stride, settings, tuple(chosen),
+                         {"rule": "minimum GCV per coordinate per stride", "grid": grid, "coordinates": sel})
+
+
+# ---------------------------------------------------------------------------
+# Approved configuration (D13 Q1-Q6, spec Section 38)
+# ---------------------------------------------------------------------------
+
+#: Approval of the D13 recommendations Q1-Q6 of ``docs/bio04_trajectory_fitting.md`` Section 7.
+APPROVAL_D13_Q1_Q6 = "PR #52 review 6208631807 (spec Section 38: D13 Q1-Q6)"
+
+#: Q1: right-side hip-flexion maximum, least-squares vertex over +-0.1 s.
+APPROVED_REFERENCE_SIDE: Literal["right"] = "right"
+APPROVED_EVENT_REFINE_HALF_WIDTH_S = 0.1
+
+#: Q3: dimensionless lam grid 10^-16 ... 10^-6 in half-decade steps; knot spacing <= 10 ms.
+APPROVED_LAMBDA_GRID: tuple[float, ...] = tuple(float(10.0 ** (e / 2.0)) for e in range(-32, -11))
+APPROVED_MAX_KNOT_SPACING_S = 0.01
+
+#: Q6: provisional reporting flags (flag, never fail); final thresholds belong to D13/D17.
+APPROVED_FLAG_THRESHOLDS: Mapping[str, float] = {
+    "rms_residual_rad": math.radians(2.0),
+    "rms_residual_m": 0.005,
+    "max_gap_phase": 0.10,
+    "end_mismatch_factor": 3.0,
+    "stride_duration_relative": 0.03,
+    "min_continuity_order": 2,
+}
+
+
+def approved_strides(history: CoordinateHistory, min_separation_s: float) -> list[StrideWindow]:
+    """Strides by the approved event convention (Q1).
+
+    Consecutive refined maxima of ``hip_flexion_r`` (``refine_half_width_s =
+    0.1``) bound the strides; refined maxima of ``hip_flexion_l`` give the
+    reported ``contralateral_phase`` when that coordinate is present.
+    ``min_separation_s`` is approved as half the stride duration (about 0.35 s
+    for running) and must be given explicitly.
+    """
+    events = coordinate_extremum_events(history, "hip_flexion_r", "max", min_separation_s,
+                                        APPROVED_EVENT_REFINE_HALF_WIDTH_S)
+    contra = None
+    if "hip_flexion_l" in history.coordinate_names:
+        contra = coordinate_extremum_events(history, "hip_flexion_l", "max", min_separation_s,
+                                            APPROVED_EVENT_REFINE_HALF_WIDTH_S)
+    return strides_from_events(events, APPROVED_REFERENCE_SIDE, "coordinate_extremum",
+                               "refined maximum of hip_flexion_r (least-squares vertex over +-0.1 s)", contra,
+                               APPROVAL_D13_Q1_Q6)
+
+
+def approved_fit_settings(stride_duration_s: float, coordinates: Sequence[str], description: str) -> FitSettings:
+    """Approved fit configuration (Q2, Q4, Q5; Q3 knots) for one stride.
+
+    Periodic quintic B-spline, third-derivative penalty, ``n = ceil(T / 10 ms)``
+    intervals, uniform weights, ``pelvis_tx`` with a linear drift term (overground
+    and treadmill) when present, every other coordinate strictly periodic, gaps
+    flagged above 10 % of the stride. ``smoothing`` is a placeholder: use
+    :func:`fit_stride_gcv` with :data:`APPROVED_LAMBDA_GRID` (or
+    :func:`fit_strides_approved`).
+    """
+    if not (math.isfinite(stride_duration_s) and stride_duration_s > 0.0):
+        raise TrajectoryFitError("stride_duration_s must be positive")
+    n = max(math.ceil(stride_duration_s / APPROVED_MAX_KNOT_SPACING_S - 1e-9), 7)
+    drift = ("pelvis_tx",) if "pelvis_tx" in coordinates else ()
+    return FitSettings("periodic_spline", 0.0, 3, drift, "uniform", APPROVED_FLAG_THRESHOLDS["max_gap_phase"],
+                       description, spline_degree=5, n_intervals=n, approval_reference=APPROVAL_D13_Q1_Q6)
+
+
+def fit_strides_approved(history: CoordinateHistory, strides: Sequence[StrideWindow],
+                         coordinates: Sequence[str] | None = None) -> list[TrajectoryFit]:
+    """Fit every stride with the approved settings and per-coordinate GCV (Q2-Q5, Q7 pending)."""
+    names = history.coordinate_names if coordinates is None else tuple(coordinates)
+    return [fit_stride_gcv(history, s, approved_fit_settings(s.duration_s, names,
+                                                             "BIO-04 approved configuration (spec Section 38)"),
+                           APPROVED_LAMBDA_GRID, names) for s in strides]
+
+
+def quality_flags(fits: Sequence[TrajectoryFit],
+                  ranges: Mapping[str, tuple[float, float]] | None = None) -> dict[str, Any]:
+    """Approved Q6 reporting flags for a set of stride fits (flag, never fail or drop).
+
+    Per stride and coordinate: ``not_ok`` (status), ``rms_residual`` (> 2 deg
+    for rad, > 5 mm for m), ``gap`` (> 10 % of the stride), ``end_mismatch``
+    (> 3x the RMS residual), ``out_of_range`` (any fitted sample outside
+    ``ranges``), ``gcv_at_grid_edge``. Per stride: ``duration`` (> 3 % from the
+    median stride duration of ``fits``) and ``continuity`` (family continuity
+    order < 2).
+    """
+    th = APPROVED_FLAG_THRESHOLDS
+    if not fits:
+        raise TrajectoryFitError("need at least one stride fit")
+    med = float(np.median([f.stride.duration_s for f in fits]))
+    out = []
+    for i, f in enumerate(fits):
+        rd = {r["coordinate"]: r for r in f.range_diagnostics(ranges)} if ranges else {}
+        sel = (f.smoothing_selection or {}).get("coordinates", {})
+        coords = {}
+        for c in f.coordinate_fits:
+            flags = []
+            if c.status != "ok":
+                flags.append("not_ok")
+            lim = th["rms_residual_rad"] if c.unit == "rad" else th["rms_residual_m"]
+            if not c.rms_residual <= lim:
+                flags.append("rms_residual")
+            if c.max_gap_phase > th["max_gap_phase"]:
+                flags.append("gap")
+            if not c.end_mismatch <= th["end_mismatch_factor"] * c.rms_residual:
+                flags.append("end_mismatch")
+            if c.name in rd and (rd[c.name]["n_below"] or rd[c.name]["n_above"]):
+                flags.append("out_of_range")
+            if sel.get(c.name, {}).get("at_grid_edge"):
+                flags.append("gcv_at_grid_edge")
+            coords[c.name] = flags
+        order = f.settings.continuity_order
+        out.append({"stride_index": i, "t_start_s": f.stride.t_start_s, "duration_s": f.stride.duration_s,
+                    "duration_flagged": abs(f.stride.duration_s - med) > th["stride_duration_relative"] * med,
+                    "continuity_flagged": order is not None and order < th["min_continuity_order"],
+                    "coordinates": coords})
+    return {"thresholds": dict(th), "approval_reference": APPROVAL_D13_Q1_Q6, "median_duration_s": med,
+            "strides": out}
 
 
 # ---------------------------------------------------------------------------
