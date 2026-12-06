@@ -19,7 +19,7 @@ The module converts the per-frame BIO-03 IK coordinate histories (`IKResult`) in
 - `event_source` must be one of `coordinate_extremum`, `marker_kinematic`, `manual_kinematic` or `synthetic`.
 - An event source or definition whose label looks force-, COP-, plate- or threshold-derived raises `ProhibitedEventSourceError`.
 - `contralateral_phase` records where the same event occurs on the other side. It is used only for reporting; it is never imposed.
-- `coordinate_extremum_events` is one **candidate** detector. It finds local extrema of a raw IK coordinate, refined by the parabola through three possibly irregular samples. `strides_from_events` builds consecutive strides and contralateral phases from those events.
+- `coordinate_extremum_events` is one **candidate** detector. An event is a local extremum of a raw IK coordinate that dominates every valid sample within ±`min_separation_s`. Samples closer than `min_separation_s` to either end of the record are never events, because their dominance cannot be verified. The time is refined by the parabola through three possibly irregular samples or, with `refine_half_width_s`, by the vertex of the least-squares quadratic over all valid samples within that half-width. `strides_from_events` builds consecutive strides and contralateral phases from those events.
 
 ### Representation
 
@@ -92,7 +92,7 @@ Angles, velocities and accelerations are evaluated from the same coefficients, s
 
 ## 4. Verification (all data synthetic)
 
-Command: `uv run pytest tests/unit/test_bio04_trajectory_fitting.py -v` (34 tests).
+Command: `uv run pytest tests/unit/test_bio04_trajectory_fitting.py -v` (36 tests).
 
 Declared tolerances:
 
@@ -127,7 +127,10 @@ Further checks:
   - force-like event sources, event definitions and coordinate names are rejected;
   - no public signature has a force-like parameter;
   - **end-to-end**, IK of the same synthetic markers with and without GRF/COP/analog channels in the file gives bit-identical fit coefficients and kinematic events, and the fit reproduces the known poses to 1e-8.
-- **Strides from kinematic events.** On a 3-stride synthetic record, maxima of `hip_flexion_r` give strides of duration T to 1e-6 s, and the between-stride SD is about 0.
+- **Strides from kinematic events:**
+  - On a noise-free 4-stride record, maxima of `hip_flexion_r` give strides of duration T to 1e-6 s, and the between-stride SD is about 0. A peak within `min_separation_s` of the record start is not reported.
+  - With σ = 2° noise (50 realizations), there are no spurious or missed events. The least-squares refinement (±0.1 s) cuts the RMS stride-duration error below 0.4× that of the 3-point vertex and below 10 ms.
+  - No event is reported at a missing sample.
 - **Raw data and IK input.** `from_ik_result` keeps only the free coordinates, excludes `underdetermined`, `not_converged` and `no_markers` frames, preserves the values bit-identically and read-only, and does not mutate the IK result.
 - **Settings.** There are no implicit defaults, settings are validated, and `approved` is false without a reference.
 
@@ -188,6 +191,31 @@ The remaining two cases (smooth/regular/2° and smooth/irregular/0.5°) follow t
 | 1e-9 | 10.5 | 0.614 | 34.0 | 47.3 | 0.767 |
 | 1e-8 | 7.2 | 1.627 | 64.2 | 63.2 | 1.690 |
 
+### Stride events and stride-duration error (Q1)
+
+Same script (`--events-only` runs only this part). Five strides of the band-limited test truths at 200 Hz, with 300 realizations. Errors are in the stride duration (consecutive-event differences). A constant offset of the event within the stride cancels in the duration.
+
+| event | refinement half-width | σ = 0.5°: T RMS / max error (ms) | σ = 2°: T RMS / max error (ms) |
+|---|---|---|---|
+| max of `hip_flexion_r` | none (3-point) | 14.5 / 46.0 | 29.2 / 83.4 |
+| | 0.06 s | 2.4 / 11.6 | 14.6 / 69.3 |
+| | 0.10 s | 1.3 / 5.2 | 5.1 / 17.5 |
+| min of `knee_angle_r` | none (3-point) | 8.3 / 25.8 | 16.2 / 59.2 |
+| | 0.06 s | 1.2 / 3.9 | 4.1 / 32.7 |
+| | 0.10 s | 2.4 / 6.5 | 4.2 / 14.3 |
+
+No configuration produced a spurious or missed event. Before the dominance and edge rules were added in this revision, the detector accepted noise ripples in the troughs: with σ = 0.5°, 199 of 200 records had the wrong event count.
+
+How much a wrong stride duration distorts the fit (noise-free smooth truth, quintic spline, n = 70, λ = 0, with the fit forced to period T + ΔT):
+
+| ΔT (ms) | 1 | 2 | 5 | 10 | 20 |
+|---|---|---|---|---|---|
+| angle RMSE (°) | 0.007 | 0.012 | 0.026 | 0.045 | 0.064 |
+| velocity RMSE (°/s) | 2.0 | 3.8 | 7.7 | 12.6 | 18.7 |
+| RMS residual (°) | 0.010 | 0.019 | 0.051 | 0.091 | 0.133 |
+
+A 5 ms duration error already adds about 8 °/s of velocity error, comparable to the smoothing error at 0.5° noise. The error is concentrated near the stride boundary, where the forced periodicity meets mismatched ends. The event therefore needs to be timed to a few milliseconds. The unrefined 3-point vertex does not achieve that; a least-squares refinement over a window of about ±0.1 s does.
+
 Findings:
 1. **Smoothing is essential for velocities.** Raw finite differences have velocity errors of 71–367 °/s at these noise levels, against 5–45 °/s for fitted velocities.
 2. **The best family depends on the truth.** Fourier is best only when the truth is exactly band-limited (and N = 4 is the lower end of its sweep). With a localized transient, the penalized splines are as good or better (velocity 15–32 °/s against 16–37 °/s at the oracle). The coarse, global Fourier truncation also makes its GCV choice less reliable: GCV velocity errors are 1.2–1.9× the oracle.
@@ -201,20 +229,161 @@ Findings:
 - **Unequal stride ends.** In real data, `q(t0)` and `q(t0+T)` differ. The periodic fit absorbs the difference into the residuals at both ends, with no separate end-mismatch metric beyond those residuals and the sensitivity sweep.
 - **No half-stride fits.** Single-step fits with imposed bilateral symmetry are not implemented. §7 of the spec prefers complete strides.
 - **Angle wraps** are flagged, not unwrapped. BIO-03 coordinates are continuous in practice.
-- **Event detector.** `coordinate_extremum_events` is a simple candidate. Its robustness to noise (spurious extrema) is controlled only by `min_separation_s`. No marker-based foot-strike detector is included.
+- **Event detector.** `coordinate_extremum_events` detects extrema of one coordinate only. Timing precision depends on how sharp the chosen extremum is, and the synthetic truths do not reproduce real peak shapes. No marker-based foot-strike detector is included, and the stride period is not estimated jointly with the fit (Q1 option (d)).
 - **Penalty choice.** The roughness penalty acts on τ-derivatives of the periodic part only; the drift term is unpenalized.
 - **Out of scope.** The MTP coordinate (locked by default; §33.1 gate 3) is fitted like any other coordinate if it is supplied.
 - **Synthetic data only.** All verification uses synthetic data. Real-data behaviour (soft-tissue artefact, non-Gaussian errors) is untested.
 
 ## 7. Decisions requested (D13; not approved, no default selected)
 
-The recommendations are proposals for the researcher, based on §5. Nothing below is applied as a default.
+Each decision below gives what it controls, why it matters for the prediction, the options and their trade-offs, the evidence, the recommendation, and what approval would change. The recommendations are proposals. Nothing is applied as a default. After approval, the chosen settings would be exposed as one explicit function carrying the approval reference (like `approved_sagittal_settings` in BIO-03), and recorded in spec §11/D13.
 
-| ID | Decision | Options | Recommendation |
+Some background applies to every item:
+
+- **What is prescribed.** Per spec §4, only the joint angles θ and their velocities θ̇ are prescribed: `lumbar_extension`, and per side `hip_flexion`, `knee_angle`, `ankle_angle`, `arm_flex`, `elbow_flex`, and `mtp_angle` if it is not locked. The root coordinates `pelvis_tilt` (= φ), `pelvis_tx` and `pelvis_ty` are dynamic states solved by the simulation. Their fits serve only as diagnostics, as validation comparisons of predicted global motion (spec §10), and as possible initial guesses for the short-horizon mode B (spec §1).
+- **Why accuracy matters.** The prediction depends on θ̇ through `h(θ, θ̇)` in `φ̇ = (H − h)/I_eff` and through the foot contact-point velocities (spec §4). Velocity errors propagate directly into contact velocities and therefore into the GRF.
+
+### Q1. Stride event, phase convention and event source
+
+**What it controls.** Where each stride starts and ends (`t0`, `T`), which side is the reference, and how phase 0 is defined. `T` sets the period of the prescribed motion, and `t0` sets which samples form "one stride".
+
+**Why it matters.**
+- The fit is forced to be exactly `T`-periodic. A wrong `T` produces a mismatch at the boundary that the fit spreads into the nearby velocities: 5 ms of duration error costs about 8 °/s of velocity RMSE (§5).
+- Phase 0 is also where the periodic shooting starts (spec §7), so the stride boundary is where the simulated global state must return to itself.
+- Spec §1 forbids force-derived events, so touchdown from a force plate is not an option.
+
+**Options.**
+
+| | Event | Pros | Cons |
 |---|---|---|---|
-| Q1 | Stride event and phase convention | (a) a maximum of the reference-side `hip_flexion` (late swing; coordinate-only); (b) a marker-based foot-strike proxy (e.g. heel-marker vertical velocity), which needs the D11 marker set; (c) manual kinematic selection | **(a)**, with the right side as reference. It needs only IK coordinates, places the stride boundary in swing away from impact transients, and is already implemented and tested. Report the contralateral phase. |
-| Q2 | Smoothing family | (a) periodic quintic spline, penalty m = 3; (b) periodic cubic spline, m = 2; (c) truncated Fourier | **(a)**. It is as good as or better than the others on transient-containing truths, is C⁴ (smooth accelerations, should BIO-05 need them), is local (no global ringing), and its single continuous λ suits data-driven selection. |
-| Q3 | Smoothing parameter and knots | (a) per-coordinate, per-stride GCV over a pre-registered λ grid, with the sensitivity sweep reported; (b) a fixed pre-registered λ per coordinate; (c) a discrepancy rule with the noise σ from static trials | **(a)**, with n chosen so the knot spacing is ≤ 10 ms (n = 70 at T = 0.7 s), and the sensitivity of the downstream GRF to λ reported (spec §10). |
-| Q4 | Sample weighting | (a) uniform; (b) inverse IK cost per frame | **(a)**, consistent with BIO-03 P1 (uniform marker weights). Revisit only with static-trial noise estimates. |
-| Q5 | Drift coordinates | `pelvis_tx` linear drift for overground; all coordinates strictly periodic for treadmill | **As stated.** The drift rate is reported and compared with the independently measured speed, never imposed. |
-| Q6 | Acceptable fit error and flags | thresholds on RMS residual, the largest gap and the boundary continuity order | Flag, never fail: RMS residual > 2° (angles) or > 5 mm (translations); a gap > 10 % of the stride; continuity order ≥ 2 (velocity C¹). The final thresholds belong to D13/D17. |
+| (a) | Maximum of reference-side `hip_flexion` (late swing) | Uses only IK coordinates and is implemented. The boundary falls in swing, away from impact transients, so boundary mismatch does not land on the sharpest part of the motion. A hip maximum exists in essentially every running stride. | It is a broad peak. With σ = 2°, the 3-point vertex gives 29 ms RMS duration error, so it needs the ±0.1 s least-squares refinement (5 ms). Precision on real data is unverified. |
+| (b) | Minimum of reference-side `knee_angle` (peak knee extension, late swing just before contact) | A sharper extremum (1.2–4 ms with ±0.06 s refinement), and close to the conventional "foot strike" phase origin. | The boundary sits close to touchdown, where impact-related trajectory features are sharp. The peak shape depends on the runner and the speed. |
+| (c) | Marker-based foot-strike proxy (e.g. heel- or toe-marker vertical velocity or height) | Conventional phase origin (initial contact), so results are comparable with the literature. | Needs the D11 marker table and a separately validated threshold rule. A kinematic touchdown proxy must not be confused with force-plate contact (it must never be checked against plate events on validation trials). Not implemented. |
+| (d) | Estimate `T` jointly with the fit (least-squares period that minimizes the periodic-fit residual over all coordinates), with any event used only for `t0` | Uses all coordinates and makes `T` insensitive to a single noisy peak. | A one-dimensional nonlinear search, not implemented. `t0` still needs a convention. |
+| (e) | Manual kinematic selection | Flexible. | Not reproducible, and invites subjective choices. |
+
+**Evidence (§5, synthetic).** With the dominance and edge rules there are no spurious or missed events at σ = 0.5–2°. Duration error with refinement: 1.2–2.4 ms at σ = 0.5° and 4–15 ms RMS at σ = 2°, depending on the window. Without refinement: 8–29 ms. Note that the synthetic peak shapes are not anatomical, so the hip-versus-knee comparison is indicative only.
+
+**Recommendation.**
+- **(a)** with the **right** side as reference: refined vertex with `refine_half_width_s = 0.1` and `min_separation_s = 0.5 T`, about 0.35 s for running.
+- The left-side hip maximum gives the reported `contralateral_phase`.
+- Keep (d) as a follow-up if the refined event proves imprecise on real data. The per-stride duration scatter (from `strides_from_events`) and the boundary residuals are the checks.
+
+**What approval would change.** These parameters become the approved event definition, and `event_source = "coordinate_extremum"` with `event_definition = "refined maximum of hip_flexion_r"` is recorded with the approval reference.
+
+### Q2. Smoothing family
+
+**What it controls.** The functional form of θ(t), and therefore its smoothness (continuity order), how it handles localized features, and how many derivatives exist for the solver.
+
+**Why it matters.**
+- The simulation right-hand side contains θ̇ (through `h` and the foot velocities), so the RHS is only as smooth as θ̇.
+- The generalized-alpha integrator (spec §29) and any adaptive step control assume a smooth RHS. A kink in θ̇ (cubic spline: θ̇ is C¹ and θ̈ has corners) costs nominal accuracy order and step-size control at every knot.
+- The family also decides whether an impact-related transient in the kinematics is kept locally or smeared over the whole stride.
+
+**Options.**
+
+| | Family | Continuity | Pros | Cons |
+|---|---|---|---|---|
+| (a) | Periodic quintic B-spline, penalty m = 3 | C⁴ (θ̇ is C³) | Local basis: a transient affects only nearby coefficients. One continuous smoothing parameter λ. Accelerations are smooth if BIO-05 needs them. Best or equal in the transient benchmark. | A few more parameters than Fourier. Two choices (n and λ), although n stops mattering once it is fine enough. |
+| (b) | Periodic cubic B-spline, penalty m = 2 (the classical smoothing spline) | C² (θ̇ is C¹) | Standard and well understood. Accuracy similar to (a) in angle. | θ̈ has corners at every knot. Oracle velocity error 22–39 % above (a) in the smooth cases. |
+| (c) | Truncated Fourier series | C^∞ | Simplest, and the natural "harmonics" description of gait. Best when the motion is truly band-limited. | Global basis: a localized transient rings over the whole stride. The smoothing is a discrete integer N, which GCV picks poorly (GCV velocity error 1.2–1.9× the oracle). |
+| (d) | Low-pass filter (Butterworth) plus finite differences | — | The most common practice in biomechanics. | Needs uniform, gap-free sampling. Angle and velocity are not one representation, it is not periodic, and its edges are distorted. Not implemented. |
+
+**Evidence (§5).**
+- **Smooth band-limited truth.** Fourier is best (oracle angle 0.13°, velocity 2.8 °/s at σ = 0.5°), then the quintic spline (0.16°, 5.9 °/s), then the cubic (0.19°, 8.2 °/s).
+- **With an 18 ms transient.** The quintic spline is best or equal (0.22°, 15.1 °/s), then the cubic (0.22°, 15.5 °/s), then Fourier (0.23°, 16.4 °/s). Under GCV selection the spline advantage grows (16.3 against 19.1 °/s).
+- **Expectation for real data.** Real running kinematics contain impact-related features, so the transient case is the more realistic one.
+
+**Recommendation.** **(a)**, the periodic quintic spline with a third-derivative penalty.
+
+### Q3. Smoothing parameter and knots
+
+**What it controls.** How much smoothing is applied: λ (and n, the number of spline intervals).
+
+**Why it matters.** This is the bias/variance trade-off itself. With too little smoothing, noise enters θ̇: raw finite differences give 71–367 °/s errors. With too much, real features are removed and peak velocities are under-estimated: by 13–37 °/s near the angle-optimal λ on a 159 °/s transient, and more beyond it (§5 sweep). The best λ differs between coordinates (different noise and bandwidth) and between angle and velocity criteria.
+
+**Options.**
+
+| | Rule | Pros | Cons |
+|---|---|---|---|
+| (a) | GCV per coordinate per stride, over a pre-registered λ grid | Data-driven, with no noise estimate needed. Within 2–14 % of the oracle angle error in every benchmark case. Reproducible. | λ varies between strides, so part of the between-stride variability is smoothing variability. It slightly under-smooths velocities. It can fail on strongly correlated (non-white) errors such as soft-tissue artefact. |
+| (b) | GCV per coordinate pooled over all strides of a trial (one λ per coordinate) | Stable across strides, so variability reflects the gait. | Needs several strides, and pooled GCV is not implemented (a small extension). |
+| (c) | A fixed λ per coordinate, pre-registered | Fully reproducible and simple. | Arbitrary, and not adapted to the trial's noise. |
+| (d) | Discrepancy principle (choose λ so the RMS residual ≈ σ, with σ from static-trial IK noise) | Physically interpretable. | Needs a static-trial noise estimate per coordinate (σ via the IK Jacobian), which is not yet available. |
+
+**Knots.** n is chosen so the knot spacing is ≤ 10 ms (n = 70 at T = 0.7 s, or `ceil(T / 0.01)`). Above that resolution, results depend on λ, not n, since the penalty controls smoothness. The benchmark used n = 70.
+
+**Recommendation.**
+- **(a)** now, over the grid λ ∈ 10^[−16, −6] in half-decade steps (dimensionless; the oracle optimum of the quintic spline was 3e-12 to 3e-10 in the benchmark).
+- Report the `smoothing_sensitivity` sweep for every prescribed coordinate.
+- Run the GRF sensitivity to λ at one decade either side (spec §10 requires sensitivity to kinematic smoothing).
+- Move to (b) or (d) once real trials (and static-trial noise) are available.
+
+### Q4. Sample weighting
+
+**What it controls.** The relative influence of each IK frame on the fit.
+
+**Why it matters.** Frames with larger IK errors (marker dropout, poor marker fit) could be down-weighted. Weighting can also bias the fit if the weights correlate with gait phase, for example markers occluded only during stance.
+
+**Options.**
+
+| | Weighting | Pros | Cons |
+|---|---|---|---|
+| (a) | Uniform over valid (converged) frames | Simple and neutral. Consistent with BIO-03 P1 (uniform marker weights). Failed frames are already excluded. | Ignores the frame-to-frame IK quality. |
+| (b) | Inverse IK weighted cost per frame | Down-weights poorly fitted frames. | Ad hoc. Cost is not variance, and it can systematically down-weight specific gait phases. |
+| (c) | Inverse per-coordinate IK variance from the marker-noise covariance `σ_m² (Jᵀ W J)⁻¹` | Statistically principled. | Needs a marker-noise estimate from static trials, which is not yet available. |
+
+**Recommendation.** **(a)**. Revisit with (c) once static-trial marker noise is estimated, as for the BIO-03 marker weights. Weights must never be tuned against GRFs.
+
+### Q5. Secular (drift) terms for root coordinates
+
+**What it controls.** Whether a coordinate is fitted as strictly periodic or as periodic plus a linear trend.
+
+**Why it matters.**
+- Overground, `pelvis_tx` advances by about `V T` per stride, and forcing it to be periodic would be wrong.
+- On a treadmill, the lab-frame pelvis is nominally periodic (spec §7), but runners wander slowly. Forcing strict periodicity would hide that wander in the residuals; fitting it would report it.
+- Joint angles and `pelvis_tilt` (with zero net rotation, spec §7) should be periodic.
+- These are fits of non-prescribed root coordinates (see the background above), so the choice affects diagnostics and initial guesses, not the prescribed θ.
+
+**Options.**
+- (a) **Overground:** `pelvis_tx` with drift; everything else strictly periodic. **Treadmill:** everything strictly periodic.
+- (b) As (a), but `pelvis_tx` also gets a drift term on the treadmill, with the fitted rate reported as a periodicity diagnostic (expected ≈ 0).
+- (c) Drift on all three root coordinates.
+
+**Recommendation.** **(b)**. This revises the earlier recommendation, which was (a). It reports treadmill wander instead of hiding it in residuals. Also:
+- the fitted overground drift rate is compared with the independently measured speed V and reported, never imposed (spec §7);
+- `pelvis_ty` stays strictly periodic (level ground);
+- all joint angles and `pelvis_tilt` stay strictly periodic.
+
+### Q6. Acceptable fit error and quality flags
+
+**What it controls.** When a fitted stride is reported as questionable.
+
+**Why it matters.** The periodic fit always returns something. Spec §7 requires smoothing and periodic-fit distortion to be reported, and nonzero residuals must not be hidden. Thresholds decide which strides are flagged for attention. Strides are flagged, never silently dropped or corrected.
+
+**Proposed flags (flag, never fail), each with its rationale:**
+
+| Flag | Threshold | Rationale |
+|---|---|---|
+| RMS residual, angles | > 2° | Above typical marker-based IK noise (about 1–2°). It indicates over-smoothing, a non-periodic stride or a wrong `T`. |
+| RMS residual, translations | > 5 mm | The same reasoning for the pelvis translations. |
+| Largest gap | > 10 % of the stride (about 70 ms) | Longer than the knot spacing by a large factor, so the fit there is penalty-driven, not data-driven. |
+| Boundary end mismatch | Residual at the two stride ends > 3× the RMS residual | Detects a wrong `T` or a non-stationary stride. Computed from the reported residuals; a dedicated metric would be added. |
+| Stride-duration scatter | Duration differs from the trial median by > 3 % | Detects detector errors or genuine gait changes. |
+| Fitted value outside the template range | Any frame (§33.1 S6(a)) | Counted and reported, never clamped. |
+| Continuity order of the family | ≥ 2 | Velocity is C¹ or smoother; met by every candidate, and C⁴ for the recommendation. |
+
+**Recommendation.** Adopt these as provisional reporting flags now. The final acceptance thresholds belong to D13 (fit) and D17 (numerical acceptance) after the first real trials.
+
+### Q7. Which strides are prescribed
+
+**What it controls.** Whether the simulation prescribes one representative stride, each stride separately, or an average.
+
+**Why it matters.** Spec §11 assumes a complete stride can be approximated as periodic, with stride variability reported rather than removed. Averaging strides reduces noise but creates a stride that never happened, and can blur phase-varying features.
+
+**Options.**
+- (a) Fit and simulate each complete stride separately, and report the variability of θ, θ̇ and the predicted GRF.
+- (b) One representative stride, chosen by a pre-registered kinematic criterion (e.g. the median stride duration).
+- (c) An ensemble fit over several strides with a common periodic shape (phase-normalized). Not implemented.
+
+**Recommendation.** **(a)**, as implemented by `fit_strides` and `stride_variability`, with the choice of which strides to pre-register fixed before any validation outcome is inspected (spec §10).

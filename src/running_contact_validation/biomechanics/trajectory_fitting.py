@@ -277,14 +277,25 @@ class StrideWindow:
 
 
 def coordinate_extremum_events(history: CoordinateHistory, coordinate: str, kind: Literal["max", "min"],
-                               min_separation_s: float) -> np.ndarray:
+                               min_separation_s: float, refine_half_width_s: float | None = None) -> np.ndarray:
     """Candidate kinematic event times: local extrema of one raw IK coordinate.
 
     A sample is an event if it is valid, both neighbours are valid, it is a
-    strict local maximum (``kind="max"``) or minimum and no larger (smaller)
-    valid sample lies within ``min_separation_s``. The time is refined by the
+    strict local maximum (``kind="max"``) or minimum, and no larger (smaller)
+    valid sample lies within ``min_separation_s`` of it (so noise ripples
+    away from the true extremum are rejected; ties are resolved by keeping
+    the first selected). Samples closer than ``min_separation_s`` to either
+    end of the record are never events, because their dominance cannot be
+    verified. The time is refined by the
     vertex of the parabola through the three samples (exact for irregular
-    spacing). Uses only the coordinate history; no force data exist here.
+    spacing). With ``refine_half_width_s`` the vertex is instead that of the
+    least-squares quadratic through every valid sample within
+    ``+-refine_half_width_s`` of the selected sample, which averages noise
+    over the peak (falls back to the sample time if that quadratic is not
+    concave/convex as required or its vertex lies outside the window). A
+    systematic offset of the refined time from the true extremum (asymmetric
+    peaks) is the same every stride and cancels in the stride duration. Uses only the coordinate history; no force
+    data exist here.
 
     This is one **candidate** event definition for benchmarking, not an
     approved stride convention (D13).
@@ -293,14 +304,22 @@ def coordinate_extremum_events(history: CoordinateHistory, coordinate: str, kind
         raise TrajectoryFitError("kind must be 'max' or 'min'")
     if not min_separation_s > 0.0:
         raise TrajectoryFitError("min_separation_s must be positive")
+    if refine_half_width_s is not None and not refine_half_width_s > 0.0:
+        raise TrajectoryFitError("refine_half_width_s must be positive")
     y, ok = history.column(coordinate)
     s = 1.0 if kind == "max" else -1.0
     z = s * np.asarray(y, float)
     t = history.timestamps_s
+    zv = np.where(ok, z, -np.inf)
     cand = []
     for k in range(1, t.size - 1):
+        if t[k] - min_separation_s < t[0] or t[k] + min_separation_s > t[-1]:
+            continue  # dominance window truncated by the record end: cannot be verified
         if ok[k - 1] and ok[k] and ok[k + 1] and z[k] > z[k - 1] and z[k] >= z[k + 1]:
-            cand.append(k)
+            lo = np.searchsorted(t, t[k] - min_separation_s, side="left")
+            hi = np.searchsorted(t, t[k] + min_separation_s, side="right")
+            if z[k] >= zv[lo:hi].max():  # dominant within +-min_separation_s (rejects noise ripples)
+                cand.append(k)
     cand.sort(key=lambda k: -z[k])
     chosen: list[int] = []
     for k in cand:
@@ -308,6 +327,15 @@ def coordinate_extremum_events(history: CoordinateHistory, coordinate: str, kind
             chosen.append(k)
     out = []
     for k in sorted(chosen):
+        if refine_half_width_s is not None:
+            sel = ok & (np.abs(t - t[k]) <= refine_half_width_s)
+            tc = t[sel] - t[k]
+            if tc.size >= 3:
+                a2, a1, _ = np.polyfit(tc, z[sel], 2)
+                dv = -a1 / (2.0 * a2) if a2 < 0.0 else math.inf
+                # a vertex outside the refinement window is not trusted: keep the sample time
+                out.append(t[k] + dv if abs(dv) <= refine_half_width_s else t[k])
+                continue
         t0, t1, t2 = t[k - 1], t[k], t[k + 1]
         z0, z1, z2 = z[k - 1], z[k], z[k + 1]
         den = (t0 - t1) * (t0 - t2) * (t1 - t2)

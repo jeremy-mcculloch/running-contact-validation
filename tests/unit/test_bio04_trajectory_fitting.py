@@ -403,7 +403,7 @@ def test_public_api_has_no_force_inputs():
 
 
 def test_kinematic_events_define_strides_and_variability():
-    t = np.arange(0.0, 3 * T + 0.05, 0.004)
+    t = np.arange(0.0, 4 * T, 0.004)  # the hip maximum at 0.175 s is within min_separation_s of the start
     h = history(t)
     ev = tf.coordinate_extremum_events(h, "hip_flexion_r", "max", min_separation_s=0.4)
     # true maximum of hip_flexion_r phase, from a dense grid
@@ -418,6 +418,47 @@ def test_kinematic_events_define_strides_and_variability():
     var = tf.stride_variability(fits)
     assert max(v["angle_rms_sd"] for v in var.values()) < 1e-6
     assert max(v["velocity_rms_sd"] for v in var.values()) < 1e-4
+
+
+def _hip_record(n_strides=5, dt=0.005):
+    t = np.arange(0.0, n_strides * T + 1e-9, dt)
+    return t, truth(t)[0]["hip_flexion_r"]
+
+
+def test_event_detector_rejects_noise_ripples_and_unverifiable_edge_events():
+    """Regression: noisy local maxima away from the true peak are not events (sigma = 2 deg)."""
+    t, y = _hip_record()
+    clean = tf.coordinate_extremum_events(history(t, y[:, None], names=("hip_flexion_r",), units=("rad",)),
+                                          "hip_flexion_r", "max", 0.5 * T)
+    # true peaks at 0.175 + k T; the first lies within min_separation_s of the record start
+    np.testing.assert_allclose(clean, 0.175 + T * np.arange(1, 5), atol=2e-3)
+    rng = np.random.default_rng(12)
+    raw_err, ref_err = [], []
+    for _ in range(50):
+        h = history(t, (y + rng.normal(0, math.radians(2.0), t.size))[:, None], names=("hip_flexion_r",),
+                    units=("rad",))
+        ev = tf.coordinate_extremum_events(h, "hip_flexion_r", "max", 0.5 * T)
+        ev_ref = tf.coordinate_extremum_events(h, "hip_flexion_r", "max", 0.5 * T, refine_half_width_s=0.1)
+        assert ev.size == clean.size and ev_ref.size == clean.size  # no spurious or missed events
+        raw_err.append(np.diff(ev) - T)
+        ref_err.append(np.diff(ev_ref) - T)
+    rms_raw = np.sqrt(np.mean(np.concatenate(raw_err) ** 2))
+    rms_ref = np.sqrt(np.mean(np.concatenate(ref_err) ** 2))
+    # least-squares refinement over the peak averages the noise (observed ~29 ms -> ~5 ms)
+    assert rms_ref < 0.4 * rms_raw and rms_ref < 0.010
+    with pytest.raises(tf.TrajectoryFitError, match="refine_half_width_s"):
+        tf.coordinate_extremum_events(h, "hip_flexion_r", "max", 0.5 * T, refine_half_width_s=0.0)
+
+
+def test_event_detector_skips_invalid_samples():
+    t, y = _hip_record(3)
+    valid = np.ones((t.size, 1), bool)
+    k = int(np.argmin(np.abs(t - (0.175 + T))))
+    valid[k - 1:k + 2] = False  # the samples at the second peak are missing
+    ev = tf.coordinate_extremum_events(history(t, np.where(valid, y[:, None], np.nan), valid,
+                                               names=("hip_flexion_r",), units=("rad",)),
+                                       "hip_flexion_r", "max", 0.5 * T)
+    assert np.all(np.abs(ev - (0.175 + T)) > 0.004)  # never reported at a missing sample
 
 
 def test_contralateral_phase_from_events():
