@@ -52,6 +52,28 @@ J(c) = Σ_i w_i (q(t_i) − y_i)² / Σ_i w_i  +  λ ∫_0^1 (d^m p/dτ^m)² dτ
 - The penalty Gram matrix is exact: diagonal `(2πk)^(2m)/2` for Fourier, and Gauss–Legendre with d+1 points per interval for splines.
 - The problem is solved as an augmented least-squares system with a rank check.
 
+### How each stride is made periodic (and what is not guaranteed)
+
+Periodicity is a property of the **fitted representation**, by construction. It is not a property of the data, and it is not obtained by post-processing.
+
+1. **The basis is periodic.** Each fitted coordinate is `q(t) = p(τ mod 1) + b (t − t0 − T/2)` with `τ = (t − t0)/T`.
+   - Every basis function of `p` has period 1 in τ: the Fourier terms `cos 2πkτ` and `sin 2πkτ`, or the periodic B-splines.
+   - The B-splines are wrapped: basis j is the cardinal B-spline evaluated at `(τ n − j) mod n` (`_spline_basis`). The splines that straddle τ = 0 continue on the other side of τ = 1.
+   - Any coefficient vector therefore gives `p(τ + 1) = p(τ)` exactly, with all derivatives. No constraint, endpoint matching or tapering is needed.
+2. **Smoothness at the join is part of the function.** The wrapped quintic B-splines make `p` C⁴ everywhere, including at τ = 0 ≡ 1. The stride boundary is an ordinary interior point of a closed loop. Angle, velocity, acceleration and the 3rd and 4th derivatives match at `t0` and `t0 + T`.
+3. **Drift is the only allowed non-periodicity.** For `pelvis_tx` (approved Q5), `q(t0 + T) − q(t0) = b T` exactly, while its velocity and higher derivatives are periodic. Every other coordinate has no drift term.
+4. **It is verified, not assumed.**
+   - `boundary_continuity` evaluates exact one-sided limits at both ends. The end side uses the polynomial piece that ends at τ = 1, not a finite offset.
+   - The tests require jumps ≤ 1e-9 · T^(−r) for derivative orders r = 0..4, and a measurably non-zero jump at r = 5, so the declared order is exact.
+   - The test of the periodic extension checks `q(t + T) − q(t)` = drift across the boundary.
+   - These jumps are in every report (`boundary_jumps`).
+5. **One complete stride needs no left/right mapping.** Over one complete stride, each leg goes through exactly one full cycle, so every coordinate, left and right alike, is T-periodic on its own. The foot-exchange mapping (`q_r(t + T/2) ↔ q_l(t)`) would be needed only for half-stride (single-step) fits, which are not used. That mapping is reported by `bilateral_asymmetry`, not imposed.
+
+**What is not guaranteed, and how it is handled:**
+- **The measured stride is never exactly periodic.** The ends differ (stride-to-stride variability, drift in the pose, a slightly wrong T). The least-squares fit absorbs the difference as residuals, concentrated at the stride ends. Nothing is forced to agree.
+- **This distortion is reported.** Per coordinate: residual RMS and maximum, `end_mismatch` (the residual at the first and last samples), and the Q6 flags `end_mismatch` (> 3× RMS) and `rms_residual`. Per trial: the stride-duration scatter (> 3 % from the median). §5 quantifies the distortion caused by a wrong T. §7 Q6 shows that the end-mismatch flag catches only gross T errors, so the duration flag is the sensitive check.
+- **This is joint-coordinate periodicity only.** Periodicity of the global dynamic state (COM position and velocity, φ, H, and the shoe states) is a separate requirement. It is handled by the least-squares periodic shooting of spec §7 (D06), whose residuals are reported. It is not imposed by BIO-04. A periodic θ(t) is the precondition for that problem to be posed.
+
 ### Derivatives
 
 ```
