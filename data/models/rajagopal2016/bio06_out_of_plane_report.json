@@ -1,0 +1,195 @@
+{
+ "schema": "bio06-out-of-plane/1",
+ "model": "data/models/rajagopal2016/Rajagopal2016.osim (unscaled template, approved configuration)",
+ "data": "synthetic sinusoidal stride; no participant or force data",
+ "stride_s": 0.7,
+ "samples": 141,
+ "motion_rad": {
+  "hip_flexion": {
+   "mean": 0.25,
+   "amplitude": 0.45,
+   "phase": 0.0
+  },
+  "knee_angle": {
+   "mean": 0.8,
+   "amplitude": 0.6,
+   "phase": -1.5
+  },
+  "ankle_angle": {
+   "mean": -0.05,
+   "amplitude": 0.3,
+   "phase": 0.8
+  }
+ },
+ "mtp_motion_rad": {
+  "mean": 0.0,
+  "phase": 0.4,
+  "amplitudes": [
+   0.0,
+   0.3
+  ]
+ },
+ "points_B_m": {
+  "proximal": [
+   [
+    -0.025,
+    0.02,
+    -0.005
+   ],
+   [
+    0.205,
+    0.0297308,
+    -0.03
+   ],
+   [
+    0.145,
+    0.02491,
+    0.059
+   ]
+  ],
+  "distal": [
+   [
+    0.0,
+    0.0,
+    0.0
+   ],
+   [
+    0.05,
+    -0.005,
+    -0.03
+   ],
+   [
+    0.04,
+    -0.005,
+    0.03
+   ]
+  ]
+ },
+ "note": "Angles relative to the first sample. Rate differences use second-order finite differences of the candidate angles (assessment only).",
+ "cases": {
+  "mtp_amplitude_0.0_rad": {
+   "proximal_r": {
+    "max_abs_z_excursion_m": 0.04818769256679714,
+    "z_excursion_range_m": 0.048358009054607694,
+    "max_tilt_rad": 0.22443758747349535,
+    "max_out_of_plane_omega_rad_s": 1.2648304191043085,
+    "max_abs_point_vz_m_s": 0.2590321369606675,
+    "max_angle_difference_rad": 0.008562166737371424,
+    "max_position_difference_m": 0.001263766734310638,
+    "max_abs_candidate_rate_minus_omega_z_rad_s": {
+     "axis_projection": 0.07000744728399866,
+     "euler_z_first": 0.021793130748450018,
+     "planar_procrustes": 0.05334197788837969
+    },
+    "max_abs_omega_z_rad_s": 9.142174959353014
+   },
+   "distal_r": {
+    "max_abs_z_excursion_m": 0.05392591901725345,
+    "z_excursion_range_m": 0.054169711065754966,
+    "max_tilt_rad": 0.22443758747349535,
+    "max_out_of_plane_omega_rad_s": 1.2648304191043085,
+    "max_abs_point_vz_m_s": 0.2897819000737863,
+    "max_angle_difference_rad": 0.01163552920304145,
+    "max_position_difference_m": 0.0009216171439830547,
+    "max_abs_candidate_rate_minus_omega_z_rad_s": {
+     "axis_projection": 0.07000744728399866,
+     "euler_z_first": 0.021793130748450018,
+     "planar_procrustes": 0.1228931423979347
+    },
+    "max_abs_omega_z_rad_s": 9.142174959353014
+   },
+   "proximal_l": {
+    "max_abs_z_excursion_m": 0.04754038872539842,
+    "z_excursion_range_m": 0.048358009054607694,
+    "max_tilt_rad": 0.21672608965786105,
+    "max_out_of_plane_omega_rad_s": 1.2648304191043085,
+    "max_abs_point_vz_m_s": 0.2590321369606675,
+    "max_angle_difference_rad": 0.006035789685107318,
+    "max_position_difference_m": 0.0013611124284592451,
+    "max_abs_candidate_rate_minus_omega_z_rad_s": {
+     "axis_projection": 0.029240949919961956,
+     "euler_z_first": 0.04262532811459341,
+     "planar_procrustes": 0.043428547694413844
+    },
+    "max_abs_omega_z_rad_s": 9.142174959353014
+   },
+   "distal_l": {
+    "max_abs_z_excursion_m": 0.05343565248246227,
+    "z_excursion_range_m": 0.05416971106575496,
+    "max_tilt_rad": 0.21672608965786105,
+    "max_out_of_plane_omega_rad_s": 1.2648304191043085,
+    "max_abs_point_vz_m_s": 0.2897819000737863,
+    "max_angle_difference_rad": 0.004513321234990819,
+    "max_position_difference_m": 0.0008600224969752483,
+    "max_abs_candidate_rate_minus_omega_z_rad_s": {
+     "axis_projection": 0.029240949919933534,
+     "euler_z_first": 0.042625328114564986,
+     "planar_procrustes": 0.032704698590238834
+    },
+    "max_abs_omega_z_rad_s": 9.142174959353014
+   }
+  },
+  "mtp_amplitude_0.3_rad": {
+   "proximal_r": {
+    "max_abs_z_excursion_m": 0.04818769256679714,
+    "z_excursion_range_m": 0.048358009054607694,
+    "max_tilt_rad": 0.22443758747349535,
+    "max_out_of_plane_omega_rad_s": 1.2648304191043085,
+    "max_abs_point_vz_m_s": 0.2590321369606675,
+    "max_angle_difference_rad": 0.008562166737371424,
+    "max_position_difference_m": 0.001263766734310638,
+    "max_abs_candidate_rate_minus_omega_z_rad_s": {
+     "axis_projection": 0.07000744728399866,
+     "euler_z_first": 0.021793130748450018,
+     "planar_procrustes": 0.05334197788837969
+    },
+    "max_abs_omega_z_rad_s": 9.142174959353014
+   },
+   "distal_r": {
+    "max_abs_z_excursion_m": 0.05328599536260185,
+    "z_excursion_range_m": 0.053425436670732934,
+    "max_tilt_rad": 0.28095760460102664,
+    "max_out_of_plane_omega_rad_s": 1.625626098682287,
+    "max_abs_point_vz_m_s": 0.28935850484059494,
+    "max_angle_difference_rad": 0.06003205428189906,
+    "max_position_difference_m": 0.0009486728157710459,
+    "max_abs_candidate_rate_minus_omega_z_rad_s": {
+     "axis_projection": 0.2509250499858391,
+     "euler_z_first": 0.2043539185949408,
+     "planar_procrustes": 0.5031165176453065
+    },
+    "max_abs_omega_z_rad_s": 7.172586053844983
+   },
+   "proximal_l": {
+    "max_abs_z_excursion_m": 0.04754038872539842,
+    "z_excursion_range_m": 0.048358009054607694,
+    "max_tilt_rad": 0.21672608965786105,
+    "max_out_of_plane_omega_rad_s": 1.2648304191043085,
+    "max_abs_point_vz_m_s": 0.2590321369606675,
+    "max_angle_difference_rad": 0.006035789685107318,
+    "max_position_difference_m": 0.0013611124284592451,
+    "max_abs_candidate_rate_minus_omega_z_rad_s": {
+     "axis_projection": 0.029240949919961956,
+     "euler_z_first": 0.04262532811459341,
+     "planar_procrustes": 0.043428547694413844
+    },
+    "max_abs_omega_z_rad_s": 9.142174959353014
+   },
+   "distal_l": {
+    "max_abs_z_excursion_m": 0.05272170954329001,
+    "z_excursion_range_m": 0.053425501524473513,
+    "max_tilt_rad": 0.24854795855691128,
+    "max_out_of_plane_omega_rad_s": 1.6256338801265495,
+    "max_abs_point_vz_m_s": 0.2893589262512375,
+    "max_angle_difference_rad": 0.03262542464401541,
+    "max_position_difference_m": 0.000821208318440149,
+    "max_abs_candidate_rate_minus_omega_z_rad_s": {
+     "axis_projection": 0.23165067404338702,
+     "euler_z_first": 0.2540612004092626,
+     "planar_procrustes": 0.18191940064184564
+    },
+    "max_abs_omega_z_rad_s": 7.172585910099384
+   }
+  }
+ }
+}

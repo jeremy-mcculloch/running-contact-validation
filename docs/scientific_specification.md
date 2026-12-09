@@ -1199,3 +1199,16 @@ Remaining gates:
 1. **Q7, which strides are prescribed:** open; see `docs/bio04_trajectory_fitting.md` §7.
 2. **Real data:** the precision of the hip-flexion event and the flag thresholds must be checked on the first real trials (D13/D17).
 3. **λ sensitivity of the predicted GRF:** to be reported once the coupled prediction exists (Section 10).
+
+## 39. PROPOSED decision update — two-rigid-body foot and two-region sole attachment (BIO-06, issue #33)
+
+**Status: PROPOSED, NOT APPROVED.** Issue #33 states that the researcher approved these choices in the BIO-06 design discussion. Under `CLAUDE.md` §4, issue text alone is not a recorded approval, and no approving GitHub comment was found when this was written. This section therefore takes effect only after the researcher explicitly confirms it on the BIO-06 pull request, and that comment is then cited here. Until then, Sections 6 and 30 (a single rigid foot–shoe attachment) remain the approved model. Details: `docs/bio06_foot_kinematics.md`.
+
+| Topic | Proposed choice | Scope / caveat |
+| --- | --- | --- |
+| Anatomical foot | Two rigid bodies per side: proximal `calcn` (calcaneus, midfoot and metatarsals; project id `rearfoot_{r,l}`) and distal `toes` (phalanges), joined by the existing oblique MTP pin `mtp_angle_{r,l}` (`theta.mtp_{r,l}`). | No independent metatarsal articulation and no extra foot DOFs. The 3D OpenSim transforms are used unplanarized (Section 33). |
+| Foot–sole boundary | The complete upper-facing sole boundary is partitioned exactly once into proximal rigid (`X_1 ≤ s_a`), transition and distal rigid (`X_1 ≥ s_b`) regions. The rigid regions follow the `calcn` and `toes` planar attachment motions exactly. In the transition, the displacement `u = (1 − w) u_p + w u_d` of the two rigid fields is blended at the same registered reference point, with the quintic smoothstep `w`. | This would supersede the single rigid attachment of Sections 6 and 30 once a backend implements it. It is an idealized kinematic boundary condition: no plantar contact, soft tissue, upper or insole, slip or separation. Outsole contact is unchanged. `s_a` and `s_b` are deferred to the static registration. The choice `s = X_1` is to be confirmed. |
+| Reaction transfer (Phase 3) | Virtual work: `Q_k = Σ_j G_jkᵀ f_j`, which splits each transition-node force `(1 − w) : w`. Global force and moment balance hold exactly. | The lift to the 3D bodies depends on the D12 projection rule. |
+| MTP status | MTP is `estimated` with toe-segment markers; otherwise it is `unobserved` and held at 0 for IK only (`fixed_for_IK`). An unobserved MTP is never prescribed as a physical trajectory; in Phase 3 it becomes a dynamic coordinate with a passive law that is still to be selected. | No GRF, moment, COP or event data are used. Anatomical MTP stiffness is kept separate from the FE shoe bending resistance. |
+
+Open gates: the D12 3D-to-2D projection (options and a recommendation in `docs/bio06_foot_kinematics.md` §7); the numerical registration transforms and partition; MTP observability for the dataset markers; the passive MTP law (Phase 3).
