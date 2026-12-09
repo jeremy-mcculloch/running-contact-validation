@@ -15,6 +15,7 @@ All data are synthetic; nothing here reads force data.
 from __future__ import annotations
 
 import ast
+import importlib.util
 import json
 import pathlib
 import sys
@@ -603,3 +604,143 @@ def test_prediction_side_module_does_not_import_validation_force_data():
     mods += [a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names]
     assert not [m for m in mods if "validation." in m.replace("running_contact_validation", "")]
     assert "force_data" not in src
+
+
+# ---------------------------------------------------------------------------
+# Centroidal momentum matrix, COM-state evaluation, inertia cross-check,
+# live OpenSim (incorporated after the PR #54 review, cf. PR #53)
+# ---------------------------------------------------------------------------
+
+
+def test_centroidal_momentum_matrix_and_com_jacobian(model):
+    rng = np.random.default_rng(67)
+    for _ in range(4):
+        q, qd = random_state(model, rng)
+        s = model.state(q, qd)
+        qdv = np.array([qd[c] for c in model.coordinates])
+        A, J = s.centroidal_momentum_matrix, s.com_jacobian
+        assert A.shape == J.shape == (3, 16)
+        assert np.allclose(A @ qdv, s.angular_momentum_kg_m2_s, atol=1e-12)
+        assert np.allclose(J @ qdv, s.quantities.com_velocity_m_s, atol=1e-13)
+        j = model.coordinates.index("pelvis_tilt")
+        assert np.allclose(A[:, j], s.quantities.composite_inertia_kg_m2 @ E_Z, atol=1e-12)
+        shape = qdv.copy()
+        shape[j] = 0.0
+        assert np.allclose(A @ shape, s.quantities.shape_momentum_kg_m2_s, atol=1e-12)
+        for c in ("pelvis_tx", "pelvis_ty"):  # translation rates carry no momentum about the COM
+            assert np.abs(A[:, model.coordinates.index(c)]).max() < 1e-13
+            assert np.allclose(J[:, model.coordinates.index(c)], np.eye(3)[[0, 1][c == "pelvis_ty"]], atol=1e-14)
+
+
+def test_zero_internal_rates_give_zero_shape_momentum(model):
+    q, _ = random_state(model, np.random.default_rng(71))
+    qd = {c: 0.0 for c in model.coordinates}
+    qd.update(pelvis_tilt=2.3, pelvis_tx=4.0, pelvis_ty=-0.5)
+    s = model.state(q, qd)
+    assert np.abs(s.quantities.shape_momentum_kg_m2_s).max() < 1e-13
+    assert np.allclose(s.angular_momentum_kg_m2_s, s.quantities.composite_inertia_kg_m2 @ E_Z * 2.3, atol=1e-12)
+
+
+def test_state_from_com_recovers_root_translation(model):
+    rng = np.random.default_rng(73)
+    q, qd = random_state(model, rng)
+    ref = model.state(q, qd)
+    names = [c for c in model.coordinates if c not in ("pelvis_tilt", "pelvis_tx", "pelvis_ty")]
+    th, thd = {c: q[c] for c in names}, {c: qd[c] for c in names}
+    s = model.state_from_com(th, thd, q["pelvis_tilt"], qd["pelvis_tilt"], ref.quantities.com_m[:2],
+                             ref.quantities.com_velocity_m_s[:2])
+    for c in ("pelvis_tx", "pelvis_ty"):
+        i = model.coordinates.index(c)
+        assert s.kinematics.q[i] == pytest.approx(q[c], abs=1e-14)
+        assert s.kinematics.qdot[i] == pytest.approx(qd[c], abs=1e-13)
+    other = model.state_from_com(th, thd, q["pelvis_tilt"], qd["pelvis_tilt"], [12.0, 0.95], [3.5, 0.1])
+    assert np.allclose(other.quantities.com_m[:2], [12.0, 0.95], atol=1e-14)
+    assert np.allclose(other.quantities.com_velocity_m_s[:2], [3.5, 0.1], atol=1e-13)
+    assert np.allclose(other.quantities.rho_m, ref.quantities.rho_m, atol=1e-13)
+    assert other.effective_inertia_kg_m2 == pytest.approx(ref.effective_inertia_kg_m2, rel=1e-13)
+    assert other.shape_momentum_z == pytest.approx(ref.shape_momentum_z, abs=1e-12)
+    with pytest.raises(sk.SegmentKinematicsError, match="theta must give exactly"):
+        model.state_from_com({**th, "pelvis_tx": 0.0}, thd, 0.0, 0.0, [0, 1], [0, 0])
+
+
+def test_scaled_model_typed_segments_must_match_its_osim(scaled):
+    import dataclasses
+
+    b = "femur_r"
+    seg = dataclasses.replace(scaled.segments[b], mass_kg=scaled.segments[b].mass_kg * (1 + 1e-9))
+    tampered = dataclasses.replace(scaled, segments={**scaled.segments, b: seg})
+    with pytest.raises(sk.SegmentKinematicsError, match="differ from its .osim"):
+        sk.SegmentKinematicModel(tampered)
+
+
+def _vec3(v) -> np.ndarray:
+    """Copy a SimTK Vec3 element-wise (``to_numpy`` of a temporary can read freed memory)."""
+    return np.array([v.get(i) for i in range(3)], dtype=float)
+
+
+@pytest.mark.skipif(importlib.util.find_spec("opensim") is None, reason="opensim not installed")
+def test_scaled_model_matches_live_opensim(scaled, model, tmp_path):
+    """The non-uniformly scaled (affine-inertia) model evaluated directly by OpenSim 4.6."""
+    import opensim as osim
+
+    om = osim.Model(str(scaled.write_osim(tmp_path / "scaled.osim")))
+    state = om.initSystem()
+    cs = om.getCoordinateSet()
+    matter = om.getMatterSubsystem()
+    rng = np.random.default_rng(79)
+    for _ in range(3):
+        q, qd = random_state(model, rng)
+        full = {**sk.APPROVED_FIXED_COORDINATES, **q}
+        for i in range(cs.getSize()):
+            cs.get(i).setLocked(state, False)
+        for name, val in full.items():
+            cs.get(name).setValue(state, val, False)
+            cs.get(name).setSpeedValue(state, qd.get(name, 0.0))
+        for side in ("r", "l"):  # the coupler: beta = knee angle (LinearFunction 1, 0)
+            cs.get(f"knee_angle_{side}_beta").setValue(state, full[f"knee_angle_{side}"], False)
+            cs.get(f"knee_angle_{side}_beta").setSpeedValue(state, qd[f"knee_angle_{side}"])
+        om.realizeVelocity(state)
+        s = model.state(q, qd)
+        assert np.allclose(s.quantities.com_m, _vec3(om.calcMassCenterPosition(state)), atol=ROUND_OFF_POSE)
+        assert np.allclose(s.quantities.com_velocity_m_s, _vec3(om.calcMassCenterVelocity(state)),
+                           atol=ROUND_OFF_RATE)
+        mom = matter.calcSystemCentralMomentum(state)  # keep the SWIG object alive while copying
+        H = _vec3(mom.get(0))
+        assert np.allclose(s.angular_momentum_kg_m2_s, H, atol=ROUND_OFF_H)
+        assert om.getTotalMass(state) == pytest.approx(s.quantities.total_mass_kg, rel=1e-14)
+        for i in range(om.getBodySet().getSize()):
+            b = om.getBodySet().get(i)
+            k = s.kinematics.index(b.getName())
+            assert np.allclose(s.kinematics.omega_rad_s[k], _vec3(b.getAngularVelocityInGround(state)),
+                               atol=ROUND_OFF_RATE)
+            assert np.allclose(s.kinematics.p_LB_m[k], _vec3(b.getTransformInGround(state).p()),
+                               atol=ROUND_OFF_POSE)
+
+
+def test_planar_two_segment_closed_form_ieff_and_h():
+    """Base + link on a sagittal pin: I_eff = I1 + I2 + mu d^2, h_z = (I2 + mu d.s) theta_dot."""
+    m1, m2 = 4.0, 1.5
+    i1, i2 = np.diag([0.02, 0.03, 0.05]), np.diag([0.01, 0.015, 0.02])
+    c1, c2 = np.array([0.05, -0.02, 0.0]), np.array([0.0, -0.25, 0.0])
+    joint = np.array([0.1, -0.3, 0.0])  # in the base frame; the link frame origin sits at the joint
+    xml = fx.model_xml([fx.body_xml("base", m1, c1, i1), fx.body_xml("link", m2, c2, i2)],
+                       [fx.root_joint("base"), fx.pin_joint("pin", "base", "link", "q", joint, (0, 0, 0))])
+    m = sk.SegmentKinematicModel(xml, fixed_coordinates={"root_list": 0.0, "root_rot": 0.0, "root_tz": 0.0},
+                                 root_rotation="root_tilt")
+    mu = m1 * m2 / (m1 + m2)
+    for phi, th, phid, thd in ((0.0, 0.0, 0.0, 1.0), (0.4, -0.7, 1.3, 2.5), (-1.1, 1.9, -0.6, -3.0)):
+        q = {"root_tilt": phi, "root_tx": 0.3, "root_ty": 1.0, "q": th}
+        qd = {"root_tilt": phid, "root_tx": 0.7, "root_ty": -0.2, "q": thd}
+        s = m.state(q, qd)
+        rz = Rotation.from_rotvec(E_Z * phi).as_matrix()
+        r1 = rz @ c1
+        sl = rz @ Rotation.from_rotvec(E_Z * th).as_matrix() @ c2  # link COM relative to the joint
+        d = rz @ joint + sl - r1  # COM2 - COM1
+        assert s.effective_inertia_kg_m2 == pytest.approx(i1[2, 2] + i2[2, 2] + mu * d @ d, rel=1e-14)
+        assert s.shape_momentum_z == pytest.approx((i2[2, 2] + mu * d @ sl) * thd, abs=1e-13)
+        assert s.quantities.angular_momentum_z == pytest.approx(
+            s.effective_inertia_kg_m2 * phid + (i2[2, 2] + mu * d @ sl) * thd, abs=1e-13)
+        x, v, jac = s.station_relative_to_com("link", [0.0, -0.4, 0.0])
+        x_abs, v_abs, _ = s.kinematics.station("link", [0.0, -0.4, 0.0])
+        assert np.allclose(x, x_abs - s.quantities.com_m) and np.allclose(v, v_abs - s.quantities.com_velocity_m_s)
+        assert np.allclose(jac[:, [1, 2]], 0.0, atol=1e-15)  # root translations do not move COM-relative points

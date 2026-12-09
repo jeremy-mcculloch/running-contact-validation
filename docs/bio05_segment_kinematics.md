@@ -120,6 +120,21 @@ Segment-level bookkeeping comes from `InertialQuantities.segment_*` and `HumanBo
 
 Phase 3 coupling can add shoe contributions from this table without double counting.
 
+**Coupling-level outputs.** `HumanBodyState` also carries:
+- `com_jacobian`, `J_C = Σ m_i J_v,i / M`, so that `v_C = J_C q̇`;
+- `centroidal_momentum_matrix`, `A = Σ [I_i^L J_ω,i + m_i [ρ_i]_× (J_v,i − J_C)]`, so that:
+  - `H_C = A q̇`,
+  - `h = A q̇_shape`,
+  - `A[:, φ] = I_C e_z`,
+  - the root-translation columns are zero;
+- `station_relative_to_com(body, x_B)`, the COM-relative position, velocity and Jacobian of a body-fixed point. These are the COM-relative foot transforms of spec §4.
+
+**Evaluation from the global state.** `state_from_com(θ, θ̇, φ, φ̇, c_xy, v_xy)` evaluates the model from the §4 global state.
+- `pelvis_tx/ty` and their rates are **recovered** from the COM-relative pelvis transform, as §33 requires.
+- The method checks that the root translations are unit-slope translations along `x_L` and `y_L`.
+- It then uses the exact relation `c(q) = c_0(θ, φ) + t`.
+- It imposes no COM correction: the returned COM equals the given one to round-off.
+
 **Residual oracle.** `residual_angular_momentum_oracle` is for verification only and is never used for `h`. It uses:
 - only the position-level evaluator;
 - 4th-order central differences of the body poses along a smooth synthetic trajectory;
@@ -157,8 +172,10 @@ The report values come from `uv run python scripts/bio05_verification_report.py`
 | `I_eff` over 200 running-envelope configurations | positivity | 8.92 to 12.23 kg m² |
 | `I_C` principal moments | positive definite and triangle inequality | min/max ≥ 0.119, triangle excess ≤ −0.096 |
 | Default-pose `I_eff`, unscaled template | — | 13.755 kg m² |
+| `A q̇ − H_C` and `A[:, φ] − I_C e_z`, 10 states | identity | 7.1e-15 and 3.6e-15 |
+| `state_from_com`: recovered `pelvis_tx/ty` and their rates | round trip | 3.3e-16 m and 8.9e-16 m/s |
 
-The unit tests (`tests/unit/test_bio05_segment_kinematics.py`, 27 tests) cover every acceptance criterion of issue #32:
+The unit tests (`tests/unit/test_bio05_segment_kinematics.py`, 33 tests) cover every acceptance criterion of issue #32:
 
 - **Single rigid body.** COM, `I_L`, `H = I_L ω` (including off-diagonal terms), `I_eff` and `h` match closed forms written with SciPy rotations.
 - **Articulated chains.** A five-body synthetic chain has two oblique pins, a weld, and a spline/coupler body driven by a dependent coordinate. Its poses and angular velocities match an independent SciPy forward model. Its COM, `v_C` and `H_C` match independent mass-weighted sums.
@@ -170,18 +187,52 @@ The unit tests (`tests/unit/test_bio05_segment_kinematics.py`, 27 tests) cover e
 - **Admissibility.** `I_eff > 0`. Each `I_i^L` and `I_C` is symmetric, positive definite and satisfies the triangle inequality. `Σ m ρ̇ = 0` and `Σ m ρ = 0`, and the segment contributions sum to the totals.
 - **Bookkeeping.** All 22 bodies are counted exactly once. BIO-02 values are consumed bit-identically. Missing, extra (shoe) and duplicate bodies are rejected. Dependent and fixed coordinates are rejected as inputs. The patella follows the knee, and `pro_sup` is held at 1.48353 rad.
 - **Out-of-range frames.** These are counted with their times and never clamped.
+- **Two-segment closed form.** A planar base and link give `I_eff = I₁ + I₂ + μ d²` and `h_z = (I₂ + μ d·s) θ̇`.
+- **Live OpenSim 4.6.** The non-uniformly scaled model, with affine inertias, is compared directly with OpenSim (COM, `v_C`, `H_C`, total mass, every body's `ω` and origin). The test is skipped if `opensim` is not importable. It runs in CI, since `opensim` is a project dependency.
+- **Coupling API.** `A` and `J_C` identities hold. Zero internal rates give `h = 0`. `state_from_com` recovers the root translation. A ScaledModel whose typed segments differ from its own `.osim` is rejected.
 - **Trajectories and data isolation.** The trajectory API matches single-state evaluation and works with a BIO-04 fit. The module imports nothing from `running_contact_validation.validation`.
 
 ### Test commands and results
 
 ```bash
-uv run pytest tests/unit/test_bio05_segment_kinematics.py -q   # 27 passed
+uv run pytest tests/unit/test_bio05_segment_kinematics.py -q   # 33 passed
 uv run pytest -q                                              # full suite (see PR for the count)
 uv run ruff check .                                           # All checks passed!
 uv run python scripts/bio05_verification_report.py            # writes the JSON report
 ```
 
-OpenSim itself is not run by these tests. Agreement is checked against the committed OpenSim 4.6 reference states, which `scripts/bio00_opensim_reference.py` generated in BIO-00.
+Agreement is checked against the committed OpenSim 4.6 reference states, which `scripts/bio00_opensim_reference.py` generated in BIO-00. When `opensim` is importable, it is also checked against OpenSim 4.6 directly.
+
+### Acceptance-criteria traceability (issue #32)
+
+| Criterion | Test(s) |
+| --- | --- |
+| Single rigid body: COM, inertia, angular momentum, `I_eff` | `test_single_rigid_body_recovers_com_inertia_momentum_and_ieff` |
+| Two- and multi-segment models vs independent mass-weighted sums | `test_planar_two_segment_closed_form_ieff_and_h`, `test_two_and_multi_segment_chain_matches_independent_mass_weighted_sums` |
+| Direct vs residual oracle | `test_direct_shape_momentum_agrees_with_residual_oracle` |
+| 3D oblique axis with off-diagonal inertia | `test_oblique_axis_case_recovers_analytic_momentum_with_off_diagonal_inertia` |
+| Full vector under rigid rotation; sagittal projection is the `z` component | `test_common_rigid_rotation_about_z_transforms_vectors_and_tensors`, `test_common_rigid_rotation_out_of_plane_full_vector`, `test_model_independent_core_is_rotation_covariant` |
+| Common translation | `test_common_rigid_translation`, `test_state_from_com_recovers_root_translation` |
+| Jacobian / OpenSim velocities vs FD | `test_jacobian_velocities_agree_with_finite_differences`, `test_spline_and_coupler_derivatives_are_analytic`, `test_full_model_matches_opensim_reference`, `test_scaled_model_matches_live_opensim`, `test_scaled_model_matches_bio00_complex_step_evaluator` |
+| `I_eff > 0`; inertia tensors admissible | `test_ieff_positive_inertias_admissible_and_relative_momentum_zero` |
+| `Σ m_i ρ̇_i = 0` | same test |
+| Every body counted exactly once | `test_every_body_counted_exactly_once_and_bio02_values_consumed_unchanged`, `test_inertial_set_rejects_missing_extra_shoe_and_duplicate_bodies`, `test_scaled_model_typed_segments_must_match_its_osim` |
+| No shoe mass | `test_inertial_set_rejects_missing_extra_shoe_and_duplicate_bodies` (shoe body rejected); total mass equals subject mass |
+| Out-of-range frames counted and timed, never clamped | `test_out_of_range_frames_are_counted_and_timed_never_clamped` |
+| No validation force data | `test_prediction_side_module_does_not_import_validation_force_data` |
+
+### Relation to PR #53
+
+PR #53 was a closed parallel implementation of the same issue. After the review of PR #54 (review 6269246798), these parts of it were incorporated, re-implemented in this module's conventions:
+- the COM-state evaluation that recovers the root translation;
+- the centroidal momentum matrix and COM Jacobian;
+- the check that a ScaledModel's typed segments match its `.osim`;
+- a live-OpenSim comparison test;
+- a two-segment closed-form case;
+- a zero-shape-momentum case;
+- COM-relative station kinematics.
+
+One check was not adopted: PR #53 refuses a model in which any other root coordinate (for example `pelvis_list`) is free. The `I_C e_z φ̇ + h` decomposition stays exact as long as `φ` is the outermost root rotation, and this module checks that condition. Rejecting other free root coordinates would also block the out-of-plane rigid-rotation verification test. The approved configuration fixes those coordinates anyway (`APPROVED_FIXED_COORDINATES`).
 
 ## 6. Limitations and open items
 

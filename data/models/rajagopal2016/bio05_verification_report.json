@@ -130,5 +130,11 @@
   "I_C_max_triangle_excess_rel": -0.09627741019193677,
   "max_abs_sum_m_rho_dot_kg_m_s": 1.0158540675320182e-13,
   "segment_inertia_checks_passed": true
+ },
+ "coupling_api": {
+  "A_qdot_minus_H_kg_m2_s": 7.105427357601002e-15,
+  "A_phi_minus_I_C_e_z_kg_m2": 3.552713678800501e-15,
+  "com_state_root_translation_m": 3.3306690738754696e-16,
+  "com_state_root_rate_m_s": 8.881784197001252e-16
  }
 }

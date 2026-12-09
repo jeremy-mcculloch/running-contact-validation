@@ -79,6 +79,12 @@ off-diagonal inertia) and are exposed as diagnostics only (D01). ``I_eff`` and
 ``H_C,z - I_eff phi_dot`` is kept only as an independent verification oracle
 (:func:`residual_angular_momentum_oracle`), never as the definition of ``h``.
 
+Coupling outputs. :class:`HumanBodyState` also gives the COM Jacobian
+``J_C``, the centroidal momentum matrix ``A`` (``H_C = A qdot``) and
+COM-relative station kinematics; :meth:`SegmentKinematicModel.state_from_com`
+evaluates from the global state ``(x_C, y_C, v_x, v_y, phi, phi_dot)`` and
+``theta``, recovering ``pelvis_tx``/``pelvis_ty`` exactly (spec Sections 4, 33).
+
 Ownership. Subject-specific masses, COMs and inertias come from BIO-02
 (:class:`~.scaling.ScaledModel`) and are consumed unchanged; this module never
 rescales them. Force, moment, COP or force-derived data are not inputs.
@@ -420,7 +426,12 @@ class HumanBodyState:
     ``phi_dot_rad_s`` is the global pelvis rotation rate. ``root_momentum_per_
     rate`` is the Jacobian-based ``H_C`` per unit ``phi_dot`` (all other rates
     zero); it equals ``I_C e_z`` for the approved root joint and is kept as a
-    consistency diagnostic. All quantities are human-body only.
+    consistency diagnostic. ``com_jacobian`` ``(3, n_q)`` is ``J_C = sum_i m_i
+    J_v,i / M`` (``v_C = J_C qdot``). ``centroidal_momentum_matrix`` ``(3,
+    n_q)`` is ``A = sum_i [I_i^L J_omega,i + m_i [rho_i]_x (J_v,i - J_C)]``, so
+    ``H_C = A qdot``, ``h = A qdot_shape`` and ``A[:, phi] = I_C e_z``; it is
+    provided for later solver coupling (BIO-07). All quantities are human-body
+    only.
     """
 
     kinematics: SegmentKinematicState
@@ -428,6 +439,8 @@ class HumanBodyState:
     quantities: InertialQuantities
     phi_dot_rad_s: float
     root_momentum_per_rate: np.ndarray
+    com_jacobian: np.ndarray
+    centroidal_momentum_matrix: np.ndarray
     human_only: bool = True
 
     @property
@@ -441,6 +454,17 @@ class HumanBodyState:
     @property
     def angular_momentum_kg_m2_s(self) -> np.ndarray:
         return self.quantities.angular_momentum_kg_m2_s
+
+    def station_relative_to_com(self, body: str, location_B_m: Sequence[float]
+                                ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """COM-relative position, velocity and Jacobian ``(3, n_q)`` of a body-fixed point.
+
+        ``x - r_C``, ``v - v_C`` and ``J - J_C`` (human-only COM); this is the
+        COM-relative transform recomputed from ``theta`` and ``phi`` (spec Section 4).
+        """
+        x, v, jac = self.kinematics.station(body, location_B_m)
+        q = self.quantities
+        return x - q.com_m, v - q.com_velocity_m_s, jac - self.com_jacobian
 
     @property
     def decomposition_residual_z(self) -> float:
@@ -471,6 +495,18 @@ class HumanBodyState:
 # ---------------------------------------------------------------------------
 # The model
 # ---------------------------------------------------------------------------
+
+
+def _check_same_inertia(typed: HumanInertialSet, from_xml: HumanInertialSet) -> None:
+    """A BIO-02 ScaledModel's typed segments must equal the bodies of its own ``.osim``."""
+    if sorted(typed.bodies) != sorted(from_xml.bodies):
+        raise SegmentKinematicsError("ScaledModel segments differ from the bodies of its .osim")
+    for s in typed.segments:
+        x = from_xml.segment(s.body)
+        if not (math.isclose(s.mass_kg, x.mass_kg, rel_tol=1e-15, abs_tol=0.0)
+                and np.allclose(s.com_B_m, x.com_B_m, rtol=1e-15, atol=1e-18)
+                and np.allclose(s.inertia_B_kg_m2, x.inertia_B_kg_m2, rtol=1e-15, atol=1e-20)):
+            raise SegmentKinematicsError(f"body {s.body!r}: ScaledModel inertial data differ from its .osim")
 
 
 def _model_xml(model: Any) -> bytes:
@@ -506,8 +542,11 @@ class SegmentKinematicModel:
         self.kinematics = OsimKinematics(xml)
         kin = self.kinematics
         if inertia is None:
-            inertia = (HumanInertialSet.from_scaled_model(model) if hasattr(model, "segments")
-                       else HumanInertialSet.from_osim(xml))
+            if hasattr(model, "segments"):
+                inertia = HumanInertialSet.from_scaled_model(model)
+                _check_same_inertia(inertia, HumanInertialSet.from_osim(xml))
+            else:
+                inertia = HumanInertialSet.from_osim(xml)
         self.inertia = inertia
         self.bodies: tuple[str, ...] = tuple(jt.child.body for jt in kin.joints)
         if len(set(self.bodies)) != len(self.bodies):
@@ -698,7 +737,65 @@ class SegmentKinematicModel:
         unit[j] = 1.0
         per_rate = human_inertial_quantities(self.masses, self.inertia_B, k.R_LB, k.com_m, k.J_v @ unit,
                                              k.J_omega @ unit).angular_momentum_kg_m2_s
-        return HumanBodyState(k, self.inertia, quant, float(k.qdot[j]), per_rate)
+        j_c = np.einsum("n,nij->ij", self.masses, k.J_v) / quant.total_mass_kg
+        rho = quant.rho_m
+        a_mat = (np.einsum("nij,njk->ik", quant.inertia_L_kg_m2, k.J_omega)
+                 + np.einsum("n,nij->ij", self.masses,
+                             np.cross(rho[:, None, :], (k.J_v - j_c).transpose(0, 2, 1)).transpose(0, 2, 1)))
+        return HumanBodyState(k, self.inertia, quant, float(k.qdot[j]), per_rate, _ro(j_c), _ro(a_mat))
+
+    def state_from_com(self, theta: Mapping[str, float], theta_dot: Mapping[str, float], phi: float,
+                       phi_dot: float, com_xy_m: Sequence[float], com_velocity_xy_m_s: Sequence[float]
+                       ) -> HumanBodyState:
+        """Evaluate from the global state ``(x_C, y_C, v_x, v_y, phi, phi_dot)`` and prescribed ``theta``.
+
+        Spec Section 4/33: the root translations ``pelvis_tx``/``pelvis_ty`` are
+        **recovered** from the COM-relative pelvis transform, not prescribed.
+        For the approved root joint (translations along ``x_L``/``y_L`` with unit
+        slope, checked here) the human COM is ``c(q) = c_0(theta, phi) + (t_x,
+        t_y, 0)`` exactly, so ``t = c - c_0`` and ``t_dot = v - v_C0``. ``theta``
+        are all input coordinates except ``phi`` and the two root translations.
+        No COM correction is imposed: the returned state's COM equals the given
+        one to round-off. Human-body COM only (no shoe mass).
+        """
+        tr = self._root_translations()
+        names = tuple(c for c in self.coordinates if c != self.root_rotation and c not in tr)
+        for what, d in (("theta", theta), ("theta_dot", theta_dot)):
+            extra, missing = sorted(set(d) - set(names)), sorted(set(names) - set(d))
+            if extra or missing:
+                raise SegmentKinematicsError(f"{what} must give exactly {names}: extra {extra}, missing {missing}")
+        c = np.asarray(com_xy_m, dtype=float)
+        v = np.asarray(com_velocity_xy_m_s, dtype=float)
+        if c.shape != (2,) or v.shape != (2,) or not (np.all(np.isfinite(c)) and np.all(np.isfinite(v))):
+            raise SegmentKinematicsError("COM position and velocity must be finite (x, y) pairs")
+
+        def assemble(base: Mapping[str, float], root: float, t: Sequence[float]) -> dict[str, float]:
+            out = {k: float(x) for k, x in base.items()}
+            out[self.root_rotation] = float(root)
+            out.update(zip(tr, (float(x) for x in t), strict=True))
+            return out
+
+        s0 = self.state(assemble(theta, phi, (0.0, 0.0)), assemble(theta_dot, phi_dot, (0.0, 0.0)))
+        t = c - s0.quantities.com_m[:2]
+        tdot = v - s0.quantities.com_velocity_m_s[:2]
+        return self.state(assemble(theta, phi, t), assemble(theta_dot, phi_dot, tdot))
+
+    def _root_translations(self) -> tuple[str, str]:
+        """The root ``x_L``/``y_L`` translation inputs; checked to be unit-slope translations along ``L``."""
+        jt = next(j for j in self.kinematics.joints if self.root_rotation in j.coordinates)
+        found = []
+        for axis in (np.array([1.0, 0, 0]), np.array([0, 1.0, 0])):
+            ax = next((a for a in jt.axes[3:] if a.coordinate in self.coordinates
+                       and np.allclose(jt.parent.rotation @ (a.axis / np.linalg.norm(a.axis)), axis,
+                                       rtol=0.0, atol=ROOT_AXIS_ATOL)), None)
+            if ax is None or ax.function is None or ax.derivative is None or any(
+                    abs(ax.derivative(x) - 1.0) > 1e-15 or abs(ax.function(x) - x) > 1e-15 for x in (-1.0, 0.0, 2.0)):
+                raise SegmentKinematicsError("state_from_com needs unit-slope root translation inputs along x_L, y_L")
+            found.append(ax.coordinate)
+        users = [a.coordinate for j in self.kinematics.joints for a in j.axes]
+        if any(users.count(c) != 1 for c in found) or any(ind in found for ind, _ in self.kinematics.couplers.values()):
+            raise SegmentKinematicsError("root translations must drive only their own root axes")
+        return found[0], found[1]
 
     def trajectory(self, times_s: Sequence[float] | np.ndarray, q: np.ndarray, qdot: np.ndarray,
                    coordinates: Sequence[str] | None = None) -> HumanBodyTrajectory:

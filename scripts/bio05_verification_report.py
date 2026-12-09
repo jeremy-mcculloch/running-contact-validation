@@ -170,6 +170,32 @@ def invariance(model) -> dict:
     return out
 
 
+def coupling_api(model) -> dict:
+    """Centroidal momentum matrix and COM-state evaluation (root translations recovered)."""
+    rng = np.random.default_rng(67)
+    out = {"A_qdot_minus_H_kg_m2_s": 0.0, "A_phi_minus_I_C_e_z_kg_m2": 0.0,
+           "com_state_root_translation_m": 0.0, "com_state_root_rate_m_s": 0.0}
+    j = model.coordinates.index("pelvis_tilt")
+    names = [c for c in model.coordinates if c not in ("pelvis_tilt", "pelvis_tx", "pelvis_ty")]
+    for _ in range(10):
+        q, qd = _state(model, rng)
+        s = model.state(q, qd)
+        qdv = np.array([qd[c] for c in model.coordinates])
+        a = s.centroidal_momentum_matrix
+        out["A_qdot_minus_H_kg_m2_s"] = max(out["A_qdot_minus_H_kg_m2_s"],
+                                           float(np.abs(a @ qdv - s.angular_momentum_kg_m2_s).max()))
+        out["A_phi_minus_I_C_e_z_kg_m2"] = max(out["A_phi_minus_I_C_e_z_kg_m2"], float(np.abs(
+            a[:, j] - s.quantities.composite_inertia_kg_m2 @ E_Z).max()))
+        r = model.state_from_com({c: q[c] for c in names}, {c: qd[c] for c in names}, q["pelvis_tilt"],
+                                 qd["pelvis_tilt"], s.quantities.com_m[:2], s.quantities.com_velocity_m_s[:2])
+        for c in ("pelvis_tx", "pelvis_ty"):
+            i = model.coordinates.index(c)
+            out["com_state_root_translation_m"] = max(out["com_state_root_translation_m"],
+                                                      abs(r.kinematics.q[i] - q[c]))
+            out["com_state_root_rate_m_s"] = max(out["com_state_root_rate_m_s"], abs(r.kinematics.qdot[i] - qd[c]))
+    return out
+
+
 def admissibility(model) -> dict:
     rng = np.random.default_rng(37)
     i_eff, rel_mom, tri, pd = [], 0.0, -np.inf, np.inf
@@ -213,6 +239,7 @@ def main() -> None:
         "residual_oracle": residual_oracle(model),
         "invariance": invariance(model),
         "admissibility": admissibility(model),
+        "coupling_api": coupling_api(model),
     }
     args.out.write_text(json.dumps(report, indent=1) + "\n")
     print(json.dumps(report, indent=1))
