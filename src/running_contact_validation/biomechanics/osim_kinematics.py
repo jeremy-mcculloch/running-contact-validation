@@ -41,8 +41,13 @@ def _floats(text: str | None) -> np.ndarray:
     return np.array([float(t) for t in (text or "").split()], dtype=float)
 
 
-def _simm_spline(x: np.ndarray, y: np.ndarray) -> Callable[[float], float]:
-    """OpenSim ``SimmSpline`` (Forsythe-Malcolm-Moler cubic, linear extrapolation)."""
+def _simm_spline_coefficients(x: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """OpenSim ``SimmSpline`` (Forsythe-Malcolm-Moler cubic) coefficients ``(b, c, d)``.
+
+    On interval ``k`` the spline is ``y_k + b_k dx + c_k dx^2 + d_k dx^3``
+    (``dx = v - x_k``); outside ``[x_0, x_n]`` it is extrapolated linearly
+    with slope ``b_0`` / ``b_n``.
+    """
     n = len(x)
     if n < 4:
         raise UnsupportedModelFeature("SimmSpline with fewer than 4 knots")
@@ -75,6 +80,13 @@ def _simm_spline(x: np.ndarray, y: np.ndarray) -> Callable[[float], float]:
         c[i] = 3.0 * c[i]
     c[nm1] = 3.0 * c[nm1]
     d[nm1] = d[n - 2]
+    return b, c, d
+
+
+def _simm_spline(x: np.ndarray, y: np.ndarray) -> Callable[[float], float]:
+    """OpenSim ``SimmSpline`` (Forsythe-Malcolm-Moler cubic, linear extrapolation)."""
+    b, c, d = _simm_spline_coefficients(x, y)
+    n = len(x)
 
     def f(v: float) -> float:
         if v < x[0]:
@@ -86,6 +98,23 @@ def _simm_spline(x: np.ndarray, y: np.ndarray) -> Callable[[float], float]:
         return float(y[k] + dx * (b[k] + dx * (c[k] + dx * d[k])))
 
     return f
+
+
+def _simm_spline_derivative(x: np.ndarray, y: np.ndarray) -> Callable[[float], float]:
+    """Analytic first derivative of :func:`_simm_spline` (same interval rule)."""
+    b, c, d = _simm_spline_coefficients(x, y)
+    n = len(x)
+
+    def df(v: float) -> float:
+        if v < x[0]:
+            return float(b[0])
+        if v > x[-1]:
+            return float(b[-1])
+        k = min(max(int(np.searchsorted(x, v, side="right") - 1), 0), n - 2)
+        dx = v - x[k]
+        return float(b[k] + dx * (2.0 * c[k] + 3.0 * dx * d[k]))
+
+    return df
 
 
 _FUNCTION_TAGS = ("LinearFunction", "Constant", "SimmSpline", "MultiplierFunction")
@@ -108,6 +137,26 @@ def _function(elem: ET.Element) -> Callable[[float], float]:
         g = _function(inner[0])
         k = float(elem.findtext("scale") or "nan")
         return lambda v: k * g(v)
+    raise UnsupportedModelFeature(f"function type {tag}")
+
+
+def _function_derivative(elem: ET.Element) -> Callable[[float], float]:
+    """Analytic first derivative of the function parsed by :func:`_function`."""
+    tag = elem.tag
+    if tag == "LinearFunction":
+        a, _ = _floats(elem.findtext("coefficients"))
+        return lambda v: float(a)
+    if tag == "Constant":
+        return lambda v: 0.0
+    if tag == "SimmSpline":
+        return _simm_spline_derivative(_floats(elem.findtext("x")), _floats(elem.findtext("y")))
+    if tag == "MultiplierFunction":
+        inner = elem.find("function")
+        if inner is None or len(inner) != 1:
+            raise UnsupportedModelFeature("MultiplierFunction without one inner function")
+        dg = _function_derivative(inner[0])
+        k = float(elem.findtext("scale") or "nan")
+        return lambda v: k * dg(v)
     raise UnsupportedModelFeature(f"function type {tag}")
 
 
@@ -146,6 +195,7 @@ class _Axis:
     axis: np.ndarray
     coordinate: str | None
     function: Callable[[float], float] | None
+    derivative: Callable[[float], float] | None = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -199,7 +249,8 @@ class OsimKinematics:
                 if fe is None and any(c.tag.endswith(("Function", "Spline")) for c in ta):
                     raise UnsupportedModelFeature(f"{j.get('name')}: unsupported function")
                 axes.append(_Axis(_floats(ta.findtext("axis")), names[0] if names else None,
-                                  _function(fe) if fe is not None else None))
+                                  _function(fe) if fe is not None else None,
+                                  _function_derivative(fe) if fe is not None else None))
             joints.append(_Joint(j.get("name") or "", j.tag,
                                  frames[(j.findtext("socket_parent_frame") or "").strip()],
                                  frames[(j.findtext("socket_child_frame") or "").strip()],
@@ -215,6 +266,7 @@ class OsimKinematics:
                 pending.remove(jt)
         self.joints = tuple(ordered)
         self.couplers: dict[str, tuple[str, Callable[[float], float]]] = {}
+        self.coupler_derivatives: dict[str, Callable[[float], float]] = {}
         for c in model.find("ConstraintSet/objects") or []:
             if c.tag != "CoordinateCouplerConstraint":
                 raise UnsupportedModelFeature(c.tag)
@@ -226,7 +278,9 @@ class OsimKinematics:
                 raise UnsupportedModelFeature("only one-coordinate LinearFunction couplers are supported")
             if float(c.findtext("scale_factor") or 1.0) != 1.0:
                 raise UnsupportedModelFeature("non-identity coupler scale factor")
-            self.couplers[(c.findtext("dependent_coordinate_name") or "").strip()] = (ind[0], _function(fn_elem[0]))
+            dep_name = (c.findtext("dependent_coordinate_name") or "").strip()
+            self.couplers[dep_name] = (ind[0], _function(fn_elem[0]))
+            self.coupler_derivatives[dep_name] = _function_derivative(fn_elem[0])
         self.markers: dict[str, tuple[str, np.ndarray]] = {}
         for mk in model.find("MarkerSet/objects") or []:
             self.markers[mk.get("name") or ""] = (_socket_body(mk.findtext("socket_parent_frame")),
