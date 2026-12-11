@@ -32,11 +32,10 @@ never defaulted. An unobserved MTP channel refuses to be consumed as a
 physical prescribed trajectory (:meth:`MTPChannel.prescribed_trajectory`).
 No GRF, moment, COP or force-derived event enters any function here.
 
-The 3D-to-2D reduction of the attachment motion onto the 2D sole is **not**
-selected (D12 approval gate). :func:`out_of_plane_report` quantifies the
-out-of-plane motion and :func:`planar_projection_candidates` evaluates the
-candidate reductions for the assessment in ``docs/bio06_foot_kinematics.md``;
-neither is a production mapping.
+The approved 3D-to-2D reduction (D12, spec Section 40) is the weighted planar
+Procrustes map in :mod:`.foot_projection`. :func:`out_of_plane_report` and
+:func:`planar_projection_candidates` here are the assessment tools from
+``docs/bio06_foot_kinematics.md`` §7; they are not the production mapping.
 """
 
 from __future__ import annotations

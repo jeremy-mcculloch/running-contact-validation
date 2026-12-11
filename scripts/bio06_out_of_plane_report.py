@@ -23,6 +23,7 @@ import pathlib
 import numpy as np
 
 from running_contact_validation.biomechanics import foot_kinematics as fk
+from running_contact_validation.biomechanics import foot_projection as fp
 from running_contact_validation.biomechanics import segment_kinematics as sk
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -74,8 +75,40 @@ def run(mtp_amplitude: float) -> dict:
                 d = np.gradient(c["angle_rad"], t, edge_order=2)
                 rate[name] = float(np.max(np.abs(d - om[:, 2])[2:-2]))
             out[f"{role}_{s}"] = {**rep, **spread, "max_abs_candidate_rate_minus_omega_z_rad_s": rate,
-                                  "max_abs_omega_z_rad_s": float(np.max(np.abs(om[:, 2])))}
+                                  "max_abs_omega_z_rad_s": float(np.max(np.abs(om[:, 2]))),
+                                  "procrustes": procrustes(b, pts, t)}
     return out
+
+
+def procrustes(bodies: list, pts: np.ndarray, t: np.ndarray) -> dict:
+    """Approved D12 map (planar Procrustes) over the stride with an illustrative, uniformly weighted set.
+
+    The reference is the first sample (a synthetic stand-in for the registered shoe-frame coordinates).
+    """
+    ref = np.array([bodies[0].point(x)[0] for x in pts])
+    lm = fp.LandmarkSet(bodies[0].body, tuple(f"P{i}" for i in range(len(pts))), pts, ref, np.ones(len(pts)),
+                        "illustrative report set (not approved)", "synthetic report reference (first sample)")
+    origin = ref[:, :2].mean(axis=0)
+    poses = [fp.project_attachment(b, lm, origin) for b in bodies]
+    rms = np.array([p.rms_residual_m for p in poses])
+    loo, wts = 0.0, 0.0
+    for b in bodies[::10]:
+        sens = fp.projection_sensitivity(b, lm, origin, 0.2)
+        loo = max([loo] + [v["angle_rad"] for v in sens["leave_one_out"].values()])
+        wts = max([wts] + [v["angle_rad"] for v in sens["weight_perturbation"].values()])
+    rate = np.array([p.angular_velocity_rad_s for p in poses])
+    omz = np.array([b.omega_rad_s[2] for b in bodies])
+    return {
+        "per_sample_rms_residual_m": rms.tolist(),
+        "max_rms_residual_m": float(rms.max()),
+        "min_conditioning": float(min(p.conditioning for p in poses)),
+        "max_landmark_residual_m": float(max(p.max_residual_m for p in poses)),
+        "max_abs_out_of_plane_z_m": float(max(np.abs(p.out_of_plane_z_m).max() for p in poses)),
+        "max_abs_phi_dot_minus_omega_z_rad_s": float(np.max(np.abs(rate - omz))),
+        "max_leave_one_out_angle_change_rad": loo,
+        "max_weight_20pct_angle_change_rad": wts,
+        "times_s": t.tolist(),
+    }
 
 
 def main() -> None:
@@ -100,6 +133,12 @@ def main() -> None:
                   f"  |w_xy| {r['max_out_of_plane_omega_rad_s']:5.2f} rad/s  |vz| {r['max_abs_point_vz_m_s']:5.3f} m/s"
                   f"  spread {np.degrees(r['max_angle_difference_rad']):5.2f} deg / "
                   f"{1e3 * r['max_position_difference_m']:5.2f} mm")
+            pr = r["procrustes"]
+            print(f"      procrustes: rms resid max {1e3 * pr['max_rms_residual_m']:5.2f} mm, "
+                  f"|phi_dot-w_z| {pr['max_abs_phi_dot_minus_omega_z_rad_s']:5.3f} rad/s, "
+                  f"LOO {np.degrees(pr['max_leave_one_out_angle_change_rad']):5.2f} deg, "
+                  f"w+-20% {np.degrees(pr['max_weight_20pct_angle_change_rad']):5.3f} deg, "
+                  f"min cond {pr['min_conditioning']:5.3f}")
 
 
 if __name__ == "__main__":

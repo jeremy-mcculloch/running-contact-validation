@@ -7,10 +7,11 @@ Issue #33 (parent #26, Phase 1B).
 | Foot kinematics, MTP status, out-of-plane assessment | `src/running_contact_validation/biomechanics/foot_kinematics.py` |
 | Three-region sole-boundary interface, reaction transfer | `src/running_contact_validation/dynamics/foot_sole_attachment.py` |
 | Proposed registration fit | `src/running_contact_validation/biomechanics/foot_registration.py` |
-| Tests | `tests/unit/test_bio06_foot_kinematics.py`, `tests/unit/test_bio06_foot_sole_attachment.py` |
+| Approved D12 Procrustes projection (method) | `src/running_contact_validation/biomechanics/foot_projection.py` |
+| Tests | `tests/unit/test_bio06_foot_kinematics.py`, `tests/unit/test_bio06_foot_sole_attachment.py`, `tests/unit/test_bio06_foot_projection.py` |
 | Out-of-plane report | `scripts/bio06_out_of_plane_report.py`, which writes `data/models/rajagopal2016/bio06_out_of_plane_report.json` |
 
-**Status.** This work defines interfaces and verifies kinematics. It adds no FE physics, no dynamic-backend extension, no passive MTP law, no numerical registration transform and no projection rule. The design choices it implements are the ones listed in issue #33. The issue says the researcher approved them in the BIO-06 design discussion. Under `CLAUDE.md` §4, issue text alone is not a recorded approval, and no approving comment exists on the issue. So the spec gets a **proposed** Section 39 (§9 below). It becomes part of the model only after the researcher confirms it on the PR.
+**Status.** This work defines interfaces and verifies kinematics. It adds no FE physics, no dynamic-backend extension, no passive MTP law and no numerical registration transform. The 3D-to-2D projection **method** (planar Procrustes) was approved on PR #55 and is implemented (§7.1, spec Section 40), but no landmark coordinates or weights are approved. The design choices it implements are the ones listed in issue #33. The issue says the researcher approved them in the BIO-06 design discussion. Under `CLAUDE.md` §4, issue text alone is not a recorded approval, and no approving comment exists on the issue. So the spec gets a **proposed** Section 39 (§9 below). It becomes part of the model only after the researcher confirms it on the PR.
 
 Units are SI throughout. Every quantity is in the lab frame `L` (= OpenSim ground: `x` forward, `y` up, `z` to the runner's right) unless a frame is named. The planar shoe frame `S` (`X_1` heel-to-toe, `X_2` outsole-to-upper) and the attachment frames follow spec Section 30.
 
@@ -188,7 +189,7 @@ The backend change needed later:
 
 The single-rigid case is recovered with identical motions, or with `w ≡ 0`. This needs separate authorization (FE-10/FE-12 follow-up).
 
-## 7. 3D-to-2D projection assessment (deliverable 7) — DECISION REQUESTED
+## 7. 3D-to-2D projection (deliverable 7) — option (c) APPROVED (method only)
 
 The OpenSim foot moves out of the sagittal plane under purely sagittal coordinate motion, because the ankle, MTP and (held) subtalar axes are oblique. `uv run python scripts/bio06_out_of_plane_report.py` runs the unscaled template over a synthetic stride (hip 0.25 ± 0.45, knee 0.8 ± 0.6, ankle −0.05 ± 0.3 rad, with phase offsets; the MTP amplitude is 0 or 0.3 rad). It gives:
 
@@ -208,7 +209,51 @@ Candidate reductions (all implemented in `planar_projection_candidates` for asse
 - **(d) Constrained sagittal foot (not implemented).** Planarize the ankle, MTP and subtalar axes into the sagittal plane. This **changes the approved model** (Section 33 approved no planarization) and is listed only for completeness.
 - **(e) Out-of-plane-aware shoe (later).** A 2.5D or 3D sole that accepts the full attachment motion. It removes the projection, but it is a fidelity extension.
 
-**Recommendation:** (c) for the positions and angles of the two attachment frames, evaluated with the registered attachment-region landmarks. Report the out-of-plane residual (the Procrustes misfit and the dropped `z`, `ω_x`, `ω_y`) at every sample as a diagnostic. The velocities should be the exact time derivative of the chosen map, not a separate projection of `ω`, so that the virtual-work lift of §6.4 is the exact transpose. A GRF sensitivity between (a) and (c) should be reported once the coupled model exists. The recommendation is not implemented. The researcher must choose; nothing is fitted against GRFs.
+**Decision (approved).** Option (c), planar Procrustes of the attachment-region landmarks, was approved on PR #55 in comments 7611634013 and 7611635742 (spec Section 40). The approval covers the projection **method only**. These remain unapproved:
+- the landmark coordinates and weights, until registration measurements justify them;
+- the foot-to-shoe transforms;
+- the transition width and location;
+- the registration protocol as a whole;
+- the passive MTP law.
+
+### 7.1 Implementation of the approved projection
+
+The implementation is `biomechanics/foot_projection.py`, verified by `tests/unit/test_bio06_foot_projection.py`.
+
+- **Mapping.** For body `k`, the inputs are:
+  - landmarks `x_B,i`, with registered shoe-frame references `A_i = (X_1, X_2)_i` and `X_3,i`;
+  - weights `w_i`;
+  - the sagittal projections `b_i = P(p + R_LB x_B,i)` of the full 3D OpenSim positions.
+
+  The pose is `φ = atan2(S, C)` and `r = b̄ + R(φ)(X_O − Ā)`, where `C = Σ w d·(b − b̄)`, `S = Σ w d × (b − b̄)` and `d = A − Ā`. The anatomical model is not planarized: the full 3D kinematics, with the oblique axes, feed `b_i`.
+- **Rates and Jacobians.** These are analytic and come from the same map:
+  - `φ̇ = Σ w_i g_i · ḃ_i`, with `g_i = [C (k × d_i) − S d_i]/(C² + S²)`;
+  - `ṙ = b̄̇ + φ̇ k × R(φ)(X_O − Ā)`;
+  - `J_φ = Σ w g_iᵀ P J_i` and `J_r = Σ (w/W) P J_i + (k × R(φ)(X_O − Ā)) J_φ`.
+
+  `ω_z` is never substituted for `φ̇`. On the synthetic stride the two differ by up to 0.5 rad/s for `toes`.
+- **Per-sample residuals** (`PlanarAttachmentPose`):
+  - the in-plane misfit per landmark, its weighted RMS and its maximum;
+  - the out-of-plane `z − X_3` per landmark;
+  - the dropped `ω_x` and `ω_y`;
+  - a conditioning number `√(C² + S²) / Σ w |d|²`, which is 1 with no misfit and near 0 when the rotation is ill-determined.
+- **No default landmark set.** A `LandmarkSet` requires a body, names, body and shoe-frame coordinates, positive weights, an anatomical justification and a provenance. A provenance that mentions dynamic, force, COP, moment, event or validation data is refused. `landmark_set_from_registration` builds the reference from a static registration fit.
+- **Sensitivity.** `projection_sensitivity` reports the change in angle and position for:
+  - each leave-one-out subset;
+  - each weight scaled by `1 ± p`.
+
+  The report script computes this along the stride.
+- **FE-09 output.** `attachment_motion(times, poses)` gives an FE-09 `AttachmentMotion` (sampled policy, no accelerations). The projected history passes `check_kinematic_consistency`.
+
+### 7.2 Landmark set and weights (proposal; coordinates deferred)
+
+| Body | Proposed landmarks (anatomical justification) |
+| --- | --- |
+| `calcn` (rearfoot + metatarsals) | Posterior calcaneus, first and fifth metatarsal heads, navicular tuberosity. These span the full length of the rigid body from heel to the metatarsal heads, so the longitudinal (`X_1`) spread is about 0.2 m. |
+| `toes` (phalanges) | Hallux distal tip, second toe tip, fifth toe tip, and the base of the proximal phalanx of the hallux. The last gives longitudinal spread from the MTP region. |
+
+- **Weights.** Uniform, initially. This is consistent with the project's IK and fit precedent (Sections 37 P1 and 38 Q4). Weights may later be inverse landmark-noise variances, taken from the registration repeatability (§5). Weights must not be tuned against GRFs or validation outcomes.
+- **Geometric criterion** (proposed reporting threshold, not approved): the landmark set needs sagittal-plane spread that survives the out-of-plane tilt. The report makes the reason concrete. With the illustrative `toes` set (two points about 6 cm apart medio-laterally but only 1 cm apart longitudinally, plus one more point), the full-set conditioning stays ≥ 0.91. Leaving out the third point, however, changes the angle by 168–216°: the remaining pair's projected order flips under about 12–16° of tilt. The `calcn` set's leave-one-out change is at most 6.5°, and a ±20 % weight change moves the angle by ≤ 0.09° (`calcn`) and ≤ 0.99° (`toes`). The proposed rule is that every leave-one-out subset keeps conditioning ≥ 0.5 over the whole trial. In practice that means at least three landmarks with longitudinal spread much larger than their medio-laterally induced projected displacement.
 
 ## 8. Phase 3 passive MTP handoff (deliverable 8)
 
@@ -232,7 +277,7 @@ No MTP torque law, parameter or energy term is implemented here.
    - the MTP fallback (`fixed_for_IK`, then a dynamic coordinate in Phase 3).
 
    Also confirm `s = X_1` as the longitudinal coordinate (§6.1).
-2. **3D-to-2D projection (D12):** options (a)–(e) in §7; the recommendation is (c).
+2. **3D-to-2D projection (D12):** option (c) approved (spec Section 40). Still open: the landmark coordinates and weights (§7.2 proposes a set and a geometric criterion).
 3. **Registration protocol (§5):** adopt it, or amend the landmark list and uncertainty method.
 4. **Still deferred:**
    - the numerical transforms and `s_a`, `s_b` (measurements);
@@ -263,9 +308,15 @@ All data are synthetic. Declared tolerances: round-off 1e-12, finite differences
 | Rates and accelerations | `test_nodal_velocity_and_acceleration_match_time_derivatives` |
 | Registration fit and uncertainty | `test_registration_fit_recovers_known_transform_and_reports_uncertainty` |
 | Projection quantified | `test_out_of_plane_motion_is_quantified_and_projection_candidates_agree_only_when_planar`, plus the report in §7 |
+| D12 Procrustes: exact for planar motion, independent of landmarks and weights | `test_reference_pose_maps_to_attachment_origin`, `test_planar_motion_is_exact_and_independent_of_landmark_selection_and_weights` |
+| D12: least-squares optimality | `test_projection_minimizes_the_weighted_procrustes_objective` (independent bounded scalar minimization) |
+| D12: analytic rates and Jacobians from the same map | `test_analytic_rates_and_jacobians_match_finite_differences_of_the_projection` (both sides, both bodies, three samples; Jacobian columns for hip, ankle, MTP and pelvis tilt) |
+| D12: `ω_z` not substituted; per-sample residuals | `test_projected_rate_is_not_the_3d_sagittal_angular_velocity`, `test_projected_history_is_a_consistent_fe09_attachment_motion` |
+| D12: landmark and weight sensitivity | `test_sensitivity_to_landmark_selection_and_weighting_is_reported_and_continuous` (linear response, invariance to weight scale and order) |
+| D12: no default landmarks; no force-derived sources | `test_landmark_set_requires_justification_provenance_and_rejects_force_sources`, `test_projection_module_reads_no_validation_force_data` |
 
 ```bash
-uv run pytest tests/unit/test_bio06_foot_kinematics.py tests/unit/test_bio06_foot_sole_attachment.py -q   # 25 passed
+uv run pytest tests/unit/test_bio06_foot_kinematics.py tests/unit/test_bio06_foot_sole_attachment.py tests/unit/test_bio06_foot_projection.py -q   # 38 passed
 uv run python scripts/bio06_out_of_plane_report.py
 uv run ruff check .
 ```
@@ -273,6 +324,6 @@ uv run ruff check .
 ## 11. Limitations
 
 - The model does not resolve plantar pressure, plantar soft-tissue compression, upper or insole deformation, foot-in-shoe slip or separation, attachment compliance, or independent metatarsal bending. The attachment is an idealized kinematic boundary condition.
-- The interface is planar. The 3D anatomical poses are reduced only after the D12 decision; until then `TwoRegionAttachmentMotion` takes planar motions from the caller.
+- The interface is planar. The 3D anatomical poses are reduced by the approved Procrustes map (§7.1), but no approved landmark set exists yet. Projected accelerations are not provided; the sampled policy does not need them.
 - No backend consumes the two-region motion yet (§6.5).
 - Everything is verified on synthetic models, the unscaled template and synthetic motion only; no real trial has been used.
