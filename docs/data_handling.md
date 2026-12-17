@@ -112,6 +112,7 @@ Monitoring: the same billing page shows usage per month. Prefer `fetch --trial/-
 
 Preferred order:
 1. **Claude GitHub integration.** Grant the Claude GitHub App access to `running-contact-validation-data` only, with read-only *Contents* if the installation allows it, and attach the repository to the cloud environment/session. Git then authenticates through the environment's git proxy. No token is visible to the code.
+   *Accepted by the owner (PR #57, review 6385364407):* the integration's permission on the data repository does not have to be read-only; the current installation grants push/admin. This relaxes only the credential's scope. Agents still never write to, push to or upload into the data repository (see the agent rule below and `docs/AGENTS.md`).
 2. **Fallback: fine-grained token.** A fine-grained personal access token limited to `running-contact-validation-data`, with *Contents: Read-only* and a short expiry (≤ 30 days, rotated). Store it only in the Claude cloud environment's secret manager as `RCV_DATA_TOKEN`. Never put it in files, issues, PRs, workflow logs or ordinary config. The tool passes it to git only through `GIT_CONFIG_*` environment entries (`http.https://github.com/.extraheader`), never on the command line or in a URL. This path is unit-tested for non-disclosure, but it has **not** been exercised against GitHub.
 3. If neither is available, the agent reports the access blocker and continues work that needs no data. Broad classic PATs, passwords, SSH private keys and organization-wide tokens are not acceptable.
 
