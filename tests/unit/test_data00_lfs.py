@@ -85,7 +85,9 @@ def test_redaction():
 def test_repo_url_checks():
     assert check_repo_url("https://github.com/o/r") == "https://github.com/o/r"
     assert check_repo_url("file:///tmp/r.git")
-    for bad in (f"https://x:{TOKEN}@github.com/o/r", "https://user@github.com/o/r", "ssh://git@github.com/o/r"):
+    # SSH GitHub remotes are accepted since DATA-01 (issue #58); see test_data01_ssh_remotes.py.
+    assert check_repo_url("ssh://git@github.com/o/r") == "ssh://git@github.com/o/r"
+    for bad in (f"https://x:{TOKEN}@github.com/o/r", "https://user@github.com/o/r", "ssh://git@example.com/o/r"):
         with pytest.raises(UnsafeConfigurationError) as ei:
             check_repo_url(bad)
         assert TOKEN not in str(ei.value)

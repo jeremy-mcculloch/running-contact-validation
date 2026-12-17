@@ -3,7 +3,8 @@
 Three separate, explicit steps (never part of list/fetch/tests):
 
 1. :func:`stage` — validates a *reviewed* manifest draft, checks that the
-   destination repository is not publicly visible, configures and verifies
+   destination repository (every fetch and push URL of ``origin``) is not
+   publicly visible, configures and verifies
    Git LFS tracking **before** adding any C3D, copies originals byte-for-byte
    (temporary file + SHA-256 check + atomic rename), refuses existing paths,
    verifies that every staged C3D is an LFS pointer with the manifest OID, and
@@ -18,13 +19,21 @@ Three separate, explicit steps (never part of list/fetch/tests):
 
 Each step returns a JSON-serializable report (pseudonymous IDs, hashes and
 sizes only).
+
+Remotes: the data repository's ``origin`` may be an HTTPS or an SSH GitHub
+remote (``git@github.com:<owner>/<repo>.git`` or
+``ssh://git@github.com/<owner>/<repo>.git``). The configured remote is never
+rewritten: fetch, push and LFS transfers use ``origin`` exactly as configured
+(HTTPS credential helper or local SSH agent on the researcher's workstation).
+Only for the visibility guard is the URL normalized to ``owner/repo`` and
+checked with an anonymous request to the canonical HTTPS REST endpoint.
 """
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
-import re
 import shutil
 import tempfile
 import urllib.error
@@ -34,7 +43,15 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from .fetch import MANIFEST_NAME, DataRepository, sha256_file
-from .lfs import DataAccessError, GitRunner, parse_lfs_pointer
+from .lfs import (
+    DataAccessError,
+    GitRunner,
+    UnsafeConfigurationError,
+    github_api_url,
+    github_repo_slug,
+    parse_lfs_pointer,
+    parse_remote,
+)
 from .manifest import (
     DatasetManifest,
     ManifestError,
@@ -56,7 +73,6 @@ __all__ = [
 
 GITATTRIBUTES_RULE = "raw_c3d/**/*.c3d filter=lfs diff=lfs merge=lfs -text"
 LFS_INCLUDED_GIB = 10.0  # GitHub Free/Pro included storage and monthly bandwidth (GiB)
-_GITHUB_RE = re.compile(r"^https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?$")
 
 VisibilityCheck = Callable[[str], str]
 
@@ -73,27 +89,40 @@ class IngestRefused(RuntimeError):
 def github_visibility_check(remote_url: str, *, timeout: float = 20.0) -> str:
     """Refuse unless the GitHub repository is invisible to anonymous clients.
 
-    An unauthenticated ``GET /repos/{owner}/{repo}`` returns 200 for a public
-    repository and 404 for a private one. No credential is sent.
+    ``remote_url`` may be any accepted GitHub remote (HTTPS, scp-style SSH or
+    ``ssh://``); it is normalized to the canonical ``owner/repo`` and checked
+    with an unauthenticated ``GET https://api.github.com/repos/{owner}/{repo}``,
+    which returns 200 for a public repository and 404 for a private one. No
+    credential is sent. Everything except an anonymous 404 refuses (fail
+    closed): a public repository, any other status, an unexpected body and any
+    network/API error.
     """
-    m = _GITHUB_RE.match(remote_url)
-    if m is None:
-        raise IngestRefused(f"origin {remote_url!r} is not an https://github.com/<owner>/<repo> URL")
-    api = f"https://api.github.com/repos/{m.group(1)}/{m.group(2)}"
-    req = urllib.request.Request(api, headers={"Accept": "application/vnd.github+json", "User-Agent": "rcv-ingest"})
+    try:
+        slug = github_repo_slug(remote_url)
+    except UnsafeConfigurationError as exc:
+        raise IngestRefused(
+            f"origin is not a supported GitHub remote ({exc.message}); expected "
+            "https://github.com/<owner>/<repo>, git@github.com:<owner>/<repo>.git or "
+            "ssh://git@github.com/<owner>/<repo>.git"
+        ) from None
+    req = urllib.request.Request(
+        github_api_url(slug), headers={"Accept": "application/vnd.github+json", "User-Agent": "rcv-ingest"}
+    )
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             data = json.loads(resp.read().decode())
     except urllib.error.HTTPError as exc:
         if exc.code == 404:
-            return f"{m.group(1)}/{m.group(2)}: not visible anonymously (private)"
+            return f"{slug}: not visible anonymously (private)"
         raise IngestRefused(f"could not verify repository visibility (HTTP {exc.code}); not proceeding") from None
-    except (urllib.error.URLError, TimeoutError) as exc:
-        raise IngestRefused(f"could not verify repository visibility ({exc}); not proceeding") from None
-    if data.get("private") is not True:
+    except (OSError, http.client.HTTPException, ValueError) as exc:
         raise IngestRefused(
-            f"{m.group(1)}/{m.group(2)} is PUBLIC. Raw C3D files must never be uploaded to a public repository."
-        )
+            f"could not verify repository visibility ({type(exc).__name__}: {exc}); not proceeding"
+        ) from None
+    if not isinstance(data, dict):
+        raise IngestRefused("could not verify repository visibility (unexpected API response); not proceeding")
+    if data.get("private") is not True:
+        raise IngestRefused(f"{slug} is PUBLIC. Raw C3D files must never be uploaded to a public repository.")
     raise IngestRefused("unexpected anonymous access to a private repository; not proceeding")
 
 
@@ -117,6 +146,31 @@ def lfs_usage_estimate(total_bytes: int, *, full_downloads: int = 5) -> dict:
 
 def _origin(repo: Path, git: GitRunner) -> str:
     return git("remote", "get-url", "origin", cwd=repo).stdout.decode().strip()
+
+
+def _origin_urls(repo: Path, git: GitRunner) -> list[str]:
+    """The fetch URL and every push URL of ``origin`` (read only, never rewritten).
+
+    Each must be an acceptable remote and all must name the same repository,
+    so that the visibility guard covers wherever ``git push origin`` goes.
+    """
+    urls = [_origin(repo, git)]
+    pushes = git("remote", "get-url", "--push", "--all", "origin", cwd=repo).stdout.decode().splitlines()
+    urls += [u.strip() for u in pushes if u.strip() and u.strip() not in urls]
+    try:
+        remotes = [parse_remote(u) for u in urls]
+    except UnsafeConfigurationError as exc:
+        raise IngestRefused(f"origin is not an acceptable remote: {exc.message}") from None
+    if len({r.github_slug or r.url for r in remotes}) != 1:
+        raise IngestRefused("origin's fetch and push URLs point at different repositories; not proceeding")
+    return urls
+
+
+def _repo_identity(url: str) -> str:
+    try:
+        return github_repo_slug(url)
+    except UnsafeConfigurationError:
+        return url
 
 
 def _require_worktree(repo: Path, git: GitRunner) -> None:
@@ -221,8 +275,9 @@ def stage(
     if source_dir == data_repo or source_dir.is_relative_to(data_repo):
         raise IngestRefused("source directory must be outside the data repository")
     _require_worktree(data_repo, git)
-    origin = _origin(data_repo, git)
-    visibility = visibility_check(origin)
+    urls = _origin_urls(data_repo, git)
+    origin = urls[0]
+    visibility = "; ".join(dict.fromkeys(visibility_check(u) for u in urls))
 
     draft = read_manifest(draft_manifest)
     unreviewed = [t.trial_id for t in draft.trials if t.review_status is ReviewStatus.draft]
@@ -333,14 +388,14 @@ def push(
     git = git or GitRunner()
     data_repo = Path(data_repo).resolve()
     _require_worktree(data_repo, git)
-    origin = _origin(data_repo, git)
-    m = _GITHUB_RE.match(origin)
-    expected = f"{m.group(1)}/{m.group(2)}" if m else origin
+    urls = _origin_urls(data_repo, git)
+    origin = urls[0]
+    expected = _repo_identity(origin)
     if confirm_repo != expected:
         raise IngestRefused(f"--confirm-repo must be exactly {expected!r} to push")
     if not confirm_lfs_budget:
         raise IngestRefused("confirm that LFS storage/bandwidth quota and the spending limit were checked")
-    visibility = visibility_check(origin)
+    visibility = "; ".join(dict.fromkeys(visibility_check(u) for u in urls))
     c3d = _c3d_blobs_are_pointers(data_repo, git, ref="HEAD")
     manifest = read_manifest(data_repo / MANIFEST_NAME)
     in_manifest = {t.raw_path for t in manifest.trials}
