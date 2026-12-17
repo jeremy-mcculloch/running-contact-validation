@@ -1,0 +1,48 @@
+{
+  "analog_channel_mapping": {
+    "EMG1": null,
+    "Fz1": null
+  },
+  "dataset_id": "syn_demo",
+  "flags": [
+    "label_prefix_removed:3_labels_review_for_identifiers",
+    "force_platform_metadata_not_extracted",
+    "coordinate_frame_unknown",
+    "analog_channel_mapping_unknown"
+  ],
+  "notes": null,
+  "provenance": "rcv-inventory/1: technical fields read from the C3D header/parameters via read_c3d",
+  "review_status": "draft",
+  "sha256": "15433ae54dd90feb34c977e40cfc492bd6fce5a9d2f081d46954279530c6231c",
+  "sidecar_schema_version": "rcv-trial-metadata/1",
+  "subject_id": "SYN-S01",
+  "technical": {
+    "analog_labels": [
+      "EMG1",
+      "Fz1"
+    ],
+    "analog_rate_hz": 1000.0,
+    "analog_units": [
+      "V",
+      "N"
+    ],
+    "first_frame": 0,
+    "force_platform_count": null,
+    "n_frames": 20,
+    "point_kinds": [
+      "marker",
+      "marker",
+      "marker",
+      "force"
+    ],
+    "point_labels": [
+      "RHEE",
+      "RTOE",
+      "LASI",
+      "LGroundReactionForce"
+    ],
+    "point_rate_hz": 200.0,
+    "point_units": "mm"
+  },
+  "trial_id": "SYN-S01-static"
+}

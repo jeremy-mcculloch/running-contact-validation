@@ -400,3 +400,12 @@ Limitations:
 **Status: implementation for review (issue #30).** `biomechanics/inverse_kinematics.py` maps experimental marker labels to model markers and solves per-frame weighted marker least squares on the template or on a BIO-02 scaled model. This is OpenSim's IK marker objective, reimplemented without OpenSim and verified against committed OpenSim 4.6 output.
 
 It returns the generalized coordinates, residuals per marker and per frame, the solver status and coordinate-range diagnostics. Its inputs are marker positions only. The coordinate locking and bounds are approved (spec §37); the marker table follows the approved P1 rule but is a per-dataset input. `backend="opensim"` runs OpenSim 4.6 (a dependency since §37) for comparison; the runtime comparison is in `docs/bio03_inverse_kinematics.md` §8.
+
+## Experimental data: private Git LFS repository (DATA-00)
+
+**Status: implementation for review (issue #56).** Raw C3D files and the real trial manifest live only in the private Git LFS repository `jeremy-mcculloch/running-contact-validation-data`, never in this repository. `running_contact_validation.datasets` provides:
+- the versioned manifest schema (`rcv-dataset-manifest/1`, with SHA-256 = LFS OID) and the JSON sidecar schema;
+- selective, verified retrieval of named trials into `.cache/rcv-data/` (`scripts/fetch_dataset.py list|fetch|verify`);
+- a read-only C3D inventory and a guarded upload workflow that only the researcher runs (`scripts/ingest_dataset.py inventory|stage|push|verify-remote`).
+
+Tests and CI use synthetic data and local `file://` remotes only. Rules, credentials, quota controls and recovery are covered in `docs/data_handling.md`.

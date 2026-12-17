@@ -5,3 +5,13 @@
 __pycache__/
 
 opensim.log
+
+# DATA-00 (issue #56): experimental data never enter this public repository.
+# Local verified cache and pointer-only clone of the private data repository.
+.cache/
+# A clone of the private data repository inside this workspace.
+/running-contact-validation-data/
+# Local credential/config files (tokens belong in a secret manager only).
+.rcv-data.env
+*.token
+.netrc
