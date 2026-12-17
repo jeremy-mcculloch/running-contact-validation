@@ -205,5 +205,5 @@ def test_github_visibility_check(monkeypatch):
     monkeypatch.setattr(ingest.urllib.request, "urlopen", boom)
     with pytest.raises(IngestRefused, match="could not verify"):
         ingest.github_visibility_check(url)
-    with pytest.raises(IngestRefused, match="not an https://github.com"):
+    with pytest.raises(IngestRefused, match="not a supported GitHub remote"):
         ingest.github_visibility_check("file:///tmp/x.git")

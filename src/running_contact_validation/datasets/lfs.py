@@ -1,17 +1,30 @@
 """Git / Git LFS plumbing for the private data repository.
 
 * :func:`parse_lfs_pointer` parses an LFS pointer file (spec v1).
+* :func:`parse_remote` / :func:`check_repo_url` accept only credential-free
+  remotes: ``https://`` (no userinfo), ``file://``/local paths (tests,
+  mirrors), and the two GitHub SSH forms ``git@github.com:<owner>/<repo>.git``
+  and ``ssh://git@github.com/<owner>/<repo>.git`` (user exactly ``git``, host
+  exactly ``github.com``, no password, port, query, fragment or traversal).
+  :func:`github_repo_slug` normalizes every accepted GitHub form to the
+  canonical ``owner/repo`` used for the anonymous visibility check. The
+  remote URL itself is never rewritten.
 * :class:`GitRunner` runs ``git`` with a sanitized environment: no terminal
-  prompts, no trace/verbose variables that could print credentials, and every
-  message passed through :func:`redact`. Credentials are never placed in
-  command arguments or URLs (:func:`check_repo_url`).
+  prompts, no trace/verbose variables that could print credentials, no
+  caller-supplied ``GIT_SSH*`` overrides, and every message passed through
+  :func:`redact`. Credentials are never placed in command arguments or URLs.
 * :func:`classify_git_failure` maps git/LFS stderr to one of the actionable
   :class:`DataAccessError` subclasses. Only :class:`TransferInterruptedError`
   is retried.
 
-Authentication is delegated to git's own credential mechanisms (the Claude
-Code cloud GitHub integration/proxy, a credential helper, or ``gh auth
-setup-git``). As the documented fallback, a fine-grained read-only token may
+Authentication is delegated to git's own credential mechanisms: in Claude
+Code cloud, the GitHub integration/proxy (HTTPS); on the researcher's local
+workstation, a credential helper / ``gh auth setup-git`` (HTTPS) or an
+already-running local SSH agent (``SSH_AUTH_SOCK``; SSH remotes). The SSH
+agent is used through the system ``ssh`` with ``BatchMode=yes`` (no passphrase
+or host-key prompts); this module never reads, copies or logs private keys and
+does not assume an SSH agent exists in Claude Code cloud. As the documented
+fallback, a fine-grained read-only token may
 be supplied through an environment variable (default ``RCV_DATA_TOKEN``,
 e.g. from the cloud environment's secret store); it is passed to git only via
 ``GIT_CONFIG_*`` environment entries, never on the command line.
@@ -30,24 +43,37 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 __all__ = [
+    "SSH_COMMAND",
     "AccessDeniedError",
     "ChecksumMismatchError",
     "CredentialsMissingError",
     "DataAccessError",
+    "GitRemote",
     "GitRunner",
     "LfsObjectMissingError",
     "LfsPointer",
     "QuotaExceededError",
+    "SshHostKeyError",
     "TransferInterruptedError",
     "UnsafeConfigurationError",
     "check_repo_url",
     "classify_git_failure",
+    "github_api_url",
+    "github_repo_slug",
     "parse_lfs_pointer",
+    "parse_remote",
     "redact",
 ]
 
 LFS_SPEC = "https://git-lfs.github.com/spec/v1"
 DEFAULT_TOKEN_ENV = "RCV_DATA_TOKEN"
+#: The only SSH command git/git-lfs are allowed to use. Any caller-supplied
+#: ``GIT_SSH``/``GIT_SSH_COMMAND`` (and ``core.sshCommand``, which the
+#: environment variable takes precedence over) is replaced by it. ``BatchMode``
+#: forbids passphrase/password/host-key prompts, so authentication can only
+#: come from an already-running SSH agent (or keys usable without a prompt as
+#: configured in ``~/.ssh/config``); unknown host keys fail closed.
+SSH_COMMAND = "ssh -o BatchMode=yes"
 
 
 # --------------------------------------------------------------------------
@@ -70,19 +96,31 @@ class DataAccessError(RuntimeError):
 class CredentialsMissingError(DataAccessError):
     hint = (
         "No usable credential for the private data repository. In Claude Code cloud, "
-        "attach running-contact-validation-data to the session (GitHub integration); "
-        "locally, run `gh auth login && gh auth setup-git` or configure a credential "
-        "helper; fallback: put a fine-grained read-only token in the environment "
-        f"variable {DEFAULT_TOKEN_ENV} via a secret manager. See docs/data_handling.md §6."
+        "attach running-contact-validation-data to the session (GitHub integration; there "
+        "is no SSH agent in the cloud, so use the https:// URL); on your local workstation, "
+        "either run `gh auth login && gh auth setup-git` (https:// remote) or load your key "
+        "into the local SSH agent (`ssh-add`; git@github.com: remote); fallback: put a "
+        "fine-grained read-only token in the environment variable "
+        f"{DEFAULT_TOKEN_ENV} via a secret manager. See docs/data_handling.md §6."
     )
 
 
 class AccessDeniedError(DataAccessError):
     hint = (
         "The credential was refused or the repository is not visible to it (GitHub "
-        "reports private repositories you cannot read as 'not found'). Ask the data "
-        "owner to grant read access to running-contact-validation-data for this "
-        "account/integration. See docs/data_handling.md §6."
+        "reports private repositories you cannot read as 'not found'). For an SSH remote, "
+        "check that the local SSH agent is running and holds a key registered with this "
+        "GitHub account (`ssh-add -l`, `ssh -T git@github.com`). Ask the data owner to grant "
+        "read access to running-contact-validation-data for this account/integration. "
+        "See docs/data_handling.md §6."
+    )
+
+
+class SshHostKeyError(DataAccessError):
+    hint = (
+        "SSH could not verify github.com's host key (prompts are disabled). Add GitHub's "
+        "published host key to ~/.ssh/known_hosts after checking its fingerprint against "
+        "GitHub's documentation, then retry. See docs/data_handling.md §6."
     )
 
 
@@ -127,7 +165,12 @@ class UnsafeConfigurationError(DataAccessError):
 # --------------------------------------------------------------------------
 
 _SECRET_PATTERNS = [
+    (
+        re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|\Z)", re.DOTALL),
+        "<redacted-private-key>",
+    ),
     (re.compile(r"(?i)(https?://)[^/\s@]+@"), r"\1<redacted>@"),
+    (re.compile(r"(?i)\b([a-z][a-z0-9+.-]*://[^/\s:@]*):[^/\s@]+@"), r"\1:<redacted>@"),
     (re.compile(r"\b(gh[pousr]_[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{8,})"), "<redacted-token>"),
     (re.compile(r"(?i)(authorization:\s*)(\S+\s+)?\S+"), r"\1<redacted>"),
     (re.compile(r"(?i)(x-access-token:)\S+"), r"\1<redacted>"),
@@ -135,7 +178,8 @@ _SECRET_PATTERNS = [
 
 
 def redact(text: str, secrets: Sequence[str] = ()) -> str:
-    """Remove credentials (URL userinfo, GitHub tokens, auth headers, known secrets)."""
+    """Remove credentials (URL userinfo/passwords, GitHub tokens, auth headers,
+    private-key blocks, known secrets)."""
     for s in secrets:
         if s:
             text = text.replace(s, "<redacted>")
@@ -144,22 +188,119 @@ def redact(text: str, secrets: Sequence[str] = ()) -> str:
     return text
 
 
+@dataclass(frozen=True)
+class GitRemote:
+    """A validated remote. ``url`` is the caller's URL, verbatim (never rewritten)."""
+
+    url: str
+    transport: str  # "https" | "ssh" | "file" | "local"
+    github_slug: str | None  # canonical "owner/repo" for GitHub remotes, else None
+
+
+_OWNER_RE = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\Z")
+_REPO_RE = re.compile(r"[A-Za-z0-9_.][A-Za-z0-9_.-]{0,99}\Z")
+_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
+_DRIVE_RE = re.compile(r"[A-Za-z]:[\\/]")
+_SUPPORTED = (
+    "https://github.com/<owner>/<repo>[.git], git@github.com:<owner>/<repo>.git or "
+    "ssh://git@github.com/<owner>/<repo>.git"
+)
+
+
+def _unsafe(message: str, hint: str | None = None) -> UnsafeConfigurationError:
+    return UnsafeConfigurationError(message, hint=hint or f"Use a credential-free remote: {_SUPPORTED}.")
+
+
+def _owner_repo(path: str, *, allow_trailing_slash: bool) -> str:
+    """``owner/repo[.git]`` -> canonical ``owner/repo``; raise on anything else."""
+    if allow_trailing_slash and path.endswith("/"):
+        path = path[:-1]
+    path = path.removesuffix(".git")
+    parts = path.split("/")
+    if len(parts) != 2:
+        raise _unsafe("the GitHub remote path must be exactly <owner>/<repo>")
+    owner, repo = parts
+    if not _OWNER_RE.match(owner) or not _REPO_RE.match(repo) or set(repo) <= {"."}:
+        raise _unsafe("the GitHub remote has an invalid <owner>/<repo> path")
+    return f"{owner}/{repo}"
+
+
+def parse_remote(url: str) -> GitRemote:
+    """Validate a data-repository remote without changing it.
+
+    Accepted: ``https://`` without userinfo (GitHub URLs must have an exact
+    ``owner/repo`` path, optionally with ``.git`` and/or a trailing slash),
+    ``file://`` URLs and local paths, ``git@github.com:<owner>/<repo>[.git]``
+    and ``ssh://git@github.com/<owner>/<repo>[.git]``. Rejected: embedded
+    credentials, SSH users other than ``git``, SSH hosts other than exactly
+    ``github.com``, explicit ports, query strings/fragments, traversal or
+    malformed GitHub paths, option-like (``-...``) values, control characters
+    and every other scheme (``http``, ``git``, ``ext::``, ...). Error messages
+    never echo the URL.
+    """
+    if not url or _CONTROL_RE.search(url):
+        raise _unsafe("the data-repository URL is empty or contains control characters")
+    if url.startswith("-"):
+        raise _unsafe("the data-repository URL must not start with '-'")
+    if "://" in url:
+        parts = urlsplit(url)
+        scheme = parts.scheme.lower()
+        if scheme in ("https", "ssh") and "@" in parts.netloc and (scheme == "https" or parts.password is not None):
+            raise _unsafe(
+                "the data-repository URL contains credentials",
+                hint="Remove user:token@ from the URL; use a credential helper, a local SSH agent or the "
+                "token environment variable.",
+            )
+        if scheme not in ("https", "ssh", "file"):
+            raise _unsafe(f"unsupported URL scheme {scheme!r}")
+        if parts.query or parts.fragment or "?" in url or "#" in url:
+            raise _unsafe("the data-repository URL must not contain a query string or fragment")
+        if scheme == "file":
+            return GitRemote(url, "file", None)
+        if scheme == "ssh":
+            if parts.netloc != "git@github.com":
+                raise _unsafe(
+                    "SSH remotes must use user 'git', host exactly 'github.com' and no password or port"
+                )
+            return GitRemote(url, "ssh", _owner_repo(parts.path[1:], allow_trailing_slash=False))
+        # https
+        if parts.netloc.lower() == "github.com":
+            if parts.netloc != "github.com" or url[: len("https://")] != "https://":
+                raise _unsafe("GitHub HTTPS remotes must start with exactly 'https://github.com/'")
+            return GitRemote(url, "https", _owner_repo(parts.path[1:], allow_trailing_slash=True))
+        if ":" in parts.netloc.rsplit("]", 1)[-1]:
+            raise _unsafe("the data-repository URL must not specify a port")
+        if any(seg in ("..", ".") for seg in parts.path.split("/")) or "%" in parts.path:
+            raise _unsafe("the data-repository URL path must not contain traversal or escapes")
+        return GitRemote(url, "https", None)
+    # No scheme: git treats "<x>:<y>" with no '/' before the first ':' as an
+    # scp-like SSH address (and "<transport>::<addr>" as a remote helper).
+    colon, slash = url.find(":"), url.find("/")
+    if colon != -1 and (slash == -1 or colon < slash) and not _DRIVE_RE.match(url):
+        prefix = "git@github.com:"
+        if not url.startswith(prefix):
+            raise _unsafe("SSH remotes must be exactly git@github.com:<owner>/<repo>.git (user 'git', host 'github.com')")
+        return GitRemote(url, "ssh", _owner_repo(url[len(prefix) :], allow_trailing_slash=False))
+    return GitRemote(url, "local", None)  # local path (tests, researcher mirrors)
+
+
 def check_repo_url(url: str) -> str:
-    """Accept https://, file:// or local paths without embedded credentials."""
-    if "://" not in url:
-        return url  # local path (tests, researcher mirrors)
-    parts = urlsplit(url)
-    if parts.username or parts.password or "@" in parts.netloc:
-        raise UnsafeConfigurationError(
-            "the data-repository URL contains credentials",
-            hint="Remove user:token@ from the URL; use a credential helper or the token environment variable.",
-        )
-    if parts.scheme not in ("https", "file"):
-        raise UnsafeConfigurationError(
-            f"unsupported URL scheme {parts.scheme!r}",
-            hint="Use https:// (SSH private keys are not an approved credential method).",
-        )
-    return url
+    """Validate ``url`` with :func:`parse_remote` and return it unchanged."""
+    return parse_remote(url).url
+
+
+def github_repo_slug(url: str) -> str:
+    """Canonical ``owner/repo`` of an accepted GitHub HTTPS or SSH remote."""
+    slug = parse_remote(url).github_slug
+    if slug is None:
+        raise _unsafe("not a GitHub remote")
+    return slug
+
+
+def github_api_url(slug: str) -> str:
+    """The canonical (HTTPS) REST endpoint for ``owner/repo``."""
+    owner, repo = slug.split("/")
+    return f"https://api.github.com/repos/{owner}/{repo}"
 
 
 # --------------------------------------------------------------------------
@@ -198,6 +339,10 @@ def parse_lfs_pointer(blob: bytes) -> LfsPointer | None:
 
 _RULES: list[tuple[type[DataAccessError], re.Pattern[str]]] = [
     (
+        SshHostKeyError,
+        re.compile(r"(?i)host key verification failed|remote host identification has changed"),
+    ),
+    (
         QuotaExceededError,
         re.compile(
             r"(?i)over (its|your) data quota|exceeded (its|your) (lfs )?budget|"
@@ -208,7 +353,10 @@ _RULES: list[tuple[type[DataAccessError], re.Pattern[str]]] = [
         CredentialsMissingError,
         re.compile(
             r"(?i)could not read (username|password)|terminal prompts disabled|"
-            r"no credentials|credential helper .* not found"
+            r"no credentials|credential helper .* not found|"
+            r"could not open a connection to your authentication agent|"
+            r"error connecting to agent|agent refused operation|"
+            r"permission denied \(publickey\)"
         ),
     ),
     (
@@ -252,7 +400,10 @@ def classify_git_failure(stderr: str, *, command: str) -> DataAccessError:
 
 #: Environment variables removed before running git: they could print
 #: credentials or headers to stderr/logs, or prompt interactively.
-_UNSAFE_ENV = re.compile(r"^(GIT_TRACE.*|GIT_CURL_VERBOSE|GIT_ASKPASS|SSH_ASKPASS|GIT_SSH.*|GCM_TRACE.*)$")
+#: ``SSH_AUTH_SOCK`` (the local agent's socket path, not key material) is kept
+#: so that a running SSH agent can authenticate; ``GIT_SSH*`` overrides are
+#: replaced by :data:`SSH_COMMAND`.
+_UNSAFE_ENV = re.compile(r"^(GIT_TRACE.*|GIT_CURL_VERBOSE|GIT_ASKPASS|SSH_ASKPASS.*|GIT_SSH.*|GCM_TRACE.*)$")
 
 RunFn = Callable[[Sequence[str], Path | None, Mapping[str, str]], "subprocess.CompletedProcess[bytes]"]
 
@@ -298,6 +449,8 @@ class GitRunner:
         env["GIT_TERMINAL_PROMPT"] = "0"
         env["GIT_LFS_SKIP_SMUDGE"] = "1"  # never smudge in the data clone's worktree
         env["GCM_INTERACTIVE"] = "never"
+        env["GIT_SSH_COMMAND"] = SSH_COMMAND
+        env["GIT_SSH_VARIANT"] = "ssh"
         if self._token:
             basic = base64.b64encode(f"x-access-token:{self._token}".encode()).decode()
             n = int(env.get("GIT_CONFIG_COUNT", "0") or 0)

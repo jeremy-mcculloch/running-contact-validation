@@ -3,6 +3,9 @@
 Error messages pass through :func:`~.lfs.redact`; credentials are never
 printed. Exit codes: 0 success, 1 verification failure, 2 usage/guard error,
 3 data-access error.
+
+Remotes may be HTTPS or GitHub SSH (``git@github.com:<owner>/<repo>.git``,
+``ssh://git@github.com/<owner>/<repo>.git``); see :data:`AUTH_HELP`.
 """
 
 from __future__ import annotations
@@ -19,10 +22,30 @@ from .manifest import ManifestError
 
 DEFAULT_MAX_BYTES = 1024**3  # per fetch invocation; protects the LFS bandwidth quota
 
+REPO_URL_HELP = (
+    "data repository remote, used verbatim (never rewritten): https://github.com/<owner>/<repo>[.git], "
+    "git@github.com:<owner>/<repo>.git or ssh://git@github.com/<owner>/<repo>.git; no credentials in it "
+    "(default: %(default)s)"
+)
+
+AUTH_HELP = """\
+authentication (git's own mechanisms; nothing is passed on the command line):
+  local workstation, HTTPS remote:  gh auth login && gh auth setup-git (or another credential helper)
+  local workstation, SSH remote:    a preconfigured local SSH agent (ssh-add; SSH_AUTH_SOCK). The key
+                                    stays in the agent; it is never read, copied or logged. ssh runs
+                                    with BatchMode=yes (no prompts); GIT_SSH/GIT_SSH_COMMAND overrides
+                                    are ignored.
+  Claude Code cloud:                the GitHub integration/proxy (HTTPS) or the read-only fine-grained
+                                    token fallback (--token-env). There is no SSH agent or private key
+                                    in the cloud; never upload or commit SSH private keys.
+See docs/data_handling.md section 6."""
+
+_AUTH_KW: dict = {"epilog": AUTH_HELP, "formatter_class": argparse.RawDescriptionHelpFormatter}
+
 
 def _common(p: argparse.ArgumentParser) -> None:
     p.add_argument("--cache-dir", type=Path, default=DEFAULT_CACHE_DIR, help="local cache (default .cache/rcv-data)")
-    p.add_argument("--repo-url", default=DEFAULT_REPO_URL, help="data repository URL (no credentials in it)")
+    p.add_argument("--repo-url", default=DEFAULT_REPO_URL, help=REPO_URL_HELP)
     p.add_argument("--branch", default="main")
     p.add_argument("--token-env", default=DEFAULT_TOKEN_ENV, help="env var with a fallback read-only token")
 
@@ -35,14 +58,17 @@ def _select(p: argparse.ArgumentParser) -> None:
 
 def fetch_main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
-        prog="fetch_dataset.py", description="Selective, verified retrieval of trials from the private data repository."
+        prog="fetch_dataset.py",
+        description="Selective, verified retrieval of trials from the private data repository.",
+        epilog=AUTH_HELP,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     sub = ap.add_subparsers(dest="cmd", required=True)
-    p_list = sub.add_parser("list", help="sync the pointer-only clone and list manifest trials (no LFS download)")
+    p_list = sub.add_parser("list", help="sync the pointer-only clone and list manifest trials (no LFS download)", **_AUTH_KW)
     _common(p_list)
     p_list.add_argument("--dataset")
     p_list.add_argument("--offline", action="store_true", help="use the existing clone without syncing")
-    p_fetch = sub.add_parser("fetch", help="download and verify selected trials")
+    p_fetch = sub.add_parser("fetch", help="download and verify selected trials", **_AUTH_KW)
     _common(p_fetch)
     _select(p_fetch)
     p_fetch.add_argument("--entire-dataset", action="store_true", help="allow --dataset alone (all its trials)")
@@ -111,7 +137,11 @@ def ingest_main(argv: Sequence[str] | None = None) -> int:
 
     ap = argparse.ArgumentParser(
         prog="ingest_dataset.py",
-        description="Researcher-run inventory and guarded upload of original C3D files. Never run by CI or agents.",
+        description="Researcher-run inventory and guarded upload of original C3D files. Never run by CI or agents.\n"
+        "The data repository's origin may be an HTTPS or GitHub SSH remote; it is used as configured.\n"
+        "Its privacy is checked anonymously against https://api.github.com/repos/<owner>/<repo>.",
+        epilog=AUTH_HELP,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     sub = ap.add_subparsers(dest="cmd", required=True)
     p_inv = sub.add_parser("inventory", help="read-only technical inventory -> manifest draft + sidecars")
@@ -120,7 +150,7 @@ def ingest_main(argv: Sequence[str] | None = None) -> int:
     p_inv.add_argument("--dataset", required=True)
     p_inv.add_argument("--out-dir", type=Path, required=True)
 
-    p_stage = sub.add_parser("stage", help="copy reviewed trials into the local data-repo clone and commit")
+    p_stage = sub.add_parser("stage", help="copy reviewed trials into the local data-repo clone and commit", **_AUTH_KW)
     p_stage.add_argument("--data-repo", type=Path, required=True)
     p_stage.add_argument("--manifest-draft", type=Path, required=True)
     p_stage.add_argument("--metadata-dir", type=Path, help="root holding metadata/... (default: draft's directory)")
@@ -130,15 +160,17 @@ def ingest_main(argv: Sequence[str] | None = None) -> int:
     p_stage.add_argument("--execute", action="store_true", help="write and commit (default is a dry run)")
     p_stage.add_argument("--report", type=Path)
 
-    p_push = sub.add_parser("push", help="push committed originals (explicit confirmation required)")
+    p_push = sub.add_parser("push", help="push committed originals (explicit confirmation required)", **_AUTH_KW)
     p_push.add_argument("--data-repo", type=Path, required=True)
-    p_push.add_argument("--confirm-repo", required=True, help="type the exact owner/repo")
+    p_push.add_argument("--confirm-repo", required=True, help="type the exact canonical owner/repo (also for SSH origins)")
     p_push.add_argument("--confirm-lfs-budget-checked", action="store_true")
     p_push.add_argument("--branch", default="main")
     p_push.add_argument("--report", type=Path)
 
-    p_ver = sub.add_parser("verify-remote", help="check all pointers and selectively download >= 1 trial")
-    p_ver.add_argument("--repo-url", default=DEFAULT_REPO_URL)
+    p_ver = sub.add_parser(
+        "verify-remote", help="check all pointers and selectively download >= 1 trial", **_AUTH_KW
+    )
+    p_ver.add_argument("--repo-url", default=DEFAULT_REPO_URL, help=REPO_URL_HELP)
     p_ver.add_argument("--branch", default="main")
     p_ver.add_argument("--sample", action="append", default=[], metavar="DATASET/TRIAL")
     p_ver.add_argument("--report", type=Path)

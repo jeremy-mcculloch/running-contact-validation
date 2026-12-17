@@ -1,6 +1,6 @@
 # Experimental data handling (DATA-00)
 
-**Status:** implementation of issue #56. This document defines how the experimental C3D dataset is stored, described, retrieved and verified. It adds no physics and changes no approved scientific decision.
+**Status:** implementation of issue #56, with SSH remote support from issue #58 (DATA-01). This document defines how the experimental C3D dataset is stored, described, retrieved and verified. It adds no physics and changes no approved scientific decision.
 
 Code: `src/running_contact_validation/datasets/` (`manifest.py`, `lfs.py`, `fetch.py`, `inventory.py`, `ingest.py`, `cli.py`); CLIs `scripts/fetch_dataset.py` and `scripts/ingest_dataset.py`; synthetic example `data/synthetic_dataset/` (regenerate with `scripts/data00_make_synthetic_dataset.py`); data-repository templates `docs/data_repository_template/`.
 
@@ -114,11 +114,34 @@ Preferred order:
 1. **Claude GitHub integration.** Grant the Claude GitHub App access to `running-contact-validation-data` only, with read-only *Contents* if the installation allows it, and attach the repository to the cloud environment/session. Git then authenticates through the environment's git proxy. No token is visible to the code.
    *Accepted by the owner (PR #57, review 6385364407):* the integration's permission on the data repository does not have to be read-only; the current installation grants push/admin. This relaxes only the credential's scope. Agents still never write to, push to or upload into the data repository (see the agent rule below and `docs/AGENTS.md`).
 2. **Fallback: fine-grained token.** A fine-grained personal access token limited to `running-contact-validation-data`, with *Contents: Read-only* and a short expiry (≤ 30 days, rotated). Store it only in the Claude cloud environment's secret manager as `RCV_DATA_TOKEN`. Never put it in files, issues, PRs, workflow logs or ordinary config. The tool passes it to git only through `GIT_CONFIG_*` environment entries (`http.https://github.com/.extraheader`), never on the command line or in a URL. This path is unit-tested for non-disclosure, but it has **not** been exercised against GitHub.
-3. If neither is available, the agent reports the access blocker and continues work that needs no data. Broad classic PATs, passwords, SSH private keys and organization-wide tokens are not acceptable.
+3. If neither is available, the agent reports the access blocker and continues work that needs no data. Broad classic PATs, passwords, SSH private keys and organization-wide tokens are not acceptable in Claude Code cloud or for agents.
 
-Locally: `gh auth login && gh auth setup-git`, or another credential helper.
+### Remote URLs and local authentication (DATA-01, issue #58)
 
-Safeguards in code: URLs with embedded credentials and non-HTTPS schemes are rejected. `GIT_TRACE*`, `GIT_CURL_VERBOSE`, `GIT_ASKPASS` and `GIT_SSH*` are removed from git's environment. Terminal prompts are disabled. Every error message passes through `redact()`, which removes URL userinfo, GitHub tokens, `Authorization` headers and the configured token value.
+Accepted remotes (for `--repo-url` and for the data clone's `origin` used by `ingest_dataset.py stage/push`):
+
+| Form | Example |
+|---|---|
+| HTTPS | `https://github.com/<owner>/<repo>`, with optional `.git` and/or trailing `/` |
+| SCP-style SSH | `git@github.com:<owner>/<repo>.git` |
+| SSH URL | `ssh://git@github.com/<owner>/<repo>.git` |
+| Local mirrors and tests | `file://...` or a local path |
+
+SSH remotes must use user exactly `git` and host exactly `github.com`. The tools reject a password, an explicit port, a query or fragment, a path other than exactly `<owner>/<repo>[.git]` (traversal, extra segments, escapes), and any other host or user. They also reject HTTPS URLs with embedded credentials, every other scheme or transport (`http`, `git`, `git+ssh`, `ext::`, ...), values starting with `-` and control characters. Error messages never echo the URL.
+
+**The configured remote is never rewritten.** Retrieval clones the URL exactly as given. Ingestion pushes to the remote *name* `origin` (`git lfs push origin <branch>`, `git push origin <branch>`), so fetch, push and LFS all use the researcher's own configuration (`git remote -v` is unchanged). The cached retrieval clone is compared with the configured `remote.origin.url`, not with the `insteadOf`-expanded URL.
+
+**Privacy guard.** Only for the visibility check, each GitHub remote is normalized to the canonical `owner/repo`. The tools then send the same **unauthenticated** `GET https://api.github.com/repos/{owner}/{repo}` for every form: no token, no cookie and no SSH. Only the anonymous 404 that GitHub returns for a private repository lets ingestion proceed. A public repository (200 with `private` not `true`), any other status, an unexpected body and any network or API error all refuse (fail closed). `stage` and `push` check the fetch URL **and every push URL** of `origin` (`git remote get-url [--push --all] origin`, which applies `insteadOf`/`pushInsteadOf`). All of them must be acceptable and name the same repository. `--confirm-repo` is always the canonical `owner/repo`, also for an SSH origin.
+
+**Local workstation** (the researcher's machine only):
+* **HTTPS:** `gh auth login && gh auth setup-git`, or another credential helper.
+* **SSH:** a **preconfigured local SSH agent** (`ssh-add`, or the OS keychain/agent that sets `SSH_AUTH_SOCK`), with the public key registered on the researcher's GitHub account and github.com's host key in `~/.ssh/known_hosts`, verified against GitHub's published fingerprints. The tools pass the inherited `SSH_AUTH_SOCK`, which is only a socket path, to git. They never read, copy, upload or log a private key. git and git-lfs run `ssh -o BatchMode=yes` (`lfs.SSH_COMMAND`), so there are no passphrase, password or host-key prompts, and an unknown host key fails closed. Caller-supplied `GIT_SSH`, `GIT_SSH_COMMAND` and `GIT_SSH_VARIANT` are dropped and replaced by that fixed command, which also takes precedence over `core.sshCommand`. Put host-specific choices (`IdentityFile`, `IdentityAgent`, `UseKeychain`) in `~/.ssh/config`. `SSH_ASKPASS*` and `GIT_ASKPASS` are removed. Check the setup with `ssh-add -l` and `ssh -T git@github.com`.
+
+**Claude Code cloud:** use the GitHub integration/proxy (preferred) or the read-only fine-grained token fallback above. Do **not** assume that a local SSH agent or private key exists there, and never create, upload or commit one. The cloud environment may rewrite `git@github.com:`/`ssh://git@github.com/` URLs to HTTPS through `url.*.insteadOf` so that they go through the proxy. In that case the SSH form still works for retrieval, but SSH itself is not used. SSH-agent authentication has not been tested against GitHub in cloud sessions, and it is not a supported cloud access path.
+
+**Never commit, upload or paste SSH private keys** (or any token) into either repository, an issue, a PR, a log or a URL.
+
+Safeguards in code: URLs with embedded credentials and unsupported schemes or hosts are rejected (`lfs.parse_remote`). `GIT_TRACE*`, `GIT_CURL_VERBOSE`, `GIT_ASKPASS`, `SSH_ASKPASS*` and `GIT_SSH*` are removed from git's environment, and `GIT_SSH_COMMAND` is pinned to `ssh -o BatchMode=yes`. Terminal prompts are disabled. Every error message passes through `redact()`, which removes URL userinfo and passwords, GitHub tokens, `Authorization` headers, private-key blocks and the configured token value.
 
 Verify that private data-repository access is not implicitly granted to all workflows or third-party integrations. Revoking access means: remove the repository from the GitHub App installation, or delete the fine-grained token on GitHub and remove the secret from the environment. Rotate immediately if a token may have been exposed.
 
@@ -145,7 +168,7 @@ Claude must not create the private repository or upload real data. These steps a
        --manifest-draft /path/to/draft/manifest_draft.csv --source-dir /path/to/c3d \
        --confirm-private --confirm-data-policy [--execute] --report stage_report.json
    ```
-   Checks: anonymous GitHub API visibility (a public repository is refused), clean worktree, LFS filters installed, reviewed rows only, no overlap with the existing manifest, source hashes. It writes the `.gitattributes` rule and verifies `git check-attr` **before** adding any C3D. Copies are verified byte-for-byte. Staged pointers are checked, and the commit is local only.
+   `origin` may be the researcher's HTTPS or SSH remote (§6). Checks: anonymous GitHub API visibility of every fetch and push URL of `origin` (a public repository is refused), clean worktree, LFS filters installed, reviewed rows only, no overlap with the existing manifest, source hashes. It writes the `.gitattributes` rule and verifies `git check-attr` **before** adding any C3D. Copies are verified byte-for-byte. Staged pointers are checked, and the commit is local only.
 6. **Push** (explicit confirmation):
    ```bash
    uv run python scripts/ingest_dataset.py push --data-repo ../running-contact-validation-data \
