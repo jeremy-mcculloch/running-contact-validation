@@ -1199,3 +1199,44 @@ Remaining gates:
 1. **Q7, which strides are prescribed:** open; see `docs/bio04_trajectory_fitting.md` §7.
 2. **Real data:** the precision of the hip-flexion event and the flag thresholds must be checked on the first real trials (D13/D17).
 3. **λ sensitivity of the predicted GRF:** to be reported once the coupled prediction exists (Section 10).
+
+## 39. PROPOSED decision update — two-rigid-body foot and two-region sole attachment (BIO-06, issue #33)
+
+**Status: PROPOSED, NOT APPROVED.** Issue #33 states that the researcher approved these choices in the BIO-06 design discussion. Under `CLAUDE.md` §4, issue text alone is not a recorded approval, and no approving GitHub comment was found when this was written. This section therefore takes effect only after the researcher explicitly confirms it on the BIO-06 pull request, and that comment is then cited here. Until then, Sections 6 and 30 (a single rigid foot–shoe attachment) remain the approved model. Details: `docs/bio06_foot_kinematics.md`.
+
+| Topic | Proposed choice | Scope / caveat |
+| --- | --- | --- |
+| Anatomical foot | Two rigid bodies per side: proximal `calcn` (calcaneus, midfoot and metatarsals; project id `rearfoot_{r,l}`) and distal `toes` (phalanges), joined by the existing oblique MTP pin `mtp_angle_{r,l}` (`theta.mtp_{r,l}`). | No independent metatarsal articulation and no extra foot DOFs. The 3D OpenSim transforms are used unplanarized (Section 33). |
+| Foot–sole boundary | The complete upper-facing sole boundary is partitioned exactly once into proximal rigid (`X_1 ≤ s_a`), transition and distal rigid (`X_1 ≥ s_b`) regions. The rigid regions follow the `calcn` and `toes` planar attachment motions exactly. In the transition, the displacement `u = (1 − w) u_p + w u_d` of the two rigid fields is blended at the same registered reference point, with the quintic smoothstep `w`. | This would supersede the single rigid attachment of Sections 6 and 30 once a backend implements it. It is an idealized kinematic boundary condition: no plantar contact, soft tissue, upper or insole, slip or separation. Outsole contact is unchanged. `s_a` and `s_b` are deferred to the static registration. The choice `s = X_1` is to be confirmed. |
+| Reaction transfer (Phase 3) | Virtual work: `Q_k = Σ_j G_jkᵀ f_j`, which splits each transition-node force `(1 − w) : w`. Global force and moment balance hold exactly. | The lift to the 3D bodies depends on the D12 projection rule. |
+| MTP status | MTP is `estimated` with toe-segment markers; otherwise it is `unobserved` and held at 0 for IK only (`fixed_for_IK`). An unobserved MTP is never prescribed as a physical trajectory; in Phase 3 it becomes a dynamic coordinate with a passive law that is still to be selected. | No GRF, moment, COP or event data are used. Anatomical MTP stiffness is kept separate from the FE shoe bending resistance. |
+
+Open gates: the D12 3D-to-2D projection (options and a recommendation in `docs/bio06_foot_kinematics.md` §7); the numerical registration transforms and partition; MTP observability for the dataset markers; the passive MTP law (Phase 3).
+
+## 40. Decision update — 3D-to-2D foot-attachment projection (D12 method) (v2.8, 2026-12-11)
+
+**Decision authority:** Approved by the researcher on PR #55 (BIO-06, issue #33), in issue comment 7611634013, repeated verbatim as 7611635742: "I approve **Option C: planar Procrustes projection of the attachment-region landmarks** to obtain the 2D rigid pose for each anatomical attachment region." This resolves the projection-method choice of D12 (Section 33 "Joint definitions"; Section 33.1 gate 5). It does **not** approve any of the following:
+- numerical foot-to-shoe transforms;
+- landmark coordinates or weights, before registration measurements justify them;
+- the transition width or location;
+- the registration protocol as a whole;
+- the passive MTP law or its parameters.
+
+The proposed Section 39 is unaffected and remains proposed. All earlier approvals are unchanged; in particular Section 33 (no planarization) and Section 1.
+
+| Topic | Approved choice | Scope / caveat |
+| --- | --- | --- |
+| Projection | For each anatomical attachment body, the weighted least-squares planar rigid map from the registered shoe-frame landmark references `A_i = (X_1, X_2)_i` to the sagittal projections `b_i = P x_i` of the full 3D OpenSim landmark positions. The pose is `φ = atan2(Σ w d×(b − b̄), Σ w d·(b − b̄))` with `d = A − Ā`, and `r = b̄ + R(φ)(X_O − Ā)`. | Full 3D kinematics with the approved oblique axes; the anatomical model is not planarized. Implemented in `biomechanics/foot_projection.py`, with no default landmark set. |
+| Rates and Jacobians (requirement) | Derived analytically from the same map: `φ̇ = Σ w g·ḃ` with `g = [C (k×d) − S d]/(C² + S²)`, and `ṙ = b̄̇ + φ̇ k × R(φ)(X_O − Ā)`. The Jacobians follow from `ḃ = P J q̇`. The 3D `ω_z` is never substituted for `φ̇`. | Verified against finite differences. The virtual-work lift of attachment reactions (Section 39, if approved) uses the transpose of these Jacobians. |
+| Landmarks and weights (requirement) | A fixed, documented, anatomically justified landmark set and weights per body, from independent static registration. | Coordinates and weights are **not** approved yet. The proposed set, uniform weights and a proposed leave-one-out conditioning criterion are in `docs/bio06_foot_kinematics.md` §7.2. They are never tuned against GRFs, moments, COP or validation outcomes. |
+| Diagnostics (requirement) | Reported per sample: the in-plane landmark misfit (weighted RMS and maximum), the out-of-plane `z − X_3`, the dropped `ω_x` and `ω_y`, and a conditioning number. Sensitivity to landmark selection (leave-one-out) and to weighting (`±p`) is also reported. | The synthetic-stride report, with illustrative landmarks, finds a leave-one-out change of ≤ 6.5° for `calcn` but up to 216° for a `toes` subset with little longitudinal spread. This shows the landmark set itself needs a geometric acceptance criterion. |
+
+Verification (PR #55; `tests/unit/test_bio06_foot_projection.py`; `scripts/bio06_out_of_plane_report.py`; all data synthetic):
+- Exact planar rigid motion is reproduced to round-off and does not depend on the landmark subset or weights.
+- The pose minimizes the weighted objective, checked by independent scalar minimization.
+- The analytic `φ̇`, `ṙ` and Jacobian columns agree with finite differences on both sides and both bodies.
+- `φ̇ − ω_z` reaches about 0.5 rad/s for `toes`.
+- The projected history passes the FE-09 kinematic-consistency check.
+- Landmark sets without a justification or provenance, or with force-derived provenance, are rejected.
+
+Remaining gates: the landmark coordinates and weights (registration measurements), together with the acceptance threshold for the leave-one-out conditioning; the rest of D12 (transforms, partition) and Section 39.
