@@ -1,0 +1,35 @@
+{
+  "inventory": "rcv-inventory/1: technical fields read from the C3D header/parameters via read_c3d",
+  "n_trials": 2,
+  "total_bytes": 8192,
+  "trials": [
+    {
+      "dataset_id": "syn_demo",
+      "flags": [
+        "label_prefix_removed:3_labels_review_for_identifiers",
+        "force_platform_metadata_not_extracted",
+        "coordinate_frame_unknown",
+        "analog_channel_mapping_unknown"
+      ],
+      "original_filename": "SYN-S01_run01.c3d",
+      "sha256": "49d258d9e01e6dab570255ede0a8742091c1a26eba89aa76a9b6a27baa3dae0d",
+      "size_bytes": 4096,
+      "subject_id": "SYN-S01",
+      "trial_id": "SYN-S01-run01"
+    },
+    {
+      "dataset_id": "syn_demo",
+      "flags": [
+        "label_prefix_removed:3_labels_review_for_identifiers",
+        "force_platform_metadata_not_extracted",
+        "coordinate_frame_unknown",
+        "analog_channel_mapping_unknown"
+      ],
+      "original_filename": "SYN-S01_static.c3d",
+      "sha256": "15433ae54dd90feb34c977e40cfc492bd6fce5a9d2f081d46954279530c6231c",
+      "size_bytes": 4096,
+      "subject_id": "SYN-S01",
+      "trial_id": "SYN-S01-static"
+    }
+  ]
+}

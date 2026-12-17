@@ -43,9 +43,21 @@ Python package: `src/running_contact_validation/` (do not create a second `runni
 - `dynamics/`: global momentum and coupled-body dynamics.
 - `solvers/`: time integration and periodic-orbit methods.
 - `tests/unit/`, `tests/integration/`, `tests/benchmarks/`: progressively stronger verification.
+- `datasets/`: experimental-data manifest schema, selective Git LFS retrieval, inventory and guarded ingestion (`docs/data_handling.md`).
 - `docs/scientific_specification.md`: approved model and open scientific questions.
 
 Keep pure-Python core tests runnable without OpenSim or FEniCSx. Put FEniCSx-dependent tests in a documented, reproducible environment; pin compatible versions. Do not commit participant-identifiable data, large raw mocap files, or proprietary shoe geometry without explicit approval.
+
+## Experimental data handling
+
+Full rules: `docs/data_handling.md`.
+
+- Raw C3D files, the real manifest and the trial sidecars live **only** in the private Git LFS repository `jeremy-mcculloch/running-contact-validation-data`. Never commit them, derived participant data, identity keys or direct identifiers to this public repository. Never attach them to issues or PRs, and never upload them as workflow artifacts or in logs.
+- Originals are immutable. A corrected export is a new trial version, never an overwrite.
+- Never print, log, commit or pass on the command line any credential or token, and never put one in prompts or PR text. Use only the approved access: the Claude GitHub integration (its repository permission need not be read-only, per PR #57 review 6385364407) or a fine-grained read-only token from the secret manager. Never use broad tokens or SSH keys. Even where the credential allows writes, agents never write to, push to, create or upload into the data repository.
+- Do not fetch experimental data unless the task names the dataset/trial or the researcher asks. Retrieve only the selected trials with `scripts/fetch_dataset.py`, never the full dataset by default, and report the pseudonymous trial IDs accessed.
+- Default CI and unit tests use synthetic data only. They never authenticate to or download from the private repository.
+- Dynamic force-plate and EMG data never enter prediction-side calculations (spec Section 1). Validation data stay on the validation-only path.
 
 ## Workflow for each agent task
 
