@@ -130,7 +130,10 @@ class DataRepository:
                 retry=True,
             )  # fmt: skip
         else:
-            url = self.git("remote", "get-url", "origin", cwd=self.clone_dir).stdout.decode().strip()
+            # The *configured* URL (``git remote get-url`` would expand
+            # ``url.*.insteadOf`` rules, e.g. the cloud proxy's SSH -> HTTPS
+            # rewrite, and spuriously report a different repository).
+            url = self.git("config", "--get", "remote.origin.url", cwd=self.clone_dir).stdout.decode().strip()
             if url != self.repo_url:
                 raise UnsafeConfigurationError(
                     f"cached clone points at a different repository ({url})",
